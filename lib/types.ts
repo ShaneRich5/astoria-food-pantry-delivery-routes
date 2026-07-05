@@ -1,0 +1,59 @@
+export interface Delivery {
+  id: string;
+  recipientName: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  phone?: string;
+  language?: string;
+  deliveryInstructions?: string;
+}
+
+export interface RouteStop {
+  delivery: Delivery;
+  order: number;
+}
+
+export type RouteType = "walk" | "bike";
+
+export interface Route {
+  id: string;
+  name: string;
+  type: RouteType;
+  color: string;
+  stops: RouteStop[];
+}
+
+export interface Settings {
+  walkRadiusMiles: number;
+  bikeRadiusMiles: number;
+}
+
+export interface Pantry {
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
+export const PANTRY: Pantry = {
+  name: "Astoria Food Pantry",
+  address: "25-82 Steinway St, Astoria, NY 11103",
+  latitude: 40.7660749,
+  longitude: -73.9160872,
+};
+
+export const DEFAULT_SETTINGS: Settings = {
+  walkRadiusMiles: 0.75,
+  bikeRadiusMiles: 3,
+};
+
+export interface DeliveryWithMeta extends Delivery {
+  distanceMiles: number;
+  angle: number;
+}
+
+export interface RoutePlan {
+  routes: Route[];
+  unassigned: Delivery[];
+}

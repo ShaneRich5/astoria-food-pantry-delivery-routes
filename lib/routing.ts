@@ -1,0 +1,144 @@
+import { getRouteColor } from "./colors";
+import { angleFromOrigin, haversineMiles } from "./distance";
+import { groupBiking, groupWalking } from "./grouping";
+import type {
+  Delivery,
+  DeliveryWithMeta,
+  Pantry,
+  Route,
+  RoutePlan,
+  RouteStop,
+  RouteType,
+  Settings,
+} from "./types";
+
+function enrichDeliveries(
+  deliveries: Delivery[],
+  pantry: Pantry,
+): DeliveryWithMeta[] {
+  return deliveries.map((delivery) => ({
+    ...delivery,
+    distanceMiles: haversineMiles(pantry, delivery),
+    angle: angleFromOrigin(pantry, delivery),
+  }));
+}
+
+function assignTransportMode(
+  delivery: DeliveryWithMeta,
+  walkRadiusMiles: number,
+): RouteType {
+  return delivery.distanceMiles <= walkRadiusMiles ? "walk" : "bike";
+}
+
+function orderNearestNeighbor(
+  pantry: Pantry,
+  deliveries: Delivery[],
+): Delivery[] {
+  const remaining = [...deliveries];
+  const ordered: Delivery[] = [];
+  let current: { latitude: number; longitude: number } = pantry;
+
+  while (remaining.length > 0) {
+    let nearestIndex = 0;
+    let nearestDistance = Infinity;
+
+    for (let i = 0; i < remaining.length; i++) {
+      const distance = haversineMiles(current, remaining[i]);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestIndex = i;
+      }
+    }
+
+    const next = remaining.splice(nearestIndex, 1)[0];
+    ordered.push(next);
+    current = next;
+  }
+
+  return ordered;
+}
+
+function stripMeta(delivery: DeliveryWithMeta): Delivery {
+  const { distanceMiles: _distance, angle: _angle, ...rest } = delivery;
+  void _distance;
+  void _angle;
+  return rest;
+}
+
+function toStops(deliveries: Delivery[]): RouteStop[] {
+  return deliveries.map((delivery, index) => ({
+    delivery,
+    order: index + 1,
+  }));
+}
+
+function routeName(type: RouteType, index: number): string {
+  const letter = String.fromCharCode(65 + index);
+  return type === "walk" ? `Walk ${letter}` : `Bike ${letter}`;
+}
+
+function buildRoutes(
+  groups: DeliveryWithMeta[][],
+  type: RouteType,
+  pantry: Pantry,
+  colorOffset: number,
+): Route[] {
+  return groups.map((group, index) => {
+    const ordered = orderNearestNeighbor(pantry, group);
+    return {
+      id: `${type}-${index}`,
+      name: routeName(type, index),
+      type,
+      color: getRouteColor(colorOffset + index),
+      stops: toStops(ordered),
+    };
+  });
+}
+
+/** Generate route recommendations from deliveries and settings. */
+export function generateRoutes(
+  deliveries: Delivery[],
+  settings: Settings,
+  pantry: Pantry,
+): RoutePlan {
+  const enriched = enrichDeliveries(deliveries, pantry);
+
+  const inRange = enriched.filter(
+    (d) => d.distanceMiles <= settings.bikeRadiusMiles,
+  );
+  const unassigned = enriched
+    .filter((d) => d.distanceMiles > settings.bikeRadiusMiles)
+    .map(stripMeta);
+
+  const walking = inRange
+    .filter((d) => assignTransportMode(d, settings.walkRadiusMiles) === "walk")
+    .sort((a, b) => a.angle - b.angle);
+
+  const biking = inRange
+    .filter((d) => assignTransportMode(d, settings.walkRadiusMiles) === "bike")
+    .sort((a, b) => a.angle - b.angle);
+
+  const walkGroups = groupWalking(walking);
+  const bikeGroups = groupBiking(biking);
+
+  const walkRoutes = buildRoutes(walkGroups, "walk", pantry, 0);
+  const bikeRoutes = buildRoutes(
+    bikeGroups,
+    "bike",
+    pantry,
+    walkRoutes.length,
+  );
+
+  return {
+    routes: [...walkRoutes, ...bikeRoutes],
+    unassigned,
+  };
+}
+
+/** Re-number stop order within a route after edits. */
+export function normalizeRouteStops(stops: RouteStop[]): RouteStop[] {
+  return stops.map((stop, index) => ({
+    ...stop,
+    order: index + 1,
+  }));
+}
