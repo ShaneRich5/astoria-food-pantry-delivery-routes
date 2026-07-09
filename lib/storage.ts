@@ -15,7 +15,11 @@ export function loadPlannerState(): PlannerState | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as PlannerState;
+    const state = JSON.parse(raw) as PlannerState;
+    return {
+      ...state,
+      settings: { ...DEFAULT_SETTINGS, ...state.settings },
+    };
   } catch {
     return null;
   }

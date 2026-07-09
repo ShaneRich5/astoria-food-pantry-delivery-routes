@@ -1,4 +1,5 @@
 const EARTH_RADIUS_MILES = 3958.8;
+const METERS_PER_MILE = 1609.344;
 
 export interface Coordinates {
   latitude: number;
@@ -21,6 +22,11 @@ export function haversineMiles(a: Coordinates, b: Coordinates): number {
     Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
 
   return 2 * EARTH_RADIUS_MILES * Math.asin(Math.sqrt(h));
+}
+
+/** Convert miles to meters for map overlays. */
+export function milesToMeters(miles: number): number {
+  return miles * METERS_PER_MILE;
 }
 
 /** Angle from origin to point in radians (-π to π). */

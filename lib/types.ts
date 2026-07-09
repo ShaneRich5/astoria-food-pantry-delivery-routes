@@ -27,6 +27,8 @@ export interface Route {
 export interface Settings {
   walkRadiusMiles: number;
   bikeRadiusMiles: number;
+  showBikeRadius: boolean;
+  dragDeliveriesOnMap: boolean;
 }
 
 export interface Pantry {
@@ -46,6 +48,8 @@ export const PANTRY: Pantry = {
 export const DEFAULT_SETTINGS: Settings = {
   walkRadiusMiles: 0.75,
   bikeRadiusMiles: 3,
+  showBikeRadius: true,
+  dragDeliveriesOnMap: false,
 };
 
 export interface DeliveryWithMeta extends Delivery {

@@ -16,4 +16,4 @@ export function getRouteColor(index: number): string {
 }
 
 export const PANTRY_COLOR = "#1f2937";
-export const UNASSIGNED_COLOR = "#9ca3af";
+export const UNASSIGNED_COLOR = "#000000";

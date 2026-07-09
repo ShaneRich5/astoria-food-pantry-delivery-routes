@@ -2,13 +2,16 @@
 
 import { Fragment, useEffect } from "react";
 import {
+  Circle,
   CircleMarker,
   MapContainer,
   Polyline,
   Popup,
   TileLayer,
 } from "react-leaflet";
-import type { Delivery, Pantry, Route } from "@/lib/types";
+import { DraggableDeliveryMarker } from "@/components/DraggableDeliveryMarker";
+import { milesToMeters } from "@/lib/distance";
+import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
 import { PANTRY_COLOR, UNASSIGNED_COLOR } from "@/lib/colors";
 import "leaflet/dist/leaflet.css";
 
@@ -17,6 +20,8 @@ interface MapProps {
   routes: Route[];
   unassigned: Delivery[];
   selectedRouteId: string | null;
+  settings: Settings;
+  onDeliveryMove: (delivery: Delivery) => void;
 }
 
 function routeOpacity(routeId: string, selectedRouteId: string | null): number {
@@ -24,7 +29,16 @@ function routeOpacity(routeId: string, selectedRouteId: string | null): number {
   return 0.25;
 }
 
-export function Map({ pantry, routes, unassigned, selectedRouteId }: MapProps) {
+const BIKE_RADIUS_COLOR = "#ea580c";
+
+export function Map({
+  pantry,
+  routes,
+  unassigned,
+  selectedRouteId,
+  settings,
+  onDeliveryMove,
+}: MapProps) {
   useEffect(() => {
     const container = document.querySelector(".leaflet-container");
     if (container instanceof HTMLElement) {
@@ -52,97 +66,108 @@ export function Map({ pantry, routes, unassigned, selectedRouteId }: MapProps) {
         ]
       : [pantry.latitude, pantry.longitude];
 
+  const dragEnabled = settings.dragDeliveriesOnMap;
+
   return (
-    <MapContainer
-      center={center}
-      zoom={14}
-      className="h-full w-full rounded-lg"
-      scrollWheelZoom
-    >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-
-      <CircleMarker
-        center={[pantry.latitude, pantry.longitude]}
-        radius={10}
-        pathOptions={{ color: PANTRY_COLOR, fillColor: PANTRY_COLOR, fillOpacity: 1 }}
+    <div className="relative h-full w-full">
+      {dragEnabled && (
+        <div className="pointer-events-none absolute left-3 top-3 z-[1000] rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
+          Drag markers to move deliveries
+        </div>
+      )}
+      <MapContainer
+        center={center}
+        zoom={14}
+        className="h-full w-full rounded-lg"
+        scrollWheelZoom
       >
-        <Popup>
-          <strong>{pantry.name}</strong>
-          <br />
-          {pantry.address}
-        </Popup>
-      </CircleMarker>
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
 
-      {routes.map((route) => {
-        const opacity = routeOpacity(route.id, selectedRouteId);
-        const positions: [number, number][] = [
-          [pantry.latitude, pantry.longitude],
-          ...route.stops.map(
-            (s) =>
-              [s.delivery.latitude, s.delivery.longitude] as [number, number],
-          ),
-        ];
+        {settings.showBikeRadius && (
+          <Circle
+            center={[pantry.latitude, pantry.longitude]}
+            radius={milesToMeters(settings.bikeRadiusMiles)}
+            pathOptions={{
+              color: BIKE_RADIUS_COLOR,
+              fillColor: BIKE_RADIUS_COLOR,
+              fillOpacity: 0.06,
+              weight: 2,
+              dashArray: "8 6",
+            }}
+          />
+        )}
 
-        return (
-          <Fragment key={route.id}>
-            <Polyline
-              positions={positions}
-              pathOptions={{
-                color: route.color,
-                weight: selectedRouteId === route.id ? 4 : 3,
-                opacity,
-              }}
-            />
-            {route.stops.map((stop) => (
-              <CircleMarker
-                key={stop.delivery.id}
-                center={[stop.delivery.latitude, stop.delivery.longitude]}
-                radius={selectedRouteId === route.id ? 9 : 7}
-                pathOptions={{
-                  color: route.color,
-                  fillColor: route.color,
-                  fillOpacity: opacity,
-                }}
-              >
-                <Popup>
-                  <strong>
-                    {route.name} — Stop {stop.order}
-                  </strong>
-                  <br />
-                  {stop.delivery.recipientName}
-                  <br />
-                  {stop.delivery.address}
-                </Popup>
-              </CircleMarker>
-            ))}
-          </Fragment>
-        );
-      })}
-
-      {unassigned.map((delivery) => (
         <CircleMarker
-          key={delivery.id}
-          center={[delivery.latitude, delivery.longitude]}
-          radius={7}
+          center={[pantry.latitude, pantry.longitude]}
+          radius={10}
           pathOptions={{
-            color: UNASSIGNED_COLOR,
-            fillColor: UNASSIGNED_COLOR,
-            fillOpacity: 0.8,
-            dashArray: "4",
+            color: PANTRY_COLOR,
+            fillColor: PANTRY_COLOR,
+            fillOpacity: 1,
           }}
         >
           <Popup>
-            <strong>Unassigned</strong>
+            <strong>{pantry.name}</strong>
             <br />
-            {delivery.recipientName}
-            <br />
-            {delivery.address}
+            {pantry.address}
           </Popup>
         </CircleMarker>
-      ))}
-    </MapContainer>
+
+        {routes.map((route) => {
+          const opacity = routeOpacity(route.id, selectedRouteId);
+          const positions: [number, number][] = [
+            [pantry.latitude, pantry.longitude],
+            ...route.stops.map(
+              (s) =>
+                [s.delivery.latitude, s.delivery.longitude] as [
+                  number,
+                  number,
+                ],
+            ),
+          ];
+
+          return (
+            <Fragment key={route.id}>
+              <Polyline
+                positions={positions}
+                pathOptions={{
+                  color: route.color,
+                  weight: selectedRouteId === route.id ? 4 : 3,
+                  opacity,
+                }}
+              />
+              {route.stops.map((stop) => (
+                <DraggableDeliveryMarker
+                  key={stop.delivery.id}
+                  delivery={stop.delivery}
+                  color={route.color}
+                  size={selectedRouteId === route.id ? 18 : 14}
+                  opacity={opacity}
+                  draggable={dragEnabled}
+                  popupTitle={`${route.name} — Stop ${stop.order}`}
+                  onMove={onDeliveryMove}
+                />
+              ))}
+            </Fragment>
+          );
+        })}
+
+        {unassigned.map((delivery) => (
+          <DraggableDeliveryMarker
+            key={delivery.id}
+            delivery={delivery}
+            color={UNASSIGNED_COLOR}
+            size={14}
+            opacity={0.9}
+            draggable={dragEnabled}
+            popupTitle="Unassigned"
+            onMove={onDeliveryMove}
+          />
+        ))}
+      </MapContainer>
+    </div>
   );
 }

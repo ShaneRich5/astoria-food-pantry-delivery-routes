@@ -100,21 +100,26 @@ export function generateRoutes(
   deliveries: Delivery[],
   settings: Settings,
   pantry: Pantry,
+  options?: { includeAllDeliveries?: boolean },
 ): RoutePlan {
   const enriched = enrichDeliveries(deliveries, pantry);
+  const includeAll = options?.includeAllDeliveries ?? false;
 
-  const inRange = enriched.filter(
-    (d) => d.distanceMiles <= settings.bikeRadiusMiles,
-  );
-  const unassigned = enriched
-    .filter((d) => d.distanceMiles > settings.bikeRadiusMiles)
-    .map(stripMeta);
+  const routable = includeAll
+    ? enriched
+    : enriched.filter((d) => d.distanceMiles <= settings.bikeRadiusMiles);
 
-  const walking = inRange
+  const unassigned = includeAll
+    ? []
+    : enriched
+        .filter((d) => d.distanceMiles > settings.bikeRadiusMiles)
+        .map(stripMeta);
+
+  const walking = routable
     .filter((d) => assignTransportMode(d, settings.walkRadiusMiles) === "walk")
     .sort((a, b) => a.angle - b.angle);
 
-  const biking = inRange
+  const biking = routable
     .filter((d) => assignTransportMode(d, settings.walkRadiusMiles) === "bike")
     .sort((a, b) => a.angle - b.angle);
 

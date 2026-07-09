@@ -51,6 +51,28 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             Deliveries beyond this distance are left unassigned.
           </span>
         </label>
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.showBikeRadius}
+            onChange={(e) =>
+              onChange({ ...settings, showBikeRadius: e.target.checked })
+            }
+            className="rounded border-zinc-300"
+          />
+          <span className="text-zinc-700">Show bike radius on map</span>
+        </label>
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.dragDeliveriesOnMap}
+            onChange={(e) =>
+              onChange({ ...settings, dragDeliveriesOnMap: e.target.checked })
+            }
+            className="rounded border-zinc-300"
+          />
+          <span className="text-zinc-700">Drag deliveries on map</span>
+        </label>
       </div>
     </section>
   );

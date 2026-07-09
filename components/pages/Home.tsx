@@ -95,15 +95,31 @@ export function Home() {
   );
 
   function handleGenerate() {
+    const isRecompute = routes.length > 0;
+    if (isRecompute) {
+      const confirmed = window.confirm(
+        "Recompute routes from the current delivery locations? Manual route changes will be replaced.",
+      );
+      if (!confirmed) return;
+    }
+
     setGenerating(true);
     setStatus(null);
-    const plan = generateRoutes(deliveries, settings, PANTRY);
+    const plan = generateRoutes(deliveries, settings, PANTRY, {
+      includeAllDeliveries: isRecompute,
+    });
     setRoutes(plan.routes);
     setUnassigned(plan.unassigned);
     setSelectedRouteId(null);
     persist({ routes: plan.routes, unassigned: plan.unassigned });
     setGenerating(false);
-    setStatus(`Generated ${plan.routes.length} routes.`);
+    const verb = isRecompute ? "Recomputed" : "Generated";
+    const assignedCount = deliveries.length - plan.unassigned.length;
+    setStatus(
+      isRecompute
+        ? `${verb} ${plan.routes.length} routes — all ${assignedCount} deliveries assigned.`
+        : `${verb} ${plan.routes.length} routes from ${assignedCount} deliveries (${plan.unassigned.length} unassigned).`,
+    );
   }
 
   async function handleSave() {
@@ -204,6 +220,15 @@ export function Home() {
   const showUnassigned =
     unassigned.length > 0 || routes.length > 0;
 
+  const hasRoutes = routes.length > 0;
+  const generateLabel = generating
+    ? hasRoutes
+      ? "Recomputing…"
+      : "Generating…"
+    : hasRoutes
+      ? "Recompute Routes"
+      : "Generate Routes";
+
   if (loading) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
@@ -249,8 +274,14 @@ export function Home() {
             disabled={generating || deliveries.length === 0}
             className="w-full rounded bg-zinc-900 px-4 py-3 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
           >
-            {generating ? "Generating…" : "Generate Routes"}
+            {generateLabel}
           </button>
+          {hasRoutes && (
+            <p className="text-center text-xs text-zinc-500">
+              Rebalances all deliveries into walk and bike groups from current
+              locations.
+            </p>
+          )}
 
           {status && (
             <p className="text-center text-xs text-zinc-500">{status}</p>
@@ -292,6 +323,8 @@ export function Home() {
               routes={routes}
               unassigned={unassigned}
               selectedRouteId={selectedRouteId}
+              settings={settings}
+              onDeliveryMove={handleUpdateDelivery}
             />
           </div>
         </main>

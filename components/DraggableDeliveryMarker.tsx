@@ -1,0 +1,113 @@
+"use client";
+
+import { DivIcon, type LeafletEvent } from "leaflet";
+import { useMemo } from "react";
+import { Marker, Popup, Tooltip } from "react-leaflet";
+import type { Delivery } from "@/lib/types";
+
+interface DraggableDeliveryMarkerProps {
+  delivery: Delivery;
+  color: string;
+  size: number;
+  opacity: number;
+  draggable: boolean;
+  popupTitle: string;
+  onMove: (delivery: Delivery) => void;
+}
+
+function createCircleIcon(
+  color: string,
+  size: number,
+  opacity: number,
+  draggable: boolean,
+): DivIcon {
+  return new DivIcon({
+    className: "",
+    html: `<div style="
+      width: ${size}px;
+      height: ${size}px;
+      border-radius: 50%;
+      background: ${color};
+      opacity: ${opacity};
+      border: 2px solid white;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+      cursor: ${draggable ? "grab" : "pointer"};
+    "></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+}
+
+function DeliveryDetails({
+  delivery,
+  title,
+  showDragHint,
+}: {
+  delivery: Delivery;
+  title: string;
+  showDragHint?: boolean;
+}) {
+  return (
+    <div className="text-sm leading-snug">
+      <strong>{title}</strong>
+      <div>{delivery.recipientName || "Unnamed recipient"}</div>
+      <div>{delivery.address || "No address"}</div>
+      {delivery.phone && <div>Phone: {delivery.phone}</div>}
+      {delivery.language && <div>Language: {delivery.language}</div>}
+      {delivery.deliveryInstructions && (
+        <div>Instructions: {delivery.deliveryInstructions}</div>
+      )}
+      {showDragHint && (
+        <div className="mt-1 text-xs text-zinc-500">Drag to reposition</div>
+      )}
+    </div>
+  );
+}
+
+export function DraggableDeliveryMarker({
+  delivery,
+  color,
+  size,
+  opacity,
+  draggable,
+  popupTitle,
+  onMove,
+}: DraggableDeliveryMarkerProps) {
+  const icon = useMemo(
+    () => createCircleIcon(color, size, opacity, draggable),
+    [color, size, opacity, draggable],
+  );
+
+  function handleDragEnd(event: LeafletEvent) {
+    const marker = event.target;
+    if (!("getLatLng" in marker) || typeof marker.getLatLng !== "function") {
+      return;
+    }
+    const { lat, lng } = marker.getLatLng();
+    onMove({
+      ...delivery,
+      latitude: lat,
+      longitude: lng,
+    });
+  }
+
+  return (
+    <Marker
+      position={[delivery.latitude, delivery.longitude]}
+      icon={icon}
+      draggable={draggable}
+      eventHandlers={draggable ? { dragend: handleDragEnd } : undefined}
+    >
+      <Tooltip direction="top" offset={[0, -8]} opacity={0.95}>
+        <DeliveryDetails delivery={delivery} title={popupTitle} />
+      </Tooltip>
+      <Popup>
+        <DeliveryDetails
+          delivery={delivery}
+          title={popupTitle}
+          showDragHint={draggable}
+        />
+      </Popup>
+    </Marker>
+  );
+}
