@@ -10,11 +10,14 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { UnassignedPanel } from "@/components/UnassignedPanel";
 import {
   applyDeliveryUpdate,
+  createDeliveryAt,
   createEmptyDelivery,
   removeDelivery,
 } from "@/lib/deliveries";
-import { generateRoutes } from "@/lib/routing";
+import { BIKE_MAX_STOPS } from "@/lib/grouping";
+import { generateRoutes, buildTypeOverridesFromRoutes } from "@/lib/routing";
 import {
+  changeRouteType,
   createRoute,
   moveDeliveryBetweenGroups,
   UNASSIGNED_ROUTE_ID,
@@ -107,6 +110,9 @@ export function Home() {
     setStatus(null);
     const plan = generateRoutes(deliveries, settings, PANTRY, {
       includeAllDeliveries: isRecompute,
+      typeOverrides: isRecompute
+        ? buildTypeOverridesFromRoutes(routes)
+        : undefined,
     });
     setRoutes(plan.routes);
     setUnassigned(plan.unassigned);
@@ -174,6 +180,18 @@ export function Home() {
     persist({ routes: nextRoutes });
   }
 
+  function handleChangeRouteType(routeId: string, newType: RouteType) {
+    const route = routes.find((r) => r.id === routeId);
+    const nextRoutes = changeRouteType(routes, routeId, newType);
+    setRoutes(nextRoutes);
+    persist({ routes: nextRoutes });
+    if (newType === "bike" && route && route.stops.length > BIKE_MAX_STOPS) {
+      setStatus(
+        `Created ${Math.ceil(route.stops.length / BIKE_MAX_STOPS)} bike routes (max ${BIKE_MAX_STOPS} bags each).`,
+      );
+    }
+  }
+
   function handleAddRoute(type: RouteType) {
     const route = createRoute(routes, type);
     const nextRoutes = [...routes, route];
@@ -197,6 +215,16 @@ export function Home() {
 
   function handleAddDelivery() {
     const delivery = createEmptyDelivery();
+    addDelivery(delivery);
+  }
+
+  function handleAddDeliveryAt(latitude: number, longitude: number) {
+    const delivery = createDeliveryAt(latitude, longitude);
+    addDelivery(delivery);
+    setStatus("Added delivery — fill in details in the table below.");
+  }
+
+  function addDelivery(delivery: Delivery) {
     const nextDeliveries = [...deliveries, delivery];
     const nextUnassigned = [...unassigned, delivery];
     setDeliveries(nextDeliveries);
@@ -278,8 +306,8 @@ export function Home() {
           </button>
           {hasRoutes && (
             <p className="text-center text-xs text-zinc-500">
-              Rebalances all deliveries into walk and bike groups from current
-              locations.
+              Rebalances all deliveries using current walk/bike assignments.
+              Bike routes are limited to 2 bags.
             </p>
           )}
 
@@ -301,6 +329,7 @@ export function Home() {
             selectedRouteId={selectedRouteId}
             onSelectRoute={setSelectedRouteId}
             onRenameRoute={handleRenameRoute}
+            onChangeRouteType={handleChangeRouteType}
             onAddRoute={handleAddRoute}
             onMoveDelivery={handleMoveDelivery}
             onReorderStop={handleReorderStop}
@@ -325,6 +354,7 @@ export function Home() {
               selectedRouteId={selectedRouteId}
               settings={settings}
               onDeliveryMove={handleUpdateDelivery}
+              onDeliveryAdd={handleAddDeliveryAt}
             />
           </div>
         </main>

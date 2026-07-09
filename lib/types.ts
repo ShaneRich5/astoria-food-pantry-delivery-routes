@@ -29,6 +29,7 @@ export interface Settings {
   bikeRadiusMiles: number;
   showBikeRadius: boolean;
   dragDeliveriesOnMap: boolean;
+  clickMapToAddDelivery: boolean;
 }
 
 export interface Pantry {
@@ -50,12 +51,15 @@ export const DEFAULT_SETTINGS: Settings = {
   bikeRadiusMiles: 3,
   showBikeRadius: true,
   dragDeliveriesOnMap: false,
+  clickMapToAddDelivery: false,
 };
 
 export interface DeliveryWithMeta extends Delivery {
   distanceMiles: number;
   angle: number;
 }
+
+export type DeliveryTypeOverrides = Record<string, RouteType>;
 
 export interface RoutePlan {
   routes: Route[];

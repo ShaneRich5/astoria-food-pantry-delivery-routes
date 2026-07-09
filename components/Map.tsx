@@ -10,6 +10,7 @@ import {
   TileLayer,
 } from "react-leaflet";
 import { DraggableDeliveryMarker } from "@/components/DraggableDeliveryMarker";
+import { MapClickHandler } from "@/components/MapClickHandler";
 import { milesToMeters } from "@/lib/distance";
 import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
 import { PANTRY_COLOR, UNASSIGNED_COLOR } from "@/lib/colors";
@@ -22,6 +23,7 @@ interface MapProps {
   selectedRouteId: string | null;
   settings: Settings;
   onDeliveryMove: (delivery: Delivery) => void;
+  onDeliveryAdd: (latitude: number, longitude: number) => void;
 }
 
 function routeOpacity(routeId: string, selectedRouteId: string | null): number {
@@ -38,6 +40,7 @@ export function Map({
   selectedRouteId,
   settings,
   onDeliveryMove,
+  onDeliveryAdd,
 }: MapProps) {
   useEffect(() => {
     const container = document.querySelector(".leaflet-container");
@@ -67,24 +70,36 @@ export function Map({
       : [pantry.latitude, pantry.longitude];
 
   const dragEnabled = settings.dragDeliveriesOnMap;
+  const addEnabled = settings.clickMapToAddDelivery;
 
   return (
     <div className="relative h-full w-full">
-      {dragEnabled && (
-        <div className="pointer-events-none absolute left-3 top-3 z-[1000] rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
-          Drag markers to move deliveries
+      {(dragEnabled || addEnabled) && (
+        <div className="pointer-events-none absolute left-3 top-3 z-[1000] flex flex-col gap-1">
+          {dragEnabled && (
+            <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
+              Drag markers to move deliveries
+            </div>
+          )}
+          {addEnabled && (
+            <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
+              Click map to add a delivery
+            </div>
+          )}
         </div>
       )}
       <MapContainer
         center={center}
         zoom={14}
-        className="h-full w-full rounded-lg"
+        className={`h-full w-full rounded-lg ${addEnabled ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
         scrollWheelZoom
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
+
+        <MapClickHandler enabled={addEnabled} onAdd={onDeliveryAdd} />
 
         {settings.showBikeRadius && (
           <Circle

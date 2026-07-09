@@ -2,14 +2,18 @@ import type { Delivery, Route } from "./types";
 import { PANTRY } from "./types";
 import { normalizeRouteStops } from "./routing";
 
-export function createEmptyDelivery(): Delivery {
+export function createDeliveryAt(latitude: number, longitude: number): Delivery {
   return {
     id: `delivery-${Date.now()}`,
     recipientName: "",
     address: "",
-    latitude: PANTRY.latitude,
-    longitude: PANTRY.longitude,
+    latitude,
+    longitude,
   };
+}
+
+export function createEmptyDelivery(): Delivery {
+  return createDeliveryAt(PANTRY.latitude, PANTRY.longitude);
 }
 
 export function applyDeliveryUpdate(

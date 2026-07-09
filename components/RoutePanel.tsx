@@ -9,6 +9,7 @@ interface RoutePanelProps {
   selectedRouteId: string | null;
   onSelectRoute: (routeId: string | null) => void;
   onRenameRoute: (routeId: string, name: string) => void;
+  onChangeRouteType: (routeId: string, type: RouteType) => void;
   onAddRoute: (type: RouteType) => void;
   onMoveDelivery: (
     payload: DragPayload,
@@ -23,6 +24,7 @@ export function RoutePanel({
   selectedRouteId,
   onSelectRoute,
   onRenameRoute,
+  onChangeRouteType,
   onAddRoute,
   onMoveDelivery,
   onReorderStop,
@@ -46,6 +48,7 @@ export function RoutePanel({
               onSelectRoute(selectedRouteId === route.id ? null : route.id)
             }
             onRename={(name) => onRenameRoute(route.id, name)}
+            onChangeType={(type) => onChangeRouteType(route.id, type)}
             onDrop={(payload, toIndex) =>
               onMoveDelivery(payload, route.id, toIndex)
             }

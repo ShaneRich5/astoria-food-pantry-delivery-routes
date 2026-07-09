@@ -1,4 +1,5 @@
 import { getRouteColor } from "./colors";
+import { BIKE_MAX_STOPS } from "./grouping";
 import { normalizeRouteStops } from "./routing";
 import type { Delivery, Route, RouteStop, RouteType } from "./types";
 
@@ -16,6 +17,54 @@ export function createRoute(routes: Route[], type: RouteType): Route {
     color: getRouteColor(routes.length),
     stops: [],
   };
+}
+
+function splitIntoBikeRoutes(
+  stops: RouteStop[],
+  otherRoutes: Route[],
+  originalName: string,
+): Route[] {
+  const chunks: RouteStop[][] = [];
+  for (let i = 0; i < stops.length; i += BIKE_MAX_STOPS) {
+    chunks.push(stops.slice(i, i + BIKE_MAX_STOPS));
+  }
+
+  const result: Route[] = [];
+  for (let index = 0; index < chunks.length; index++) {
+    const bikeCount =
+      otherRoutes.filter((r) => r.type === "bike").length + index;
+    result.push({
+      id: `bike-split-${Date.now()}-${index}`,
+      name:
+        index === 0 && chunks.length === 1
+          ? originalName
+          : `Bike ${String.fromCharCode(65 + bikeCount)}`,
+      type: "bike",
+      color: getRouteColor(otherRoutes.length + index),
+      stops: normalizeRouteStops(chunks[index]),
+    });
+  }
+  return result;
+}
+
+/** Change a route between walk and bike. Splits into multiple bike routes if needed. */
+export function changeRouteType(
+  routes: Route[],
+  routeId: string,
+  newType: RouteType,
+): Route[] {
+  const route = routes.find((r) => r.id === routeId);
+  if (!route || route.type === newType) return routes;
+
+  const others = routes.filter((r) => r.id !== routeId);
+
+  if (newType === "bike" && route.stops.length > BIKE_MAX_STOPS) {
+    return [...others, ...splitIntoBikeRoutes(route.stops, others, route.name)];
+  }
+
+  return routes.map((r) =>
+    r.id === routeId ? { ...r, type: newType } : r,
+  );
 }
 
 function insertStop(
@@ -61,7 +110,7 @@ export function moveDeliveryBetweenGroups(
   fromIndex: number,
   toRouteId: string,
   toIndex: number,
-): { routes: Route[]; unassigned: Delivery[] } {
+): { routes: Route[]; unassigned: import("./types").Delivery[] } {
   if (fromRouteId === toRouteId) {
     if (fromRouteId === UNASSIGNED_ROUTE_ID) {
       return { routes, unassigned };

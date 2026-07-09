@@ -3,6 +3,7 @@ import { angleFromOrigin, haversineMiles } from "./distance";
 import { groupBiking, groupWalking } from "./grouping";
 import type {
   Delivery,
+  DeliveryTypeOverrides,
   DeliveryWithMeta,
   Pantry,
   Route,
@@ -28,6 +29,30 @@ function assignTransportMode(
   walkRadiusMiles: number,
 ): RouteType {
   return delivery.distanceMiles <= walkRadiusMiles ? "walk" : "bike";
+}
+
+function resolveTransportMode(
+  delivery: DeliveryWithMeta,
+  walkRadiusMiles: number,
+  typeOverrides?: DeliveryTypeOverrides,
+): RouteType {
+  if (typeOverrides?.[delivery.id]) {
+    return typeOverrides[delivery.id];
+  }
+  return assignTransportMode(delivery, walkRadiusMiles);
+}
+
+/** Build type overrides from current route assignments (used on recompute). */
+export function buildTypeOverridesFromRoutes(
+  routes: Route[],
+): DeliveryTypeOverrides {
+  const overrides: DeliveryTypeOverrides = {};
+  for (const route of routes) {
+    for (const stop of route.stops) {
+      overrides[stop.delivery.id] = route.type;
+    }
+  }
+  return overrides;
 }
 
 function orderNearestNeighbor(
@@ -100,10 +125,14 @@ export function generateRoutes(
   deliveries: Delivery[],
   settings: Settings,
   pantry: Pantry,
-  options?: { includeAllDeliveries?: boolean },
+  options?: {
+    includeAllDeliveries?: boolean;
+    typeOverrides?: DeliveryTypeOverrides;
+  },
 ): RoutePlan {
   const enriched = enrichDeliveries(deliveries, pantry);
   const includeAll = options?.includeAllDeliveries ?? false;
+  const typeOverrides = options?.typeOverrides;
 
   const routable = includeAll
     ? enriched
@@ -116,11 +145,19 @@ export function generateRoutes(
         .map(stripMeta);
 
   const walking = routable
-    .filter((d) => assignTransportMode(d, settings.walkRadiusMiles) === "walk")
+    .filter(
+      (d) =>
+        resolveTransportMode(d, settings.walkRadiusMiles, typeOverrides) ===
+        "walk",
+    )
     .sort((a, b) => a.angle - b.angle);
 
   const biking = routable
-    .filter((d) => assignTransportMode(d, settings.walkRadiusMiles) === "bike")
+    .filter(
+      (d) =>
+        resolveTransportMode(d, settings.walkRadiusMiles, typeOverrides) ===
+        "bike",
+    )
     .sort((a, b) => a.angle - b.angle);
 
   const walkGroups = groupWalking(walking);

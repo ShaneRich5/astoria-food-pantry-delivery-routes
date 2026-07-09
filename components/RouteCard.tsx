@@ -1,6 +1,7 @@
 "use client";
 
-import type { Route, RouteStop } from "@/lib/types";
+import { BIKE_MAX_STOPS } from "@/lib/grouping";
+import type { Route, RouteStop, RouteType } from "@/lib/types";
 
 export interface DragPayload {
   deliveryId: string;
@@ -13,6 +14,7 @@ interface RouteCardProps {
   selected: boolean;
   onSelect: () => void;
   onRename: (name: string) => void;
+  onChangeType: (type: RouteType) => void;
   onDrop: (payload: DragPayload, toIndex: number) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
 }
@@ -22,6 +24,7 @@ export function RouteCard({
   selected,
   onSelect,
   onRename,
+  onChangeType,
   onDrop,
   onReorder,
 }: RouteCardProps) {
@@ -83,8 +86,21 @@ export function RouteCard({
           onClick={(e) => e.stopPropagation()}
           className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none"
         />
-        <span className="text-xs uppercase text-zinc-400">{route.type}</span>
-        <span className="text-xs text-zinc-400">{route.stops.length} stops</span>
+        <select
+          value={route.type}
+          onChange={(e) => onChangeType(e.target.value as RouteType)}
+          onClick={(e) => e.stopPropagation()}
+          className="rounded border border-zinc-200 bg-white px-1 py-0.5 text-xs uppercase text-zinc-600"
+        >
+          <option value="walk">Walk</option>
+          <option value="bike">Bike</option>
+        </select>
+        <span className="text-xs text-zinc-400">
+          {route.stops.length} stop{route.stops.length === 1 ? "" : "s"}
+          {route.type === "bike" && route.stops.length > BIKE_MAX_STOPS
+            ? ` (max ${BIKE_MAX_STOPS})`
+            : ""}
+        </span>
       </div>
 
       <ul className="divide-y divide-zinc-50">

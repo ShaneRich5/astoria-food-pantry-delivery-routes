@@ -49,7 +49,10 @@ export function groupWalking(deliveries: DeliveryWithMeta[]): DeliveryWithMeta[]
   return groups;
 }
 
+/** Bike routes carry at most 2 bags. */
+export const BIKE_MAX_STOPS = 2;
+
 /** Bike routes hold at most 2 stops. */
 export function groupBiking(deliveries: DeliveryWithMeta[]): DeliveryWithMeta[][] {
-  return groupBySize(deliveries, 2);
+  return groupBySize(deliveries, BIKE_MAX_STOPS);
 }

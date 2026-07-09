@@ -73,6 +73,20 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
           />
           <span className="text-zinc-700">Drag deliveries on map</span>
         </label>
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.clickMapToAddDelivery}
+            onChange={(e) =>
+              onChange({
+                ...settings,
+                clickMapToAddDelivery: e.target.checked,
+              })
+            }
+            className="rounded border-zinc-300"
+          />
+          <span className="text-zinc-700">Click map to add delivery</span>
+        </label>
       </div>
     </section>
   );
