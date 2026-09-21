@@ -1,8 +1,8 @@
 "use client";
 
 import type { Route, RouteType } from "@/lib/types";
-import type { DragPayload } from "./RouteCard";
-import { RouteCard } from "./RouteCard";
+import type { DragPayload } from "./route-card";
+import { RouteCard } from "./route-card";
 
 interface RoutePanelProps {
   routes: Route[];

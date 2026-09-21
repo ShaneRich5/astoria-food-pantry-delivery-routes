@@ -9,8 +9,8 @@ import {
   Popup,
   TileLayer,
 } from "react-leaflet";
-import { DraggableDeliveryMarker } from "@/components/DraggableDeliveryMarker";
-import { MapClickHandler } from "@/components/MapClickHandler";
+import { DraggableDeliveryMarker } from "@/components/draggable-delivery-marker";
+import { MapClickHandler } from "@/components/map-click-handler";
 import { milesToMeters } from "@/lib/distance";
 import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
 import { PANTRY_COLOR, UNASSIGNED_COLOR } from "@/lib/colors";
@@ -56,9 +56,7 @@ export function Map({
         (s) => [s.delivery.latitude, s.delivery.longitude] as [number, number],
       ),
     ),
-    ...unassigned.map(
-      (d) => [d.latitude, d.longitude] as [number, number],
-    ),
+    ...unassigned.map((d) => [d.latitude, d.longitude] as [number, number]),
   ];
 
   const center: [number, number] =
@@ -137,10 +135,7 @@ export function Map({
             [pantry.latitude, pantry.longitude],
             ...route.stops.map(
               (s) =>
-                [s.delivery.latitude, s.delivery.longitude] as [
-                  number,
-                  number,
-                ],
+                [s.delivery.latitude, s.delivery.longitude] as [number, number],
             ),
           ];
 

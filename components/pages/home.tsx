@@ -3,11 +3,11 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { DeliveryTable } from "@/components/DeliveryTable";
-import type { DragPayload } from "@/components/RouteCard";
-import { RoutePanel } from "@/components/RoutePanel";
-import { SettingsPanel } from "@/components/SettingsPanel";
-import { UnassignedPanel } from "@/components/UnassignedPanel";
+import { DeliveryTable } from "@/components/delivery-table";
+import type { DragPayload } from "@/components/route-card";
+import { RoutePanel } from "@/components/route-panel";
+import { SettingsPanel } from "@/components/settings-panel";
+import { UnassignedPanel } from "@/components/unassigned-panel";
 import {
   applyDeliveryUpdate,
   createDeliveryAt,
@@ -31,7 +31,7 @@ import { PANTRY } from "@/lib/types";
 import type { Delivery, Route, RouteType, Settings } from "@/lib/types";
 import { loadDeliveries, saveRoutes } from "@/services/googleSheets";
 
-const Map = dynamic(() => import("@/components/Map").then((m) => m.Map), {
+const Map = dynamic(() => import("@/components/map").then((m) => m.Map), {
   ssr: false,
   loading: () => (
     <div className="flex h-full items-center justify-center rounded-lg bg-zinc-100 text-sm text-zinc-500">
@@ -201,12 +201,7 @@ export function Home() {
   }
 
   function handleUpdateDelivery(updated: Delivery) {
-    const next = applyDeliveryUpdate(
-      deliveries,
-      routes,
-      unassigned,
-      updated,
-    );
+    const next = applyDeliveryUpdate(deliveries, routes, unassigned, updated);
     setDeliveries(next.deliveries);
     setRoutes(next.routes);
     setUnassigned(next.unassigned);
@@ -245,8 +240,7 @@ export function Home() {
     persist({ settings: next });
   }
 
-  const showUnassigned =
-    unassigned.length > 0 || routes.length > 0;
+  const showUnassigned = unassigned.length > 0 || routes.length > 0;
 
   const hasRoutes = routes.length > 0;
   const generateLabel = generating

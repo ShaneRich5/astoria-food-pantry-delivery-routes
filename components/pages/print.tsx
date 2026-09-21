@@ -77,7 +77,9 @@ export function Print() {
               style={{ borderColor: route.color }}
             >
               <h2 className="text-2xl font-bold">{route.name}</h2>
-              <p className="text-sm text-zinc-500 capitalize">{route.type} route</p>
+              <p className="text-sm text-zinc-500 capitalize">
+                {route.type} route
+              </p>
               <p className="mt-2 text-sm">
                 <strong>Start:</strong> {PANTRY.name} — {PANTRY.address}
               </p>

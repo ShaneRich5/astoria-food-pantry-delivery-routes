@@ -28,11 +28,7 @@ export function RouteCard({
   onDrop,
   onReorder,
 }: RouteCardProps) {
-  function handleDragStart(
-    e: React.DragEvent,
-    stop: RouteStop,
-    index: number,
-  ) {
+  function handleDragStart(e: React.DragEvent, stop: RouteStop, index: number) {
     const payload: DragPayload = {
       deliveryId: stop.delivery.id,
       fromRouteId: route.id,

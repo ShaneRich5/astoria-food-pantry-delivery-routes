@@ -2,7 +2,10 @@ import type { Delivery, Route } from "./types";
 import { PANTRY } from "./types";
 import { normalizeRouteStops } from "./routing";
 
-export function createDeliveryAt(latitude: number, longitude: number): Delivery {
+export function createDeliveryAt(
+  latitude: number,
+  longitude: number,
+): Delivery {
   return {
     id: `delivery-${Date.now()}`,
     recipientName: "",
@@ -32,9 +35,7 @@ export function applyDeliveryUpdate(
   const nextRoutes = routes.map((route) => ({
     ...route,
     stops: route.stops.map((stop) =>
-      stop.delivery.id === updated.id
-        ? { ...stop, delivery: updated }
-        : stop,
+      stop.delivery.id === updated.id ? { ...stop, delivery: updated } : stop,
     ),
   }));
   const nextUnassigned = unassigned.map((d) =>

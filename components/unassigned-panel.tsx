@@ -1,7 +1,7 @@
 "use client";
 
 import type { Delivery } from "@/lib/types";
-import type { DragPayload } from "./RouteCard";
+import type { DragPayload } from "./route-card";
 import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
 
 interface UnassignedPanelProps {
@@ -10,7 +10,11 @@ interface UnassignedPanelProps {
 }
 
 export function UnassignedPanel({ deliveries, onDrop }: UnassignedPanelProps) {
-  function handleDragStart(e: React.DragEvent, delivery: Delivery, index: number) {
+  function handleDragStart(
+    e: React.DragEvent,
+    delivery: Delivery,
+    index: number,
+  ) {
     const payload: DragPayload = {
       deliveryId: delivery.id,
       fromRouteId: UNASSIGNED_ROUTE_ID,

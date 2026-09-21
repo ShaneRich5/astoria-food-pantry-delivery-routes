@@ -1,5 +1,29 @@
 <!-- BEGIN:nextjs-agent-rules -->
+
 # This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
+
+# Project conventions
+
+## File naming
+
+- Component files and folders under `components/` are kebab-case: `components/route-card.tsx`, `components/pages/home.tsx`. The components they export stay PascalCase (`export function RouteCard`).
+- Import by the kebab-case path: `import { RouteCard } from "@/components/route-card"`.
+- ESLint enforces this (`eslint-plugin-check-file` in `eslint.config.mjs`), so a PascalCase file under `components/` fails `npm run lint`, the pre-commit hook, and CI.
+- On Windows, do case-only renames with `git mv` (e.g. `git mv components/Foo.tsx components/foo.tsx`). A plain rename leaves the old casing in git, and the Linux build on Vercel won't find the file.
+
+## Before you finish
+
+Run `npm run check` (ESLint, Prettier check, type-check). CI additionally runs `npm run build` on every PR and every push to `main`.
+
+## Formatting and linting
+
+- Prettier owns formatting (default config); ESLint owns code quality. Don't hand-format or add stylistic ESLint rules.
+- `npm run format` and `npm run lint:fix` fix most issues.
+
+## Commits
+
+- Use Conventional Commits (`feat:`, `fix:`, `refactor:`, `chore:`, `ci:`, `docs:`); commitlint enforces this in the `commit-msg` hook.
+- The `pre-commit` hook runs lint-staged: ESLint and Prettier on staged files, then a type-check when TypeScript changed. Don't bypass hooks with `--no-verify`.

@@ -15,7 +15,9 @@ export function groupBySize<T>(items: T[], groupSize: number): T[][] {
  * Split walking deliveries into groups of roughly 3–5 stops.
  * Targets 4 per group and merges a trailing pair into the previous group.
  */
-export function groupWalking(deliveries: DeliveryWithMeta[]): DeliveryWithMeta[][] {
+export function groupWalking(
+  deliveries: DeliveryWithMeta[],
+): DeliveryWithMeta[][] {
   if (deliveries.length === 0) return [];
 
   const targetSize = 4;
@@ -53,6 +55,8 @@ export function groupWalking(deliveries: DeliveryWithMeta[]): DeliveryWithMeta[]
 export const BIKE_MAX_STOPS = 2;
 
 /** Bike routes hold at most 2 stops. */
-export function groupBiking(deliveries: DeliveryWithMeta[]): DeliveryWithMeta[][] {
+export function groupBiking(
+  deliveries: DeliveryWithMeta[],
+): DeliveryWithMeta[][] {
   return groupBySize(deliveries, BIKE_MAX_STOPS);
 }

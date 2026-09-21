@@ -62,9 +62,7 @@ export function changeRouteType(
     return [...others, ...splitIntoBikeRoutes(route.stops, others, route.name)];
   }
 
-  return routes.map((r) =>
-    r.id === routeId ? { ...r, type: newType } : r,
-  );
+  return routes.map((r) => (r.id === routeId ? { ...r, type: newType } : r));
 }
 
 function insertStop(

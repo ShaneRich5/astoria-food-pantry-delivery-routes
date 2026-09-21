@@ -164,12 +164,7 @@ export function generateRoutes(
   const bikeGroups = groupBiking(biking);
 
   const walkRoutes = buildRoutes(walkGroups, "walk", pantry, 0);
-  const bikeRoutes = buildRoutes(
-    bikeGroups,
-    "bike",
-    pantry,
-    walkRoutes.length,
-  );
+  const bikeRoutes = buildRoutes(bikeGroups, "bike", pantry, walkRoutes.length);
 
   return {
     routes: [...walkRoutes, ...bikeRoutes],

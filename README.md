@@ -20,6 +20,24 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Development
+
+| Command                               | What it does                                              |
+| ------------------------------------- | --------------------------------------------------------- |
+| `npm run dev`                         | Start the dev server                                      |
+| `npm run check`                       | ESLint, Prettier check and type-check. Run before pushing |
+| `npm run lint:fix` / `npm run format` | Auto-fix lint issues / format every file                  |
+| `npm run build`                       | Production build (CI runs this too)                       |
+
+`npm install` sets up two git hooks via husky:
+
+- **pre-commit**: lint-staged runs ESLint and Prettier on staged files, then type-checks if any TypeScript changed.
+- **commit-msg**: commitlint enforces [Conventional Commits](https://www.conventionalcommits.org/) (`feat: …`, `fix: …`, `chore: …`).
+
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, format check, type-check and build on every pull request and every push to `main`.
+
+Component files under `components/` are kebab-case (`route-card.tsx`). See [AGENTS.md](AGENTS.md) for project conventions.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
