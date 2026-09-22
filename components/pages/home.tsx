@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { BulkAssignBar, type BulkTarget } from "@/components/bulk-assign-bar";
 import { DeliveryTable } from "@/components/delivery-table";
 import type { DragPayload } from "@/components/route-card";
 import { RoutePanel } from "@/components/route-panel";
@@ -16,17 +17,16 @@ import {
 } from "@/lib/deliveries";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
 import { generateRoutes, buildTypeOverridesFromRoutes } from "@/lib/routing";
+import { fetchRouteGeometry } from "@/lib/routing/fetchRouteGeometry";
+import { isGeometryStale } from "@/lib/routing/geometryCache";
 import {
   changeRouteType,
   createRoute,
   moveDeliveryBetweenGroups,
+  moveManyDeliveriesToGroup,
   UNASSIGNED_ROUTE_ID,
 } from "@/lib/routeEdits";
-import {
-  getDefaultPlannerState,
-  loadPlannerState,
-  savePlannerState,
-} from "@/lib/storage";
+import { getDefaultPlannerState, getStorageAdapter } from "@/lib/storage";
 import { PANTRY } from "@/lib/types";
 import type { Delivery, Route, RouteType, Settings } from "@/lib/types";
 import { loadDeliveries, saveRoutes } from "@/services/googleSheets";
@@ -48,6 +48,8 @@ export function Home() {
     getDefaultPlannerState().settings,
   );
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
+  const [assignRouteId, setAssignRouteId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -57,7 +59,7 @@ export function Home() {
     let cancelled = false;
 
     async function init() {
-      const saved = loadPlannerState();
+      const saved = await getStorageAdapter().load();
       const data = await loadDeliveries();
       if (cancelled) return;
 
@@ -87,7 +89,7 @@ export function Home() {
         settings: Settings;
       }>,
     ) => {
-      savePlannerState({
+      void getStorageAdapter().save({
         deliveries: next.deliveries ?? deliveries,
         routes: next.routes ?? routes,
         unassigned: next.unassigned ?? unassigned,
@@ -96,6 +98,59 @@ export function Home() {
     },
     [deliveries, routes, unassigned, settings],
   );
+
+  const geometryFetchInFlight = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const staleRoutes = routes.filter(
+      (r) =>
+        r.stops.length > 0 &&
+        isGeometryStale(r) &&
+        !geometryFetchInFlight.current.has(r.id),
+    );
+    if (staleRoutes.length === 0) return;
+
+    let cancelled = false;
+
+    async function syncGeometry() {
+      for (const route of staleRoutes) {
+        geometryFetchInFlight.current.add(route.id);
+      }
+
+      const results = await Promise.all(
+        staleRoutes.map(async (route) => ({
+          id: route.id,
+          geometry: await fetchRouteGeometry(PANTRY, route),
+        })),
+      );
+
+      for (const route of staleRoutes) {
+        geometryFetchInFlight.current.delete(route.id);
+      }
+
+      if (cancelled) return;
+
+      const resultById = Object.fromEntries(
+        results.filter((r) => r.geometry).map((r) => [r.id, r.geometry]),
+      );
+      // Bail out if every fetch failed — setRoutes would otherwise produce a
+      // new array reference with no real change, re-triggering this effect
+      // (via the `routes` dependency) in a tight retry loop.
+      if (Object.keys(resultById).length === 0) return;
+
+      const nextRoutes = routes.map((r) => {
+        const geometry = resultById[r.id];
+        return geometry ? { ...r, geometry } : r;
+      });
+      setRoutes(nextRoutes);
+      persist({ routes: nextRoutes });
+    }
+
+    void syncGeometry();
+    return () => {
+      cancelled = true;
+    };
+  }, [routes, persist]);
 
   function handleGenerate() {
     const isRecompute = routes.length > 0;
@@ -117,6 +172,7 @@ export function Home() {
     setRoutes(plan.routes);
     setUnassigned(plan.unassigned);
     setSelectedRouteId(null);
+    setAssignRouteId(null);
     persist({ routes: plan.routes, unassigned: plan.unassigned });
     setGenerating(false);
     const verb = isRecompute ? "Recomputed" : "Generated";
@@ -197,7 +253,77 @@ export function Home() {
     const nextRoutes = [...routes, route];
     setRoutes(nextRoutes);
     setSelectedRouteId(route.id);
+    setAssignRouteId(route.id);
     persist({ routes: nextRoutes });
+  }
+
+  function applyGroupMove(
+    baseRoutes: Route[],
+    deliveryIds: string[],
+    toRouteId: string,
+  ) {
+    const result = moveManyDeliveriesToGroup(
+      baseRoutes,
+      unassigned,
+      deliveryIds,
+      toRouteId,
+    );
+    setRoutes(result.routes);
+    setUnassigned(result.unassigned);
+    persist({ routes: result.routes, unassigned: result.unassigned });
+
+    const target = result.routes.find((r) => r.id === toRouteId);
+    if (target?.type === "bike" && target.stops.length > BIKE_MAX_STOPS) {
+      setStatus(
+        `${target.name} now has ${target.stops.length} stops — bike routes carry at most ${BIKE_MAX_STOPS} bags.`,
+      );
+    }
+  }
+
+  function handleToggleSelect(deliveryId: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(deliveryId)) next.delete(deliveryId);
+      else next.add(deliveryId);
+      return next;
+    });
+  }
+
+  function handleLassoSelect(deliveryIds: string[]) {
+    setSelectedIds((prev) => new Set([...prev, ...deliveryIds]));
+  }
+
+  function handleBulkMove(target: BulkTarget) {
+    let baseRoutes = routes;
+    let toRouteId: string;
+    if (target.kind === "new") {
+      const route = createRoute(routes, target.type);
+      baseRoutes = [...routes, route];
+      toRouteId = route.id;
+      setSelectedRouteId(route.id);
+    } else {
+      toRouteId = target.routeId;
+    }
+    applyGroupMove(baseRoutes, [...selectedIds], toRouteId);
+    setSelectedIds(new Set());
+  }
+
+  function handleAssignClick(deliveryId: string) {
+    const route = routes.find((r) => r.id === assignRouteId);
+    if (!route) return;
+    const alreadyInRoute = route.stops.some(
+      (s) => s.delivery.id === deliveryId,
+    );
+    applyGroupMove(
+      routes,
+      [deliveryId],
+      alreadyInRoute ? UNASSIGNED_ROUTE_ID : route.id,
+    );
+  }
+
+  function handleToggleAssign(routeId: string) {
+    setAssignRouteId((prev) => (prev === routeId ? null : routeId));
+    setSelectedRouteId(routeId);
   }
 
   function handleUpdateDelivery(updated: Delivery) {
@@ -232,6 +358,11 @@ export function Home() {
     setDeliveries(next.deliveries);
     setRoutes(next.routes);
     setUnassigned(next.unassigned);
+    setSelectedIds((prev) => {
+      const nextIds = new Set(prev);
+      nextIds.delete(deliveryId);
+      return nextIds;
+    });
     persist(next);
   }
 
@@ -288,6 +419,15 @@ export function Home() {
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-4 lg:flex-row">
         <aside className="flex w-full shrink-0 flex-col gap-4 overflow-y-auto lg:w-96">
+          {selectedIds.size > 0 && (
+            <BulkAssignBar
+              count={selectedIds.size}
+              routes={routes}
+              onMove={handleBulkMove}
+              onClear={() => setSelectedIds(new Set())}
+            />
+          )}
+
           <SettingsPanel settings={settings} onChange={handleSettingsChange} />
 
           <button
@@ -312,6 +452,8 @@ export function Home() {
           {showUnassigned && (
             <UnassignedPanel
               deliveries={unassigned}
+              selectedIds={selectedIds}
+              onToggleSelect={handleToggleSelect}
               onDrop={(payload, toIndex) =>
                 handleMoveDelivery(payload, UNASSIGNED_ROUTE_ID, toIndex)
               }
@@ -321,6 +463,10 @@ export function Home() {
           <RoutePanel
             routes={routes}
             selectedRouteId={selectedRouteId}
+            assignRouteId={assignRouteId}
+            selectedIds={selectedIds}
+            onToggleSelect={handleToggleSelect}
+            onToggleAssign={handleToggleAssign}
             onSelectRoute={setSelectedRouteId}
             onRenameRoute={handleRenameRoute}
             onChangeRouteType={handleChangeRouteType}
@@ -347,8 +493,13 @@ export function Home() {
               unassigned={unassigned}
               selectedRouteId={selectedRouteId}
               settings={settings}
+              selectedIds={selectedIds}
+              assignRoute={routes.find((r) => r.id === assignRouteId) ?? null}
               onDeliveryMove={handleUpdateDelivery}
               onDeliveryAdd={handleAddDeliveryAt}
+              onAssignClick={handleAssignClick}
+              onExitAssign={() => setAssignRouteId(null)}
+              onLassoSelect={handleLassoSelect}
             />
           </div>
         </main>

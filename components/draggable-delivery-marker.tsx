@@ -11,8 +11,11 @@ interface DraggableDeliveryMarkerProps {
   size: number;
   opacity: number;
   draggable: boolean;
+  highlighted?: boolean;
   popupTitle: string;
   onMove: (delivery: Delivery) => void;
+  /** When set, a click calls this instead of opening the popup. */
+  onClick?: () => void;
 }
 
 function createCircleIcon(
@@ -20,6 +23,7 @@ function createCircleIcon(
   size: number,
   opacity: number,
   draggable: boolean,
+  highlighted: boolean,
 ): DivIcon {
   return new DivIcon({
     className: "",
@@ -28,9 +32,9 @@ function createCircleIcon(
       height: ${size}px;
       border-radius: 50%;
       background: ${color};
-      opacity: ${opacity};
-      border: 2px solid white;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+      opacity: ${highlighted ? 1 : opacity};
+      border: ${highlighted ? "3px solid #111827" : "2px solid white"};
+      box-shadow: ${highlighted ? "0 0 0 3px #fde047" : "0 1px 3px rgba(0,0,0,0.35)"};
       cursor: ${draggable ? "grab" : "pointer"};
     "></div>`,
     iconSize: [size, size],
@@ -57,6 +61,7 @@ function DeliveryDetails({
       {delivery.deliveryInstructions && (
         <div>Instructions: {delivery.deliveryInstructions}</div>
       )}
+      {delivery.notes && <div>Notes: {delivery.notes}</div>}
       {showDragHint && (
         <div className="mt-1 text-xs text-zinc-500">Drag to reposition</div>
       )}
@@ -70,12 +75,14 @@ export function DraggableDeliveryMarker({
   size,
   opacity,
   draggable,
+  highlighted = false,
   popupTitle,
   onMove,
+  onClick,
 }: DraggableDeliveryMarkerProps) {
   const icon = useMemo(
-    () => createCircleIcon(color, size, opacity, draggable),
-    [color, size, opacity, draggable],
+    () => createCircleIcon(color, size, opacity, draggable, highlighted),
+    [color, size, opacity, draggable, highlighted],
   );
 
   function handleDragEnd(event: LeafletEvent) {
@@ -96,18 +103,23 @@ export function DraggableDeliveryMarker({
       position={[delivery.latitude, delivery.longitude]}
       icon={icon}
       draggable={draggable}
-      eventHandlers={draggable ? { dragend: handleDragEnd } : undefined}
+      eventHandlers={{
+        ...(draggable ? { dragend: handleDragEnd } : {}),
+        ...(onClick ? { click: onClick } : {}),
+      }}
     >
       <Tooltip direction="top" offset={[0, -8]} opacity={0.95}>
         <DeliveryDetails delivery={delivery} title={popupTitle} />
       </Tooltip>
-      <Popup>
-        <DeliveryDetails
-          delivery={delivery}
-          title={popupTitle}
-          showDragHint={draggable}
-        />
-      </Popup>
+      {!onClick && (
+        <Popup>
+          <DeliveryDetails
+            delivery={delivery}
+            title={popupTitle}
+            showDragHint={draggable}
+          />
+        </Popup>
+      )}
     </Marker>
   );
 }

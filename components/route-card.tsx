@@ -12,6 +12,10 @@ export interface DragPayload {
 interface RouteCardProps {
   route: Route;
   selected: boolean;
+  assigning: boolean;
+  selectedIds: Set<string>;
+  onToggleSelect: (deliveryId: string) => void;
+  onToggleAssign: () => void;
   onSelect: () => void;
   onRename: (name: string) => void;
   onChangeType: (type: RouteType) => void;
@@ -22,6 +26,10 @@ interface RouteCardProps {
 export function RouteCard({
   route,
   selected,
+  assigning,
+  selectedIds,
+  onToggleSelect,
+  onToggleAssign,
   onSelect,
   onRename,
   onChangeType,
@@ -61,9 +69,11 @@ export function RouteCard({
   return (
     <div
       className={`rounded-lg border bg-white transition-shadow ${
-        selected
-          ? "border-zinc-400 shadow-md ring-2 ring-zinc-300"
-          : "border-zinc-200"
+        assigning
+          ? "border-zinc-900 shadow-md ring-2 ring-zinc-900"
+          : selected
+            ? "border-zinc-400 shadow-md ring-2 ring-zinc-300"
+            : "border-zinc-200"
       }`}
       onClick={onSelect}
     >
@@ -98,6 +108,22 @@ export function RouteCard({
             : ""}
         </span>
       </div>
+      <div className="flex justify-end border-b border-zinc-100 px-3 py-1">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleAssign();
+          }}
+          className={`rounded px-2 py-0.5 text-xs font-medium ${
+            assigning
+              ? "bg-zinc-900 text-white"
+              : "text-zinc-600 hover:bg-zinc-100"
+          }`}
+        >
+          {assigning ? "Done adding" : "+ Add from map"}
+        </button>
+      </div>
 
       <ul className="divide-y divide-zinc-50">
         {route.stops.map((stop, index) => (
@@ -109,6 +135,14 @@ export function RouteCard({
             onDrop={(e) => handleDrop(e, index)}
             className="flex cursor-grab items-start gap-2 px-3 py-2 text-sm active:cursor-grabbing"
           >
+            <input
+              type="checkbox"
+              checked={selectedIds.has(stop.delivery.id)}
+              onChange={() => onToggleSelect(stop.delivery.id)}
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`Select ${stop.delivery.recipientName || "delivery"}`}
+              className="mt-1 h-4 w-4 shrink-0 cursor-pointer"
+            />
             <span className="mt-0.5 w-4 shrink-0 text-xs font-medium text-zinc-400">
               {stop.order}
             </span>

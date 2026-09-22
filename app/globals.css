@@ -25,8 +25,49 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
+.print-sheet {
+  width: 8.5in;
+  min-height: 11in;
+  padding: 0.75in;
+  background: #ffffff;
+  color: #171717;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+}
+
+.print-page {
+  min-height: 9.5in;
+}
+
 @media print {
   @page {
+    size: letter;
     margin: 0.75in;
+  }
+
+  :root {
+    --background: #ffffff;
+    --foreground: #171717;
+  }
+
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* Exactly one physical page per sheet so double-sided printing keeps
+     each route's map and contacts on the front and back of one sheet. */
+  .print-sheet {
+    width: auto;
+    height: 9.5in;
+    min-height: 0;
+    padding: 0;
+    box-shadow: none;
+    overflow: hidden;
+    break-after: page;
+  }
+
+  .print-page {
+    height: 100%;
+    min-height: 0;
   }
 }

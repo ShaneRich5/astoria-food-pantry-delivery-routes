@@ -101,6 +101,52 @@ function removeStopFromRoute(
   return { routes: nextRoutes, stop };
 }
 
+/** Move deliveries (from any route or unassigned) to the end of one group. */
+export function moveManyDeliveriesToGroup(
+  routes: Route[],
+  unassigned: Delivery[],
+  deliveryIds: string[],
+  toRouteId: string,
+): { routes: Route[]; unassigned: Delivery[] } {
+  const ids = new Set(deliveryIds);
+  const byId: Record<string, Delivery> = {};
+  for (const d of unassigned) byId[d.id] = d;
+  for (const route of routes) {
+    for (const stop of route.stops) byId[stop.delivery.id] = stop.delivery;
+  }
+  const moving = deliveryIds.filter((id) => byId[id]).map((id) => byId[id]);
+
+  const strippedRoutes = routes.map((route) => ({
+    ...route,
+    stops: normalizeRouteStops(
+      route.stops.filter((s) => !ids.has(s.delivery.id)),
+    ),
+  }));
+  const strippedUnassigned = unassigned.filter((d) => !ids.has(d.id));
+
+  if (toRouteId === UNASSIGNED_ROUTE_ID) {
+    return {
+      routes: strippedRoutes,
+      unassigned: [...strippedUnassigned, ...moving],
+    };
+  }
+
+  return {
+    routes: strippedRoutes.map((route) =>
+      route.id === toRouteId
+        ? {
+            ...route,
+            stops: normalizeRouteStops([
+              ...route.stops,
+              ...moving.map((delivery) => ({ delivery, order: 0 })),
+            ]),
+          }
+        : route,
+    ),
+    unassigned: strippedUnassigned,
+  };
+}
+
 export function moveDeliveryBetweenGroups(
   routes: Route[],
   unassigned: Delivery[],

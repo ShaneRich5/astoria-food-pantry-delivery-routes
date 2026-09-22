@@ -10,7 +10,7 @@ interface MapClickHandlerProps {
 export function MapClickHandler({ enabled, onAdd }: MapClickHandlerProps) {
   useMapEvents({
     click(event) {
-      if (!enabled) return;
+      if (!enabled || event.originalEvent.shiftKey) return;
       onAdd(event.latlng.lat, event.latlng.lng);
     },
   });

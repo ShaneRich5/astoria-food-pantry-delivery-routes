@@ -101,6 +101,13 @@ function DeliveryRow({
           placeholder="Delivery instructions"
           className="mt-1 w-full rounded border border-zinc-200 px-2 py-1 text-xs text-zinc-600"
         />
+        <input
+          type="text"
+          value={delivery.notes ?? ""}
+          onChange={(e) => updateField("notes", e.target.value || undefined)}
+          placeholder="Extra notes"
+          className="mt-1 w-full rounded border border-zinc-200 px-2 py-1 text-xs text-zinc-600"
+        />
       </td>
       <td className="px-3 py-2">
         <div className="text-sm text-zinc-600">{routeName}</div>

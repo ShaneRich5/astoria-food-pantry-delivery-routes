@@ -7,6 +7,10 @@ import { RouteCard } from "./route-card";
 interface RoutePanelProps {
   routes: Route[];
   selectedRouteId: string | null;
+  assignRouteId: string | null;
+  selectedIds: Set<string>;
+  onToggleSelect: (deliveryId: string) => void;
+  onToggleAssign: (routeId: string) => void;
   onSelectRoute: (routeId: string | null) => void;
   onRenameRoute: (routeId: string, name: string) => void;
   onChangeRouteType: (routeId: string, type: RouteType) => void;
@@ -22,6 +26,10 @@ interface RoutePanelProps {
 export function RoutePanel({
   routes,
   selectedRouteId,
+  assignRouteId,
+  selectedIds,
+  onToggleSelect,
+  onToggleAssign,
   onSelectRoute,
   onRenameRoute,
   onChangeRouteType,
@@ -44,6 +52,10 @@ export function RoutePanel({
             key={route.id}
             route={route}
             selected={selectedRouteId === route.id}
+            assigning={assignRouteId === route.id}
+            selectedIds={selectedIds}
+            onToggleSelect={onToggleSelect}
+            onToggleAssign={() => onToggleAssign(route.id)}
             onSelect={() =>
               onSelectRoute(selectedRouteId === route.id ? null : route.id)
             }
@@ -96,7 +108,8 @@ export function RoutePanel({
 
       {routes.length === 0 ? (
         <p className="rounded-lg border border-dashed border-zinc-300 px-4 py-8 text-center text-sm text-zinc-500">
-          Generate routes or add a walk/bike group, then drag deliveries in.
+          Generate routes, or add a walk/bike group and click pins on the map to
+          fill it.
         </p>
       ) : (
         <>

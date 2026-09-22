@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   Circle,
   CircleMarker,
@@ -11,6 +11,7 @@ import {
 } from "react-leaflet";
 import { DraggableDeliveryMarker } from "@/components/draggable-delivery-marker";
 import { MapClickHandler } from "@/components/map-click-handler";
+import { MapLassoSelect } from "@/components/map-lasso-select";
 import { milesToMeters } from "@/lib/distance";
 import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
 import { PANTRY_COLOR, UNASSIGNED_COLOR } from "@/lib/colors";
@@ -22,8 +23,14 @@ interface MapProps {
   unassigned: Delivery[];
   selectedRouteId: string | null;
   settings: Settings;
+  selectedIds: Set<string>;
+  /** Route in "add from map" mode; clicking pins moves them into it. */
+  assignRoute: Route | null;
   onDeliveryMove: (delivery: Delivery) => void;
   onDeliveryAdd: (latitude: number, longitude: number) => void;
+  onAssignClick: (deliveryId: string) => void;
+  onExitAssign: () => void;
+  onLassoSelect: (deliveryIds: string[]) => void;
 }
 
 function routeOpacity(routeId: string, selectedRouteId: string | null): number {
@@ -39,9 +46,16 @@ export function Map({
   unassigned,
   selectedRouteId,
   settings,
+  selectedIds,
+  assignRoute,
   onDeliveryMove,
   onDeliveryAdd,
+  onAssignClick,
+  onExitAssign,
+  onLassoSelect,
 }: MapProps) {
+  const [lassoMode, setLassoMode] = useState(false);
+
   useEffect(() => {
     const container = document.querySelector(".leaflet-container");
     if (container instanceof HTMLElement) {
@@ -49,14 +63,14 @@ export function Map({
     }
   }, []);
 
+  const allDeliveries = [
+    ...routes.flatMap((r) => r.stops.map((s) => s.delivery)),
+    ...unassigned,
+  ];
+
   const allPoints = [
     [pantry.latitude, pantry.longitude] as [number, number],
-    ...routes.flatMap((r) =>
-      r.stops.map(
-        (s) => [s.delivery.latitude, s.delivery.longitude] as [number, number],
-      ),
-    ),
-    ...unassigned.map((d) => [d.latitude, d.longitude] as [number, number]),
+    ...allDeliveries.map((d) => [d.latitude, d.longitude] as [number, number]),
   ];
 
   const center: [number, number] =
@@ -67,28 +81,68 @@ export function Map({
         ]
       : [pantry.latitude, pantry.longitude];
 
-  const dragEnabled = settings.dragDeliveriesOnMap;
-  const addEnabled = settings.clickMapToAddDelivery;
+  const assigning = assignRoute !== null;
+  const dragEnabled = settings.dragDeliveriesOnMap && !assigning && !lassoMode;
+  const addEnabled = settings.clickMapToAddDelivery && !assigning && !lassoMode;
 
   return (
     <div className="relative h-full w-full">
-      {(dragEnabled || addEnabled) && (
-        <div className="pointer-events-none absolute left-3 top-3 z-[1000] flex flex-col gap-1">
-          {dragEnabled && (
-            <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
-              Drag markers to move deliveries
-            </div>
-          )}
-          {addEnabled && (
-            <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
-              Click map to add a delivery
-            </div>
-          )}
-        </div>
-      )}
+      <div className="pointer-events-none absolute left-3 top-3 z-[1000] flex max-w-[70%] flex-col gap-1">
+        {assignRoute && (
+          <div className="pointer-events-auto flex items-center gap-2 rounded bg-zinc-900 px-3 py-2 text-xs text-white shadow">
+            <span
+              className="h-3 w-3 shrink-0 rounded-full"
+              style={{ backgroundColor: assignRoute.color }}
+            />
+            <span>
+              Click pins to add them to <strong>{assignRoute.name}</strong>.
+              Click one of its own pins to remove it.
+            </span>
+            <button
+              type="button"
+              onClick={onExitAssign}
+              className="rounded bg-white px-2 py-0.5 font-medium text-zinc-900"
+            >
+              Done
+            </button>
+          </div>
+        )}
+        {dragEnabled && (
+          <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
+            Drag markers to move deliveries
+          </div>
+        )}
+        {addEnabled && (
+          <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
+            Click map to add a delivery
+          </div>
+        )}
+        {lassoMode && (
+          <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
+            Drag a box around deliveries to select them
+          </div>
+        )}
+      </div>
+
+      <div className="absolute right-3 top-3 z-[1000]">
+        <button
+          type="button"
+          onClick={() => setLassoMode((v) => !v)}
+          title="Or hold Shift and drag"
+          className={`rounded px-3 py-1.5 text-xs font-medium shadow ${
+            lassoMode
+              ? "bg-zinc-900 text-white"
+              : "bg-white text-zinc-700 hover:bg-zinc-50"
+          }`}
+        >
+          {lassoMode ? "Done selecting" : "Select area"}
+        </button>
+      </div>
+
       <MapContainer
         center={center}
         zoom={14}
+        boxZoom={false}
         className={`h-full w-full rounded-lg ${addEnabled ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
         scrollWheelZoom
       >
@@ -98,6 +152,11 @@ export function Map({
         />
 
         <MapClickHandler enabled={addEnabled} onAdd={onDeliveryAdd} />
+        <MapLassoSelect
+          active={lassoMode}
+          points={allDeliveries}
+          onSelect={onLassoSelect}
+        />
 
         {settings.showBikeRadius && (
           <Circle
@@ -130,8 +189,9 @@ export function Map({
         </CircleMarker>
 
         {routes.map((route) => {
-          const opacity = routeOpacity(route.id, selectedRouteId);
-          const positions: [number, number][] = [
+          const focusId = assignRoute?.id ?? selectedRouteId;
+          const opacity = routeOpacity(route.id, focusId);
+          const positions: [number, number][] = route.geometry?.path ?? [
             [pantry.latitude, pantry.longitude],
             ...route.stops.map(
               (s) =>
@@ -145,7 +205,7 @@ export function Map({
                 positions={positions}
                 pathOptions={{
                   color: route.color,
-                  weight: selectedRouteId === route.id ? 4 : 3,
+                  weight: focusId === route.id ? 4 : 3,
                   opacity,
                 }}
               />
@@ -154,11 +214,17 @@ export function Map({
                   key={stop.delivery.id}
                   delivery={stop.delivery}
                   color={route.color}
-                  size={selectedRouteId === route.id ? 18 : 14}
-                  opacity={opacity}
+                  size={focusId === route.id ? 18 : 14}
+                  opacity={assigning ? Math.max(opacity, 0.6) : opacity}
                   draggable={dragEnabled}
+                  highlighted={selectedIds.has(stop.delivery.id)}
                   popupTitle={`${route.name} — Stop ${stop.order}`}
                   onMove={onDeliveryMove}
+                  onClick={
+                    assigning
+                      ? () => onAssignClick(stop.delivery.id)
+                      : undefined
+                  }
                 />
               ))}
             </Fragment>
@@ -170,11 +236,13 @@ export function Map({
             key={delivery.id}
             delivery={delivery}
             color={UNASSIGNED_COLOR}
-            size={14}
+            size={assigning ? 16 : 14}
             opacity={0.9}
             draggable={dragEnabled}
+            highlighted={selectedIds.has(delivery.id)}
             popupTitle="Unassigned"
             onMove={onDeliveryMove}
+            onClick={assigning ? () => onAssignClick(delivery.id) : undefined}
           />
         ))}
       </MapContainer>

@@ -6,10 +6,17 @@ import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
 
 interface UnassignedPanelProps {
   deliveries: Delivery[];
+  selectedIds: Set<string>;
+  onToggleSelect: (deliveryId: string) => void;
   onDrop: (payload: DragPayload, toIndex: number) => void;
 }
 
-export function UnassignedPanel({ deliveries, onDrop }: UnassignedPanelProps) {
+export function UnassignedPanel({
+  deliveries,
+  selectedIds,
+  onToggleSelect,
+  onDrop,
+}: UnassignedPanelProps) {
   function handleDragStart(
     e: React.DragEvent,
     delivery: Delivery,
@@ -50,7 +57,7 @@ export function UnassignedPanel({ deliveries, onDrop }: UnassignedPanelProps) {
           Unassigned ({deliveries.length})
         </h3>
         <p className="mt-0.5 text-xs text-amber-700">
-          Drag deliveries here or into a route below.
+          Tick deliveries to move them together, or drag them into a route.
         </p>
       </div>
 
@@ -73,6 +80,13 @@ export function UnassignedPanel({ deliveries, onDrop }: UnassignedPanelProps) {
               onDrop={(e) => handleDrop(e, index)}
               className="flex cursor-grab items-start gap-2 px-3 py-2 text-sm active:cursor-grabbing"
             >
+              <input
+                type="checkbox"
+                checked={selectedIds.has(delivery.id)}
+                onChange={() => onToggleSelect(delivery.id)}
+                aria-label={`Select ${delivery.recipientName || "delivery"}`}
+                className="mt-1 h-4 w-4 shrink-0 cursor-pointer"
+              />
               <div className="min-w-0">
                 <div className="font-medium">
                   {delivery.recipientName || "Unnamed recipient"}

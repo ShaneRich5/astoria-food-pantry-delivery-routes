@@ -7,6 +7,7 @@ export interface Delivery {
   phone?: string;
   language?: string;
   deliveryInstructions?: string;
+  notes?: string;
 }
 
 export interface RouteStop {
@@ -16,12 +17,22 @@ export interface RouteStop {
 
 export type RouteType = "walk" | "bike";
 
+export interface RouteGeometry {
+  /** Ordered [lat, lng] pairs following real streets. */
+  path: [number, number][];
+  distanceMeters: number;
+  durationSeconds: number;
+  /** Route type + stop ids/coords in order; used to detect staleness. */
+  stopIdsSignature: string;
+}
+
 export interface Route {
   id: string;
   name: string;
   type: RouteType;
   color: string;
   stops: RouteStop[];
+  geometry?: RouteGeometry;
 }
 
 export interface Settings {

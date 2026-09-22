@@ -27,6 +27,7 @@ const MOCK_DELIVERIES: Delivery[] = [
     longitude: -73.9182,
     language: "Arabic",
     deliveryInstructions: "Ring bell twice",
+    notes: "Prefers halal-only items when available",
   },
   {
     id: "4",
@@ -82,6 +83,7 @@ const MOCK_DELIVERIES: Delivery[] = [
     latitude: 40.7588,
     longitude: -73.9215,
     deliveryInstructions: "Leave with doorman",
+    notes: "Uses a walker, avoid stairs if possible",
   },
   {
     id: "11",

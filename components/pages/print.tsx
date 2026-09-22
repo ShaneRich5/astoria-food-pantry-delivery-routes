@@ -2,27 +2,55 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { loadPlannerState } from "@/lib/storage";
+import { RouteDetailGridPage } from "@/components/pages/print/route-detail-grid-page";
+import {
+  RouteMapPage,
+  type MapImageState,
+} from "@/components/pages/print/route-map-page";
+import { fetchStaticMap } from "@/lib/staticMap/fetchStaticMap";
+import { getStorageAdapter } from "@/lib/storage";
 import { PANTRY } from "@/lib/types";
 import type { Route } from "@/lib/types";
 
 export function Print() {
   const [routes, setRoutes] = useState<Route[]>([]);
   const [ready, setReady] = useState(false);
+  const [mapImages, setMapImages] = useState<Record<string, MapImageState>>({});
 
   useEffect(() => {
     let cancelled = false;
+    const objectUrls: string[] = [];
 
     async function init() {
-      const state = loadPlannerState();
+      const state = await getStorageAdapter().load();
       if (cancelled) return;
-      setRoutes(state?.routes ?? []);
+      const printable = (state?.routes ?? []).filter((r) => r.stops.length);
+      setRoutes(printable);
+      setMapImages(
+        Object.fromEntries(
+          printable.map((r) => [r.id, { status: "loading" } as const]),
+        ),
+      );
       setReady(true);
+
+      // Sequential to stay well under the static map provider's rate limit.
+      for (const route of printable) {
+        const result = await fetchStaticMap(PANTRY, route);
+        if (result.ok) objectUrls.push(result.url);
+        if (cancelled) return;
+        setMapImages((prev) => ({
+          ...prev,
+          [route.id]: result.ok
+            ? { status: "ready", url: result.url }
+            : { status: "error", error: result.error },
+        }));
+      }
     }
 
     void init();
     return () => {
       cancelled = true;
+      objectUrls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
 
@@ -45,10 +73,20 @@ export function Print() {
     );
   }
 
+  const loadingCount = Object.values(mapImages).filter(
+    (m) => m.status === "loading",
+  ).length;
+
   return (
     <div className="flex flex-1 flex-col">
       <header className="flex items-center justify-between border-b border-zinc-200 bg-white px-6 py-3 print:hidden">
-        <h1 className="text-lg font-semibold">Print Route Sheets</h1>
+        <div>
+          <h1 className="text-lg font-semibold">Print Route Sheets</h1>
+          <p className="text-xs text-zinc-500">
+            {routes.length} route{routes.length === 1 ? "" : "s"} ·{" "}
+            {routes.length * 2} pages. Print double-sided (flip on long edge).
+          </p>
+        </div>
         <div className="flex gap-3">
           <Link
             href="/"
@@ -59,71 +97,28 @@ export function Print() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
+            disabled={loadingCount > 0}
+            className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
           >
-            Print
+            {loadingCount > 0 ? `Loading maps (${loadingCount})…` : "Print"}
           </button>
         </div>
       </header>
 
-      <div className="flex-1 bg-zinc-100 p-6 print:bg-white print:p-0">
+      <div className="flex flex-1 flex-col items-center gap-6 bg-zinc-100 p-6 print:block print:bg-white print:p-0">
         {routes.map((route) => (
-          <article
-            key={route.id}
-            className="mb-6 break-after-page rounded-lg border border-zinc-200 bg-white p-8 print:mb-0 print:rounded-none print:border-0"
-          >
-            <header
-              className="mb-6 border-b-2 pb-4"
-              style={{ borderColor: route.color }}
-            >
-              <h2 className="text-2xl font-bold">{route.name}</h2>
-              <p className="text-sm text-zinc-500 capitalize">
-                {route.type} route
-              </p>
-              <p className="mt-2 text-sm">
-                <strong>Start:</strong> {PANTRY.name} — {PANTRY.address}
-              </p>
-            </header>
-
-            <ol className="space-y-6">
-              {route.stops.map((stop) => (
-                <li key={stop.delivery.id} className="flex gap-4">
-                  <span
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
-                    style={{ backgroundColor: route.color }}
-                  >
-                    {stop.order}
-                  </span>
-                  <div>
-                    <h3 className="text-lg font-semibold">
-                      {stop.delivery.recipientName}
-                    </h3>
-                    <p className="text-zinc-700">{stop.delivery.address}</p>
-                    {stop.delivery.phone && (
-                      <p className="mt-1 text-sm text-zinc-600">
-                        Phone: {stop.delivery.phone}
-                      </p>
-                    )}
-                    {stop.delivery.language && (
-                      <p className="text-sm text-zinc-600">
-                        Language: {stop.delivery.language}
-                      </p>
-                    )}
-                    {stop.delivery.deliveryInstructions && (
-                      <p className="mt-2 rounded bg-zinc-50 px-3 py-2 text-sm">
-                        <strong>Instructions:</strong>{" "}
-                        {stop.delivery.deliveryInstructions}
-                      </p>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-
-            <footer className="mt-8 border-t border-zinc-200 pt-4 text-sm text-zinc-500">
-              Return to {PANTRY.name} after final delivery.
-            </footer>
-          </article>
+          <div key={route.id} className="contents">
+            <div className="print-sheet">
+              <RouteMapPage
+                route={route}
+                pantry={PANTRY}
+                mapImage={mapImages[route.id] ?? { status: "loading" }}
+              />
+            </div>
+            <div className="print-sheet">
+              <RouteDetailGridPage route={route} />
+            </div>
+          </div>
         ))}
       </div>
     </div>
