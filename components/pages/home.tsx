@@ -16,6 +16,7 @@ import {
   createEmptyDelivery,
   removeDelivery,
 } from "@/lib/deliveries";
+import { parseDeliveriesCsv } from "@/lib/csv-deliveries";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
 import { generateRandomDeliveries } from "@/lib/random-deliveries";
 import { generateRoutes, buildTypeOverridesFromRoutes } from "@/lib/routing";
@@ -355,30 +356,65 @@ export function Home() {
     persist({ deliveries: nextDeliveries, unassigned: nextUnassigned });
   }
 
+  /** Shared by both test-data sources: random generation and sample CSV. */
+  function applyTestDeliveries(
+    incoming: Delivery[],
+    mode: "add" | "replace",
+    label: string,
+  ) {
+    if (mode === "replace") {
+      setDeliveries(incoming);
+      setRoutes([]);
+      setUnassigned(incoming);
+      setSelectedRouteId(null);
+      setAssignRouteId(null);
+      setSelectedIds(new Set());
+      persist({ deliveries: incoming, routes: [], unassigned: incoming });
+      setStatus(`Replaced deliveries with ${incoming.length} ${label}.`);
+      return;
+    }
+
+    const nextDeliveries = [...deliveries, ...incoming];
+    const nextUnassigned = [...unassigned, ...incoming];
+    setDeliveries(nextDeliveries);
+    setUnassigned(nextUnassigned);
+    persist({ deliveries: nextDeliveries, unassigned: nextUnassigned });
+    setStatus(`Added ${incoming.length} ${label}.`);
+  }
+
   function handleGenerateTestData(count: number, mode: "add" | "replace") {
     const generated = generateRandomDeliveries({
       count,
       maxRadiusMiles: settings.bikeRadiusMiles * 1.2,
     });
+    applyTestDeliveries(generated, mode, "random ones");
+  }
 
-    if (mode === "replace") {
-      setDeliveries(generated);
-      setRoutes([]);
-      setUnassigned(generated);
-      setSelectedRouteId(null);
-      setAssignRouteId(null);
-      setSelectedIds(new Set());
-      persist({ deliveries: generated, routes: [], unassigned: generated });
-      setStatus(`Replaced deliveries with ${generated.length} random ones.`);
-      return;
+  async function handleLoadSampleCsv(mode: "add" | "replace") {
+    setStatus(null);
+    try {
+      const response = await fetch("/sample-deliveries.csv");
+      if (!response.ok) {
+        throw new Error(`Server responded with ${response.status}`);
+      }
+      const { deliveries: parsed, errors } = parseDeliveriesCsv(
+        await response.text(),
+      );
+      if (parsed.length === 0) {
+        setStatus("Sample CSV had no valid rows.");
+        return;
+      }
+      applyTestDeliveries(parsed, mode, "sample deliveries");
+      if (errors.length > 0) {
+        setStatus((prev) =>
+          `${prev ?? ""} Skipped ${errors.length} invalid row(s).`.trim(),
+        );
+      }
+    } catch (err) {
+      setStatus(
+        `Failed to load sample CSV: ${err instanceof Error ? err.message : "unknown error"}`,
+      );
     }
-
-    const nextDeliveries = [...deliveries, ...generated];
-    const nextUnassigned = [...unassigned, ...generated];
-    setDeliveries(nextDeliveries);
-    setUnassigned(nextUnassigned);
-    persist({ deliveries: nextDeliveries, unassigned: nextUnassigned });
-    setStatus(`Added ${generated.length} random deliveries.`);
   }
 
   function handleRemoveDelivery(deliveryId: string) {
@@ -458,7 +494,10 @@ export function Home() {
 
           <SettingsPanel settings={settings} onChange={handleSettingsChange} />
 
-          <TestDataPanel onGenerate={handleGenerateTestData} />
+          <TestDataPanel
+            onGenerate={handleGenerateTestData}
+            onLoadSample={handleLoadSampleCsv}
+          />
 
           <button
             type="button"
