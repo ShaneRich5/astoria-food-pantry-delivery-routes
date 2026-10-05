@@ -68,19 +68,6 @@ export function Map({
     ...unassigned,
   ];
 
-  const allPoints = [
-    [pantry.latitude, pantry.longitude] as [number, number],
-    ...allDeliveries.map((d) => [d.latitude, d.longitude] as [number, number]),
-  ];
-
-  const center: [number, number] =
-    allPoints.length > 1
-      ? [
-          allPoints.reduce((sum, p) => sum + p[0], 0) / allPoints.length,
-          allPoints.reduce((sum, p) => sum + p[1], 0) / allPoints.length,
-        ]
-      : [pantry.latitude, pantry.longitude];
-
   const assigning = assignRoute !== null;
   const dragEnabled = settings.dragDeliveriesOnMap && !assigning && !lassoMode;
   const addEnabled = settings.clickMapToAddDelivery && !assigning && !lassoMode;
@@ -140,7 +127,9 @@ export function Map({
       </div>
 
       <MapContainer
-        center={center}
+        // Every route starts and ends at the pantry, so open there rather
+        // than at the average of all the stops.
+        center={[pantry.latitude, pantry.longitude]}
         zoom={14}
         boxZoom={false}
         className={`h-full w-full rounded-lg ${addEnabled ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
