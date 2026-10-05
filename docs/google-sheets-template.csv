@@ -1,0 +1,5 @@
+ID,Name,Address,Phone,Language,Delivery Instructions,Notes,Active,Latitude,Longitude
+AFP-001,Maria Garcia,"23-10 31st St, Apt 4B, Astoria, NY 11105",718-555-0101,Spanish,Ring bell twice,,TRUE,,
+AFP-002,James O'Brien,"28-15 Steinway St, Astoria, NY 11103",718-555-0102,,Leave with doorman,,TRUE,,
+AFP-003,Fatima Hassan,"32-20 Broadway, Astoria, NY 11106",,Arabic,,Prefers halal items when available,FALSE,,
+AFP-004,Robert Chen,"24-50 35th Ave, Astoria, NY 11103",,,,Pinned by hand: lookup put it on the wrong block,TRUE,40.7671,-73.9112

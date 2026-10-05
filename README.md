@@ -38,6 +38,14 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, format chec
 
 Component files under `components/` are kebab-case (`route-card.tsx`). See [AGENTS.md](AGENTS.md) for project conventions.
 
+## Delivery data
+
+Deliveries load from a Google Sheet that pantry staff maintain. Until that's
+set up, the app shows sample deliveries. See
+[docs/google-sheets.md](docs/google-sheets.md) for the sheet format (with an
+importable [template](docs/google-sheets-template.csv)) and the one-time
+service-account setup.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

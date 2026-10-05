@@ -8,6 +8,7 @@ import { DeliveryTable } from "@/components/delivery-table";
 import type { DragPayload } from "@/components/route-card";
 import { RoutePanel } from "@/components/route-panel";
 import { SettingsPanel } from "@/components/settings-panel";
+import { SheetIssuesPanel } from "@/components/sheet-issues-panel";
 import { UnassignedPanel } from "@/components/unassigned-panel";
 import {
   applyDeliveryUpdate,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/deliveries";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
 import { generateRoutes, buildTypeOverridesFromRoutes } from "@/lib/routing";
+import type { DeliveryLoadResult, SheetIssue } from "@/lib/sheets/types";
 import { fetchRouteGeometry } from "@/lib/routing/fetchRouteGeometry";
 import { isGeometryStale } from "@/lib/routing/geometryCache";
 import {
@@ -40,6 +42,18 @@ const Map = dynamic(() => import("@/components/map").then((m) => m.Map), {
   ),
 });
 
+function describeLoad(result: DeliveryLoadResult): string {
+  if (result.error) return `Couldn't load from Google Sheets: ${result.error}`;
+  if (result.source === "sample") {
+    return "Showing sample deliveries — Google Sheets isn't connected yet.";
+  }
+  const inactive =
+    result.skippedInactive > 0
+      ? ` (${result.skippedInactive} inactive skipped)`
+      : "";
+  return `Loaded ${result.deliveries.length} deliveries from Google Sheets${inactive}.`;
+}
+
 export function Home() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [routes, setRoutes] = useState<Route[]>([]);
@@ -53,23 +67,33 @@ export function Home() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [sheetIssues, setSheetIssues] = useState<SheetIssue[]>([]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function init() {
       const saved = await getStorageAdapter().load();
-      const data = await loadDeliveries();
+      // A saved plan already carries its deliveries. Only read the sheet
+      // (and geocode its addresses) when there's nothing saved to show;
+      // "Reload from Sheets" pulls in later edits on demand.
+      const loaded =
+        saved && saved.deliveries.length > 0 ? null : await loadDeliveries();
       if (cancelled) return;
 
       if (saved) {
-        setDeliveries(saved.deliveries.length > 0 ? saved.deliveries : data);
         setRoutes(saved.routes);
         setUnassigned(saved.unassigned);
         setSettings(saved.settings);
-      } else {
-        setDeliveries(data);
+      }
+      if (loaded) {
+        setDeliveries(loaded.deliveries);
+        setSheetIssues(loaded.issues);
+        setStatus(describeLoad(loaded));
+      } else if (saved) {
+        setDeliveries(saved.deliveries);
       }
       setLoading(false);
     }
@@ -196,6 +220,44 @@ export function Home() {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleReloadFromSheet() {
+    if (deliveries.length > 0 || routes.length > 0) {
+      const confirmed = window.confirm(
+        "Replace the current deliveries with the latest from Google Sheets? Your current routes will be cleared.",
+      );
+      if (!confirmed) return;
+    }
+
+    setReloading(true);
+    setStatus(null);
+    const loaded = await loadDeliveries();
+    setReloading(false);
+
+    if (loaded.source === "sample") {
+      setStatus(
+        "Google Sheets isn't connected yet, so there's nothing to reload — see docs/google-sheets.md.",
+      );
+      return;
+    }
+    setStatus(describeLoad(loaded));
+    // Keep the current plan (and the issues that describe it) when the
+    // sheet couldn't be read at all.
+    if (loaded.error) return;
+
+    setSheetIssues(loaded.issues);
+    setDeliveries(loaded.deliveries);
+    setRoutes([]);
+    setUnassigned(loaded.deliveries);
+    setSelectedRouteId(null);
+    setAssignRouteId(null);
+    setSelectedIds(new Set());
+    persist({
+      deliveries: loaded.deliveries,
+      routes: [],
+      unassigned: loaded.deliveries,
+    });
   }
 
   function handleMoveDelivery(
@@ -408,6 +470,14 @@ export function Home() {
           )}
           <button
             type="button"
+            onClick={handleReloadFromSheet}
+            disabled={reloading}
+            className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+          >
+            {reloading ? "Reloading…" : "Reload from Sheets"}
+          </button>
+          <button
+            type="button"
             onClick={handleSave}
             disabled={routes.length === 0 || saving}
             className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
@@ -425,6 +495,13 @@ export function Home() {
               routes={routes}
               onMove={handleBulkMove}
               onClear={() => setSelectedIds(new Set())}
+            />
+          )}
+
+          {sheetIssues.length > 0 && (
+            <SheetIssuesPanel
+              issues={sheetIssues}
+              onDismiss={() => setSheetIssues([])}
             />
           )}
 

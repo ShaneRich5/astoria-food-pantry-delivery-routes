@@ -1,6 +1,8 @@
+import type { DeliveryLoadResult } from "@/lib/sheets/types";
 import type { Delivery, Route } from "@/lib/types";
 
-/** Mock deliveries near Astoria Food Pantry for development. */
+/** Sample deliveries near Astoria Food Pantry, shown until Google Sheets is
+ * configured. */
 const MOCK_DELIVERIES: Delivery[] = [
   {
     id: "1",
@@ -128,10 +130,53 @@ const MOCK_DELIVERIES: Delivery[] = [
   },
 ];
 
-/** Load deliveries from Google Sheets. Currently returns mock data. */
-export async function loadDeliveries(): Promise<Delivery[]> {
-  await delay(300);
-  return MOCK_DELIVERIES.map((d) => ({ ...d }));
+function failedLoad(error: string): DeliveryLoadResult {
+  return {
+    source: "sheet",
+    deliveries: [],
+    issues: [],
+    skippedInactive: 0,
+    error,
+  };
+}
+
+/**
+ * Loads the delivery list from Google Sheets (via /api/deliveries, which
+ * holds the credentials). Falls back to the sample deliveries above only
+ * when Sheets isn't configured — never on an error, so a broken sheet can't
+ * quietly turn into fake data.
+ */
+export async function loadDeliveries(): Promise<DeliveryLoadResult> {
+  let response: Response;
+  try {
+    response = await fetch("/api/deliveries", { cache: "no-store" });
+  } catch {
+    return failedLoad("Couldn't reach the server to load deliveries.");
+  }
+
+  const body = (await response.json().catch(() => null)) as
+    (Partial<DeliveryLoadResult> & { code?: string }) | null;
+
+  if (response.status === 503 && body?.code === "not_configured") {
+    return {
+      source: "sample",
+      deliveries: MOCK_DELIVERIES.map((d) => ({ ...d })),
+      issues: [],
+      skippedInactive: 0,
+    };
+  }
+  if (!response.ok || !body?.deliveries) {
+    return failedLoad(
+      body?.error ?? `Loading deliveries failed (${response.status}).`,
+    );
+  }
+
+  return {
+    source: "sheet",
+    deliveries: body.deliveries,
+    issues: body.issues ?? [],
+    skippedInactive: body.skippedInactive ?? 0,
+  };
 }
 
 /** Save finalized routes back to Google Sheets. Currently logs to console. */
