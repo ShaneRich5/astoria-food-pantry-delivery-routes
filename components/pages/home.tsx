@@ -391,7 +391,13 @@ export function Home() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    // Never taller than the screen on desktop, so the sidebar scrolls inside
+    // it and the map fills only what's visible. (Left to grow, the page took
+    // the sidebar's height and pushed the bottom of the map off-screen, which
+    // put its center — the pantry — well below the middle of the window.) A
+    // max-height, not a height: as a flex: 1 item this div's flex-basis would
+    // override `height`.
+    <div className="flex min-h-0 flex-1 flex-col lg:max-h-dvh">
       <header className="flex shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-6 py-3">
         <div>
           <h1 className="text-lg font-semibold">Astoria Food Pantry</h1>
@@ -486,7 +492,9 @@ export function Home() {
         </aside>
 
         <main className="min-h-[400px] flex-1 overflow-hidden lg:min-h-0">
-          <div className="h-full min-h-[400px] overflow-hidden rounded-lg border border-zinc-200">
+          {/* A fixed height below desktop: a min-height alone gave the map's
+              height: 100% nothing to resolve against, so it collapsed to 0px. */}
+          <div className="h-[400px] overflow-hidden rounded-lg border border-zinc-200 lg:h-full">
             <Map
               pantry={PANTRY}
               routes={routes}
