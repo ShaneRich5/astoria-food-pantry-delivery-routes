@@ -1,10 +1,18 @@
+export type ContactMethod = "call" | "text" | "either";
+
 export interface Delivery {
   id: string;
   recipientName: string;
   address: string;
+  /** Apartment, floor or "Basement"; printed under the address. */
+  unit?: string;
   latitude: number;
   longitude: number;
   phone?: string;
+  altPhone?: string;
+  /** How the recipient prefers to be reached. Unset means unknown. */
+  contactMethod?: ContactMethod;
+  /** One or more languages, comma-separated (e.g. "English, Arabic"). */
   language?: string;
   deliveryInstructions?: string;
   notes?: string;

@@ -54,22 +54,27 @@ export function Home() {
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [deliverySource, setDeliverySource] = useState("mock");
 
   useEffect(() => {
     let cancelled = false;
 
     async function init() {
       const saved = await getStorageAdapter().load();
-      const data = await loadDeliveries();
+      const { source, deliveries: data } = await loadDeliveries();
       if (cancelled) return;
 
-      if (saved) {
+      setDeliverySource(source);
+      // State saved before sources were tracked came from the mock data.
+      if (saved && (saved.deliverySource ?? "mock") === source) {
         setDeliveries(saved.deliveries.length > 0 ? saved.deliveries : data);
         setRoutes(saved.routes);
         setUnassigned(saved.unassigned);
         setSettings(saved.settings);
       } else {
+        // New or changed data set: saved routes point at the old deliveries.
         setDeliveries(data);
+        if (saved) setSettings(saved.settings);
       }
       setLoading(false);
     }
@@ -94,9 +99,10 @@ export function Home() {
         routes: next.routes ?? routes,
         unassigned: next.unassigned ?? unassigned,
         settings: next.settings ?? settings,
+        deliverySource,
       });
     },
-    [deliveries, routes, unassigned, settings],
+    [deliveries, routes, unassigned, settings, deliverySource],
   );
 
   const geometryFetchInFlight = useRef<Set<string>>(new Set());

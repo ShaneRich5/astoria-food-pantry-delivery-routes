@@ -53,8 +53,8 @@ function parseRequest(body: unknown): StaticMapRequest | null {
     color: b.color,
     markers: b.markers,
     path: b.path,
-    width: 700,
-    height: 560,
+    width: 900,
+    height: 450,
   };
 }
 
