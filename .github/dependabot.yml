@@ -19,6 +19,11 @@ updates:
       # and `next build`. Remove this once both support it.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # ESLint 10 breaks eslint-plugin-react, which eslint-config-next bundles
+      # ("contextOrFilename.getFilename is not a function"). Remove this once
+      # eslint-plugin-react supports 10.
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

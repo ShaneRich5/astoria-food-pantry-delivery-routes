@@ -8,6 +8,7 @@ import { DeliveryTable } from "@/components/delivery-table";
 import type { DragPayload } from "@/components/route-card";
 import { RoutePanel } from "@/components/route-panel";
 import { SettingsPanel } from "@/components/settings-panel";
+import { TestDataPanel } from "@/components/test-data-panel";
 import { UnassignedPanel } from "@/components/unassigned-panel";
 import {
   applyDeliveryUpdate,
@@ -16,6 +17,7 @@ import {
   removeDelivery,
 } from "@/lib/deliveries";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
+import { generateRandomDeliveries } from "@/lib/random-deliveries";
 import { generateRoutes, buildTypeOverridesFromRoutes } from "@/lib/routing";
 import { fetchRouteGeometry } from "@/lib/routing/fetchRouteGeometry";
 import { isGeometryStale } from "@/lib/routing/geometryCache";
@@ -359,6 +361,32 @@ export function Home() {
     persist({ deliveries: nextDeliveries, unassigned: nextUnassigned });
   }
 
+  function handleGenerateTestData(count: number, mode: "add" | "replace") {
+    const generated = generateRandomDeliveries({
+      count,
+      maxRadiusMiles: settings.bikeRadiusMiles * 1.2,
+    });
+
+    if (mode === "replace") {
+      setDeliveries(generated);
+      setRoutes([]);
+      setUnassigned(generated);
+      setSelectedRouteId(null);
+      setAssignRouteId(null);
+      setSelectedIds(new Set());
+      persist({ deliveries: generated, routes: [], unassigned: generated });
+      setStatus(`Replaced deliveries with ${generated.length} random ones.`);
+      return;
+    }
+
+    const nextDeliveries = [...deliveries, ...generated];
+    const nextUnassigned = [...unassigned, ...generated];
+    setDeliveries(nextDeliveries);
+    setUnassigned(nextUnassigned);
+    persist({ deliveries: nextDeliveries, unassigned: nextUnassigned });
+    setStatus(`Added ${generated.length} random deliveries.`);
+  }
+
   function handleRemoveDelivery(deliveryId: string) {
     const next = removeDelivery(deliveries, routes, unassigned, deliveryId);
     setDeliveries(next.deliveries);
@@ -435,6 +463,8 @@ export function Home() {
           )}
 
           <SettingsPanel settings={settings} onChange={handleSettingsChange} />
+
+          <TestDataPanel onGenerate={handleGenerateTestData} />
 
           <button
             type="button"
