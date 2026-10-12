@@ -15,5 +15,9 @@ export function getRouteColor(index: number): string {
   return ROUTE_COLORS[index % ROUTE_COLORS.length];
 }
 
+// Kept visually distinct from every ROUTE_COLORS entry and from each other,
+// so the pantry, an unassigned pin, and the bike-radius circle are never
+// mistaken for a route (or for each other).
 export const PANTRY_COLOR = "#1f2937";
-export const UNASSIGNED_COLOR = "#000000";
+export const UNASSIGNED_COLOR = "#9ca3af";
+export const BIKE_RADIUS_COLOR = "#6b7280";
