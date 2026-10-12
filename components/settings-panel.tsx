@@ -65,6 +65,17 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
         <label className="flex cursor-pointer items-center gap-2 text-sm">
           <input
             type="checkbox"
+            checked={settings.showSelectedRouteOnly}
+            onChange={(e) =>
+              onChange({ ...settings, showSelectedRouteOnly: e.target.checked })
+            }
+            className="rounded border-zinc-300"
+          />
+          <span className="text-zinc-700">Show only the selected route</span>
+        </label>
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
             checked={settings.dragDeliveriesOnMap}
             onChange={(e) =>
               onChange({ ...settings, dragDeliveriesOnMap: e.target.checked })

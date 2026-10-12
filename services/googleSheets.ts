@@ -6,9 +6,11 @@ const MOCK_DELIVERIES: Delivery[] = [
     id: "1",
     recipientName: "Maria Garcia",
     address: "23-10 31st St, Astoria, NY 11105",
+    unit: "Apt 2B",
     latitude: 40.7682,
     longitude: -73.9145,
     phone: "718-555-0101",
+    contactMethod: "text",
     language: "Spanish",
   },
   {
@@ -18,6 +20,8 @@ const MOCK_DELIVERIES: Delivery[] = [
     latitude: 40.7648,
     longitude: -73.9138,
     phone: "718-555-0102",
+    altPhone: "917-555-0122",
+    contactMethod: "call",
   },
   {
     id: "3",
@@ -25,7 +29,9 @@ const MOCK_DELIVERIES: Delivery[] = [
     address: "32-20 Broadway, Astoria, NY 11106",
     latitude: 40.7615,
     longitude: -73.9182,
-    language: "Arabic",
+    unit: "Basement",
+    contactMethod: "either",
+    language: "Arabic, English",
     deliveryInstructions: "Ring bell twice",
     notes: "Prefers halal-only items when available",
   },
@@ -128,10 +134,46 @@ const MOCK_DELIVERIES: Delivery[] = [
   },
 ];
 
-/** Load deliveries from Google Sheets. Currently returns mock data. */
-export async function loadDeliveries(): Promise<Delivery[]> {
+export interface LoadedDeliveries {
+  /** "mock", or "local:<content hash>" for data/deliveries.local.json. */
+  source: string;
+  deliveries: Delivery[];
+}
+
+/**
+ * Load deliveries. In development, real recipients from the gitignored
+ * data/deliveries.local.json win when that file exists; otherwise this
+ * returns mock data until the Google Sheets sync is built.
+ */
+export async function loadDeliveries(): Promise<LoadedDeliveries> {
+  if (process.env.NODE_ENV === "development") {
+    const local = await loadLocalDeliveries();
+    if (local) return local;
+  }
   await delay(300);
-  return MOCK_DELIVERIES.map((d) => ({ ...d }));
+  return {
+    source: "mock",
+    deliveries: MOCK_DELIVERIES.map((d) => ({ ...d })),
+  };
+}
+
+async function loadLocalDeliveries(): Promise<LoadedDeliveries | null> {
+  try {
+    const response = await fetch("/api/local-deliveries");
+    if (response.status === 204) return null;
+    const body = (await response.json()) as {
+      version?: string;
+      deliveries?: Delivery[];
+      error?: string;
+    };
+    if (!response.ok || !body.version || !body.deliveries) {
+      console.warn("[deliveries] Ignoring local data:", body.error);
+      return null;
+    }
+    return { source: `local:${body.version}`, deliveries: body.deliveries };
+  } catch {
+    return null;
+  }
 }
 
 /** Save finalized routes back to Google Sheets. Currently logs to console. */

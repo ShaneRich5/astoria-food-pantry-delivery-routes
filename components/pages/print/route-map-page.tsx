@@ -11,36 +11,49 @@ interface RouteMapPageProps {
   mapImage: MapImageState;
 }
 
-function formatSummary(route: Route): string | null {
-  if (!route.geometry) return null;
-  const miles = route.geometry.distanceMeters / 1609.344;
-  const minutes = Math.round(route.geometry.durationSeconds / 60);
-  return `${miles.toFixed(1)} mi · about ${minutes} min ${route.type === "bike" ? "by bike" : "walking"}`;
+function formatDistance(meters: number): string {
+  const miles = (meters / 1609.344).toFixed(1);
+  return `${miles} ${Number(miles) <= 1 ? "mile" : "miles"}`;
+}
+
+function formatDuration(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest
+    ? `${Math.floor(minutes / 60)} hr ${rest} min`
+    : `${minutes / 60} hr`;
 }
 
 export function RouteMapPage({ route, pantry, mapImage }: RouteMapPageProps) {
-  const summary = formatSummary(route);
+  const mode = route.type === "bike" ? "Bicycle" : "Walk";
+  const lastStop = route.stops.at(-1);
+  const destination =
+    lastStop?.delivery.address || `stop ${route.stops.length}`;
+  const distance = route.geometry
+    ? formatDistance(route.geometry.distanceMeters)
+    : null;
+  const duration = route.geometry
+    ? formatDuration(route.geometry.durationSeconds)
+    : null;
 
   return (
-    <section className="print-page flex flex-col gap-4">
-      <header className="border-b-4 pb-3" style={{ borderColor: route.color }}>
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 className="text-3xl font-bold">{route.name}</h2>
-          <span
-            className="rounded px-3 py-1 text-sm font-semibold uppercase text-white"
-            style={{ backgroundColor: route.color }}
-          >
-            {route.type === "bike" ? "Bike" : "Walk"} · {route.stops.length}{" "}
-            stop{route.stops.length === 1 ? "" : "s"}
-          </span>
+    <section className="print-page flex flex-col gap-3">
+      <header className="flex items-start justify-between gap-6">
+        <div>
+          <h2 className="text-lg font-medium leading-snug">
+            {pantry.name}, {pantry.address} to {destination}
+          </h2>
+          <p className="mt-1 text-sm text-zinc-600">{route.name}</p>
         </div>
-        <p className="mt-2 text-sm">
-          <strong>Start and return:</strong> {pantry.name}, {pantry.address}
-        </p>
-        {summary && <p className="text-sm text-zinc-600">{summary}</p>}
+        {distance && duration && (
+          <p className="shrink-0 text-lg">
+            {mode} {distance}, {duration}
+          </p>
+        )}
       </header>
 
-      <div className="flex aspect-[5/4] w-full items-center justify-center overflow-hidden rounded border border-zinc-300 bg-zinc-50">
+      <div className="flex aspect-[2/1] w-full items-center justify-center overflow-hidden rounded border border-zinc-300 bg-zinc-50">
         {mapImage.status === "ready" && (
           // eslint-disable-next-line @next/next/no-img-element -- blob URL; next/image can't optimize it
           <img
@@ -54,37 +67,32 @@ export function RouteMapPage({ route, pantry, mapImage }: RouteMapPageProps) {
         )}
         {mapImage.status === "error" && (
           <span className="px-6 text-center text-sm text-zinc-500">
-            Map unavailable ({mapImage.error}). Use the stop list below.
+            Map unavailable ({mapImage.error}). Use the stop list on the back.
           </span>
         )}
       </div>
 
-      <ol className="space-y-1 text-base">
-        {route.stops.map((stop) => (
-          <li key={stop.delivery.id} className="flex gap-3">
-            <span
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-              style={{ backgroundColor: route.color }}
-            >
-              {stop.order}
+      <footer className="flex items-end justify-between gap-6">
+        <div
+          className="flex min-w-[20rem] items-start justify-between gap-6 border-l-4 py-1 pl-4"
+          style={{ borderColor: route.color }}
+        >
+          <span className="text-lg">
+            {mode} · {route.stops.length} stop
+            {route.stops.length === 1 ? "" : "s"}
+          </span>
+          {distance && duration && (
+            <span className="text-right">
+              <span className="block text-lg">{duration}</span>
+              <span className="block text-sm text-zinc-600">{distance}</span>
             </span>
-            <span>
-              <strong>{stop.delivery.address || "No address"}</strong>
-              {stop.delivery.recipientName && (
-                <span className="text-zinc-600">
-                  {" "}
-                  · {stop.delivery.recipientName}
-                </span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ol>
-
-      <p className="mt-auto text-[10px] text-zinc-400">
-        Map: Powered by Geoapify · © OpenStreetMap contributors. Contact details
-        are on the back.
-      </p>
+          )}
+        </div>
+        <p className="text-[10px] text-zinc-400">
+          Map: Powered by Geoapify · © OpenStreetMap contributors. Start at the
+          house pin (the pantry). Stop numbers match the table on the back.
+        </p>
+      </footer>
     </section>
   );
 }

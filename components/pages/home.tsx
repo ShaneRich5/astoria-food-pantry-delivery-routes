@@ -52,26 +52,32 @@ export function Home() {
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [assignRouteId, setAssignRouteId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [hiddenRouteIds, setHiddenRouteIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [deliverySource, setDeliverySource] = useState("mock");
 
   useEffect(() => {
     let cancelled = false;
 
     async function init() {
       const saved = await getStorageAdapter().load();
-      const data = await loadDeliveries();
+      const { source, deliveries: data } = await loadDeliveries();
       if (cancelled) return;
 
-      if (saved) {
+      setDeliverySource(source);
+      // State saved before sources were tracked came from the mock data.
+      if (saved && (saved.deliverySource ?? "mock") === source) {
         setDeliveries(saved.deliveries.length > 0 ? saved.deliveries : data);
         setRoutes(saved.routes);
         setUnassigned(saved.unassigned);
         setSettings(saved.settings);
       } else {
+        // New or changed data set: saved routes point at the old deliveries.
         setDeliveries(data);
+        if (saved) setSettings(saved.settings);
       }
       setLoading(false);
     }
@@ -96,9 +102,10 @@ export function Home() {
         routes: next.routes ?? routes,
         unassigned: next.unassigned ?? unassigned,
         settings: next.settings ?? settings,
+        deliverySource,
       });
     },
-    [deliveries, routes, unassigned, settings],
+    [deliveries, routes, unassigned, settings, deliverySource],
   );
 
   const geometryFetchInFlight = useRef<Set<string>>(new Set());
@@ -293,6 +300,19 @@ export function Home() {
 
   function handleLassoSelect(deliveryIds: string[]) {
     setSelectedIds((prev) => new Set([...prev, ...deliveryIds]));
+  }
+
+  function handleToggleRouteVisible(routeId: string) {
+    setHiddenRouteIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(routeId)) next.delete(routeId);
+      else next.add(routeId);
+      return next;
+    });
+  }
+
+  function handleSetAllRoutesVisible(visible: boolean) {
+    setHiddenRouteIds(visible ? new Set() : new Set(routes.map((r) => r.id)));
   }
 
   function handleBulkMove(target: BulkTarget) {
@@ -501,8 +521,11 @@ export function Home() {
             selectedRouteId={selectedRouteId}
             assignRouteId={assignRouteId}
             selectedIds={selectedIds}
+            hiddenRouteIds={hiddenRouteIds}
             onToggleSelect={handleToggleSelect}
             onToggleAssign={handleToggleAssign}
+            onToggleVisible={handleToggleRouteVisible}
+            onSetAllVisible={handleSetAllRoutesVisible}
             onSelectRoute={setSelectedRouteId}
             onRenameRoute={handleRenameRoute}
             onChangeRouteType={handleChangeRouteType}
@@ -530,6 +553,7 @@ export function Home() {
               routes={routes}
               unassigned={unassigned}
               selectedRouteId={selectedRouteId}
+              hiddenRouteIds={hiddenRouteIds}
               settings={settings}
               selectedIds={selectedIds}
               assignRoute={routes.find((r) => r.id === assignRouteId) ?? null}

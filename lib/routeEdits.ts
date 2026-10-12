@@ -1,18 +1,15 @@
 import { getRouteColor } from "./colors";
 import { BIKE_MAX_STOPS } from "./grouping";
+import { isAutoRouteName, nextRouteName } from "./routeNames";
 import { normalizeRouteStops } from "./routing";
 import type { Delivery, Route, RouteStop, RouteType } from "./types";
 
 export const UNASSIGNED_ROUTE_ID = "unassigned";
 
 export function createRoute(routes: Route[], type: RouteType): Route {
-  const sameTypeCount = routes.filter((r) => r.type === type).length;
-  const letter = String.fromCharCode(65 + sameTypeCount);
-  const name = type === "walk" ? `Walk ${letter}` : `Bike ${letter}`;
-
   return {
     id: `${type}-manual-${Date.now()}`,
-    name,
+    name: nextRouteName(routes, type),
     type,
     color: getRouteColor(routes.length),
     stops: [],
@@ -31,14 +28,12 @@ function splitIntoBikeRoutes(
 
   const result: Route[] = [];
   for (let index = 0; index < chunks.length; index++) {
-    const bikeCount =
-      otherRoutes.filter((r) => r.type === "bike").length + index;
     result.push({
       id: `bike-split-${Date.now()}-${index}`,
       name:
         index === 0 && chunks.length === 1
           ? originalName
-          : `Bike ${String.fromCharCode(65 + bikeCount)}`,
+          : nextRouteName([...otherRoutes, ...result], "bike"),
       type: "bike",
       color: getRouteColor(otherRoutes.length + index),
       stops: normalizeRouteStops(chunks[index]),
@@ -62,7 +57,14 @@ export function changeRouteType(
     return [...others, ...splitIntoBikeRoutes(route.stops, others, route.name)];
   }
 
-  return routes.map((r) => (r.id === routeId ? { ...r, type: newType } : r));
+  // "Walker 3" turned into a bike route becomes the next "Biker N"; names
+  // someone typed in stay as they are.
+  const name = isAutoRouteName(route.name, route.type)
+    ? nextRouteName(others, newType)
+    : route.name;
+  return routes.map((r) =>
+    r.id === routeId ? { ...r, type: newType, name } : r,
+  );
 }
 
 function insertStop(
