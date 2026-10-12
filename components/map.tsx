@@ -16,6 +16,8 @@ interface MapProps {
   routes: Route[];
   unassigned: Delivery[];
   selectedRouteId: string | null;
+  /** Routes left off the map. */
+  hiddenRouteIds: Set<string>;
   settings: Settings;
   selectedIds: Set<string>;
   /** Route in "add from map" mode; clicking pins moves them into it. */
@@ -39,6 +41,7 @@ export function Map({
   routes,
   unassigned,
   selectedRouteId,
+  hiddenRouteIds,
   settings,
   selectedIds,
   assignRoute,
@@ -61,9 +64,13 @@ export function Map({
   // Adding from the map needs every pin clickable, so it overrides solo view.
   const soloRouteId =
     settings.showSelectedRouteOnly && !assigning ? selectedRouteId : null;
+  // Routes hidden by hand stay hidden while adding from the map, apart from
+  // the route being filled.
   const visibleRoutes = soloRouteId
     ? routes.filter((r) => r.id === soloRouteId)
-    : routes;
+    : routes.filter(
+        (r) => !hiddenRouteIds.has(r.id) || r.id === assignRoute?.id,
+      );
   const allDeliveries = [
     ...visibleRoutes.flatMap((r) => r.stops.map((s) => s.delivery)),
     ...unassigned,
@@ -107,6 +114,11 @@ export function Map({
         {settings.showSelectedRouteOnly && !assigning && !selectedRouteId && (
           <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
             Select a route to show it on its own
+          </div>
+        )}
+        {routes.length > 0 && visibleRoutes.length === 0 && !soloRouteId && (
+          <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
+            All routes are hidden. Pick the ones to show in the route list.
           </div>
         )}
         {lassoMode && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { VisibilityIcon } from "@/components/visibility-icon";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
 import type { Route, RouteStop, RouteType } from "@/lib/types";
 
@@ -13,9 +14,12 @@ interface RouteCardProps {
   route: Route;
   selected: boolean;
   assigning: boolean;
+  /** Whether the route is drawn on the map. */
+  visible: boolean;
   selectedIds: Set<string>;
   onToggleSelect: (deliveryId: string) => void;
   onToggleAssign: () => void;
+  onToggleVisible: () => void;
   onSelect: () => void;
   onRename: (name: string) => void;
   onChangeType: (type: RouteType) => void;
@@ -27,9 +31,11 @@ export function RouteCard({
   route,
   selected,
   assigning,
+  visible,
   selectedIds,
   onToggleSelect,
   onToggleAssign,
+  onToggleVisible,
   onSelect,
   onRename,
   onChangeType,
@@ -81,9 +87,27 @@ export function RouteCard({
         className="flex items-center gap-2 border-b border-zinc-100 px-3 py-2"
         style={{ borderLeftWidth: 4, borderLeftColor: route.color }}
       >
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleVisible();
+          }}
+          aria-pressed={visible}
+          aria-label={`${visible ? "Hide" : "Show"} ${route.name} on the map`}
+          title={visible ? "Hide on map" : "Show on map"}
+          className={`shrink-0 rounded p-0.5 hover:bg-zinc-100 ${
+            visible ? "text-zinc-600" : "text-zinc-300"
+          }`}
+        >
+          <VisibilityIcon visible={visible} />
+        </button>
         <span
           className="h-3 w-3 shrink-0 rounded-full"
-          style={{ backgroundColor: route.color }}
+          style={{
+            backgroundColor: visible ? route.color : "transparent",
+            boxShadow: `inset 0 0 0 2px ${route.color}`,
+          }}
         />
         <input
           type="text"
