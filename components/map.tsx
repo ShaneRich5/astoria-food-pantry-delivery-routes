@@ -8,7 +8,7 @@ import { MapLassoSelect } from "@/components/map-lasso-select";
 import { PantryMarker } from "@/components/pantry-marker";
 import { milesToMeters } from "@/lib/distance";
 import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
-import { UNASSIGNED_COLOR } from "@/lib/colors";
+import { BIKE_RADIUS_COLOR, UNASSIGNED_COLOR } from "@/lib/colors";
 import "leaflet/dist/leaflet.css";
 
 interface MapProps {
@@ -33,8 +33,6 @@ function routeOpacity(routeId: string, selectedRouteId: string | null): number {
   if (!selectedRouteId || selectedRouteId === routeId) return 1;
   return 0.25;
 }
-
-const BIKE_RADIUS_COLOR = "#ea580c";
 
 export function Map({
   pantry,
@@ -220,10 +218,11 @@ export function Map({
                   key={stop.delivery.id}
                   delivery={stop.delivery}
                   color={route.color}
-                  size={focusId === route.id ? 18 : 14}
+                  size={focusId === route.id ? 22 : 18}
                   opacity={assigning ? Math.max(opacity, 0.6) : opacity}
                   draggable={dragEnabled}
                   highlighted={selectedIds.has(stop.delivery.id)}
+                  label={stop.order}
                   popupTitle={`${route.name} — Stop ${stop.order}`}
                   onMove={onDeliveryMove}
                   onClick={
@@ -242,7 +241,7 @@ export function Map({
             key={delivery.id}
             delivery={delivery}
             color={UNASSIGNED_COLOR}
-            size={assigning ? 16 : 14}
+            size={assigning ? 20 : 18}
             opacity={0.9}
             draggable={dragEnabled}
             highlighted={selectedIds.has(delivery.id)}

@@ -84,8 +84,9 @@ export function RouteCard({
       onClick={onSelect}
     >
       <div
-        className="flex items-center gap-2 border-b border-zinc-100 px-3 py-2"
+        className="flex cursor-pointer items-center gap-2 border-b border-zinc-100 px-3 py-2 hover:bg-zinc-50"
         style={{ borderLeftWidth: 4, borderLeftColor: route.color }}
+        title="Click to focus this route on the map"
       >
         <button
           type="button"
@@ -113,8 +114,7 @@ export function RouteCard({
           type="text"
           value={route.name}
           onChange={(e) => onRename(e.target.value)}
-          onClick={(e) => e.stopPropagation()}
-          className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none"
+          className="min-w-0 flex-1 cursor-pointer bg-transparent text-sm font-semibold outline-none focus:cursor-text"
         />
         <select
           value={route.type}

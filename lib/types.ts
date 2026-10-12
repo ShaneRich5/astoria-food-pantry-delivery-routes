@@ -83,7 +83,6 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export interface DeliveryWithMeta extends Delivery {
   distanceMiles: number;
-  angle: number;
 }
 
 export type DeliveryTypeOverrides = Record<string, RouteType>;

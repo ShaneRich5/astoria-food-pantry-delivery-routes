@@ -12,6 +12,8 @@ interface DraggableDeliveryMarkerProps {
   opacity: number;
   draggable: boolean;
   highlighted?: boolean;
+  /** Stop order shown inside the pin, e.g. "3" — omit for unassigned. */
+  label?: number;
   popupTitle: string;
   onMove: (delivery: Delivery) => void;
   /** When set, a click calls this instead of opening the popup. */
@@ -24,7 +26,9 @@ function createCircleIcon(
   opacity: number,
   draggable: boolean,
   highlighted: boolean,
+  label: number | undefined,
 ): DivIcon {
+  const fontSize = Math.max(9, Math.round(size * 0.55));
   return new DivIcon({
     className: "",
     html: `<div style="
@@ -36,7 +40,13 @@ function createCircleIcon(
       border: ${highlighted ? "3px solid #111827" : "2px solid white"};
       box-shadow: ${highlighted ? "0 0 0 3px #fde047" : "0 1px 3px rgba(0,0,0,0.35)"};
       cursor: ${draggable ? "grab" : "pointer"};
-    "></div>`,
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font: 700 ${fontSize}px system-ui, sans-serif;
+      color: white;
+      text-shadow: 0 1px 1px rgba(0,0,0,0.45);
+    ">${label ?? ""}</div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });
@@ -76,13 +86,14 @@ export function DraggableDeliveryMarker({
   opacity,
   draggable,
   highlighted = false,
+  label,
   popupTitle,
   onMove,
   onClick,
 }: DraggableDeliveryMarkerProps) {
   const icon = useMemo(
-    () => createCircleIcon(color, size, opacity, draggable, highlighted),
-    [color, size, opacity, draggable, highlighted],
+    () => createCircleIcon(color, size, opacity, draggable, highlighted, label),
+    [color, size, opacity, draggable, highlighted, label],
   );
 
   function handleDragEnd(event: LeafletEvent) {
