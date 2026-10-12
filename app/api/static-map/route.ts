@@ -16,7 +16,8 @@ function isMarker(value: unknown): value is StaticMapMarker {
     typeof m.label === "string" &&
     m.label.length <= 3 &&
     typeof m.color === "string" &&
-    HEX_COLOR.test(m.color)
+    HEX_COLOR.test(m.color) &&
+    (m.pantry === undefined || typeof m.pantry === "boolean")
   );
 }
 

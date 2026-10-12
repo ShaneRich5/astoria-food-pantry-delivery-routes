@@ -16,12 +16,15 @@ export async function fetchStaticMap(
     ),
   ];
 
+  // The pantry goes first, under the stops: its pin is big enough to show
+  // around a stop next to it, and a printed sheet can't hide a stop number.
   const markers = [
     {
       latitude: pantry.latitude,
       longitude: pantry.longitude,
       label: "P",
       color: PANTRY_COLOR,
+      pantry: true,
     },
     ...route.stops.map((s) => ({
       latitude: s.delivery.latitude,

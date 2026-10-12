@@ -1,20 +1,14 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
-import {
-  Circle,
-  CircleMarker,
-  MapContainer,
-  Polyline,
-  Popup,
-  TileLayer,
-} from "react-leaflet";
+import { Circle, MapContainer, Polyline, TileLayer } from "react-leaflet";
 import { DraggableDeliveryMarker } from "@/components/draggable-delivery-marker";
 import { MapClickHandler } from "@/components/map-click-handler";
 import { MapLassoSelect } from "@/components/map-lasso-select";
+import { PantryMarker } from "@/components/pantry-marker";
 import { milesToMeters } from "@/lib/distance";
 import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
-import { PANTRY_COLOR, UNASSIGNED_COLOR } from "@/lib/colors";
+import { UNASSIGNED_COLOR } from "@/lib/colors";
 import "leaflet/dist/leaflet.css";
 
 interface MapProps {
@@ -175,21 +169,7 @@ export function Map({
           />
         )}
 
-        <CircleMarker
-          center={[pantry.latitude, pantry.longitude]}
-          radius={10}
-          pathOptions={{
-            color: PANTRY_COLOR,
-            fillColor: PANTRY_COLOR,
-            fillOpacity: 1,
-          }}
-        >
-          <Popup>
-            <strong>{pantry.name}</strong>
-            <br />
-            {pantry.address}
-          </Popup>
-        </CircleMarker>
+        <PantryMarker pantry={pantry} />
 
         {visibleRoutes.map((route) => {
           const focusId = assignRoute?.id ?? selectedRouteId;
