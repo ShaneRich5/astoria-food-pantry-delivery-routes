@@ -16,6 +16,12 @@ export interface Delivery {
   language?: string;
   deliveryInstructions?: string;
   notes?: string;
+  /**
+   * Route this delivery is on in the pantry's current printed sheets (e.g.
+   * "Walker 3"). Generated routes take the name they share the most stops
+   * with, so the planner and the sheets can be compared side by side.
+   */
+  pantryRoute?: string;
 }
 
 export interface RouteStop {

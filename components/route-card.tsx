@@ -152,6 +152,18 @@ export function RouteCard({
                 {stop.delivery.address}
               </div>
             </div>
+            {stop.delivery.pantryRoute && (
+              <span
+                title="Route on the pantry's current printed sheets"
+                className={`ml-auto mt-0.5 shrink-0 text-xs ${
+                  stop.delivery.pantryRoute === route.name
+                    ? "text-zinc-400"
+                    : "text-amber-600"
+                }`}
+              >
+                Sheet: {stop.delivery.pantryRoute}
+              </span>
+            )}
           </li>
         ))}
         <li

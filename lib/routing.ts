@@ -1,6 +1,7 @@
 import { getRouteColor } from "./colors";
 import { angleFromOrigin, haversineMiles } from "./distance";
 import { groupBiking, groupWalking } from "./grouping";
+import { nameGeneratedRoutes, routeName } from "./routeNames";
 import type {
   Delivery,
   DeliveryTypeOverrides,
@@ -97,11 +98,6 @@ function toStops(deliveries: Delivery[]): RouteStop[] {
   }));
 }
 
-function routeName(type: RouteType, index: number): string {
-  const letter = String.fromCharCode(65 + index);
-  return type === "walk" ? `Walk ${letter}` : `Bike ${letter}`;
-}
-
 function buildRoutes(
   groups: DeliveryWithMeta[][],
   type: RouteType,
@@ -112,7 +108,7 @@ function buildRoutes(
     const ordered = orderNearestNeighbor(pantry, group);
     return {
       id: `${type}-${index}`,
-      name: routeName(type, index),
+      name: routeName(type, index + 1),
       type,
       color: getRouteColor(colorOffset + index),
       stops: toStops(ordered),
@@ -167,7 +163,7 @@ export function generateRoutes(
   const bikeRoutes = buildRoutes(bikeGroups, "bike", pantry, walkRoutes.length);
 
   return {
-    routes: [...walkRoutes, ...bikeRoutes],
+    routes: nameGeneratedRoutes([...walkRoutes, ...bikeRoutes], deliveries),
     unassigned,
   };
 }
