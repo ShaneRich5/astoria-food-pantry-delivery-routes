@@ -1,10 +1,11 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { DivIcon } from "leaflet";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   Circle,
-  CircleMarker,
   MapContainer,
+  Marker,
   Polyline,
   Popup,
   TileLayer,
@@ -14,8 +15,40 @@ import { MapClickHandler } from "@/components/map-click-handler";
 import { MapLassoSelect } from "@/components/map-lasso-select";
 import { milesToMeters } from "@/lib/distance";
 import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
-import { PANTRY_COLOR, UNASSIGNED_COLOR } from "@/lib/colors";
+import {
+  BIKE_RADIUS_COLOR,
+  PANTRY_COLOR,
+  UNASSIGNED_COLOR,
+} from "@/lib/colors";
 import "leaflet/dist/leaflet.css";
+
+const PANTRY_PIN_SIZE = 30;
+
+/** A teardrop pin (not a plain dot) so the pantry never reads as just
+ * another delivery stop. */
+function createPantryIcon(): DivIcon {
+  return new DivIcon({
+    className: "",
+    html: `<div style="
+      width: ${PANTRY_PIN_SIZE}px;
+      height: ${PANTRY_PIN_SIZE}px;
+      transform: rotate(-45deg);
+      border-radius: 50% 50% 50% 0;
+      background: ${PANTRY_COLOR};
+      border: 2px solid white;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    "><span style="
+        transform: rotate(45deg);
+        color: white;
+        font: 700 13px system-ui, sans-serif;
+      ">P</span></div>`,
+    iconSize: [PANTRY_PIN_SIZE, PANTRY_PIN_SIZE],
+    iconAnchor: [PANTRY_PIN_SIZE / 2, PANTRY_PIN_SIZE],
+  });
+}
 
 interface MapProps {
   pantry: Pantry;
@@ -38,8 +71,6 @@ function routeOpacity(routeId: string, selectedRouteId: string | null): number {
   return 0.25;
 }
 
-const BIKE_RADIUS_COLOR = "#ea580c";
-
 export function Map({
   pantry,
   routes,
@@ -55,6 +86,7 @@ export function Map({
   onLassoSelect,
 }: MapProps) {
   const [lassoMode, setLassoMode] = useState(false);
+  const pantryIcon = useMemo(() => createPantryIcon(), []);
 
   useEffect(() => {
     const container = document.querySelector(".leaflet-container");
@@ -67,19 +99,6 @@ export function Map({
     ...routes.flatMap((r) => r.stops.map((s) => s.delivery)),
     ...unassigned,
   ];
-
-  const allPoints = [
-    [pantry.latitude, pantry.longitude] as [number, number],
-    ...allDeliveries.map((d) => [d.latitude, d.longitude] as [number, number]),
-  ];
-
-  const center: [number, number] =
-    allPoints.length > 1
-      ? [
-          allPoints.reduce((sum, p) => sum + p[0], 0) / allPoints.length,
-          allPoints.reduce((sum, p) => sum + p[1], 0) / allPoints.length,
-        ]
-      : [pantry.latitude, pantry.longitude];
 
   const assigning = assignRoute !== null;
   const dragEnabled = settings.dragDeliveriesOnMap && !assigning && !lassoMode;
@@ -140,7 +159,9 @@ export function Map({
       </div>
 
       <MapContainer
-        center={center}
+        // Every route starts and ends at the pantry, so open there rather
+        // than at the average of all the stops.
+        center={[pantry.latitude, pantry.longitude]}
         zoom={14}
         boxZoom={false}
         className={`h-full w-full rounded-lg ${addEnabled ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
@@ -172,21 +193,16 @@ export function Map({
           />
         )}
 
-        <CircleMarker
-          center={[pantry.latitude, pantry.longitude]}
-          radius={10}
-          pathOptions={{
-            color: PANTRY_COLOR,
-            fillColor: PANTRY_COLOR,
-            fillOpacity: 1,
-          }}
+        <Marker
+          position={[pantry.latitude, pantry.longitude]}
+          icon={pantryIcon}
         >
           <Popup>
             <strong>{pantry.name}</strong>
             <br />
             {pantry.address}
           </Popup>
-        </CircleMarker>
+        </Marker>
 
         {routes.map((route) => {
           const focusId = assignRoute?.id ?? selectedRouteId;
@@ -214,10 +230,11 @@ export function Map({
                   key={stop.delivery.id}
                   delivery={stop.delivery}
                   color={route.color}
-                  size={focusId === route.id ? 18 : 14}
+                  size={focusId === route.id ? 22 : 18}
                   opacity={assigning ? Math.max(opacity, 0.6) : opacity}
                   draggable={dragEnabled}
                   highlighted={selectedIds.has(stop.delivery.id)}
+                  label={stop.order}
                   popupTitle={`${route.name} — Stop ${stop.order}`}
                   onMove={onDeliveryMove}
                   onClick={
@@ -236,7 +253,7 @@ export function Map({
             key={delivery.id}
             delivery={delivery}
             color={UNASSIGNED_COLOR}
-            size={assigning ? 16 : 14}
+            size={assigning ? 20 : 18}
             opacity={0.9}
             draggable={dragEnabled}
             highlighted={selectedIds.has(delivery.id)}

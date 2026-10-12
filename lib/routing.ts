@@ -1,5 +1,5 @@
 import { getRouteColor } from "./colors";
-import { angleFromOrigin, haversineMiles } from "./distance";
+import { haversineMiles } from "./distance";
 import { groupBiking, groupWalking } from "./grouping";
 import type {
   Delivery,
@@ -20,7 +20,6 @@ function enrichDeliveries(
   return deliveries.map((delivery) => ({
     ...delivery,
     distanceMiles: haversineMiles(pantry, delivery),
-    angle: angleFromOrigin(pantry, delivery),
   }));
 }
 
@@ -84,9 +83,8 @@ function orderNearestNeighbor(
 }
 
 function stripMeta(delivery: DeliveryWithMeta): Delivery {
-  const { distanceMiles: _distance, angle: _angle, ...rest } = delivery;
+  const { distanceMiles: _distance, ...rest } = delivery;
   void _distance;
-  void _angle;
   return rest;
 }
 
@@ -144,21 +142,17 @@ export function generateRoutes(
         .filter((d) => d.distanceMiles > settings.bikeRadiusMiles)
         .map(stripMeta);
 
-  const walking = routable
-    .filter(
-      (d) =>
-        resolveTransportMode(d, settings.walkRadiusMiles, typeOverrides) ===
-        "walk",
-    )
-    .sort((a, b) => a.angle - b.angle);
+  const walking = routable.filter(
+    (d) =>
+      resolveTransportMode(d, settings.walkRadiusMiles, typeOverrides) ===
+      "walk",
+  );
 
-  const biking = routable
-    .filter(
-      (d) =>
-        resolveTransportMode(d, settings.walkRadiusMiles, typeOverrides) ===
-        "bike",
-    )
-    .sort((a, b) => a.angle - b.angle);
+  const biking = routable.filter(
+    (d) =>
+      resolveTransportMode(d, settings.walkRadiusMiles, typeOverrides) ===
+      "bike",
+  );
 
   const walkGroups = groupWalking(walking);
   const bikeGroups = groupBiking(biking);
