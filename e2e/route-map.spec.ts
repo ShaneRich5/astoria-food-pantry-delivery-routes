@@ -1,0 +1,59 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * Covers two things that are easy to silently break and hard to notice by
+ * reading the code: whether a stop's position in its route is legible on
+ * the map without hovering, and whether clicking a route's name (the most
+ * obvious click target in its card) actually focuses it. Both were broken
+ * before — see the "unintuitive routing / hard-to-identify pins" fix this
+ * suite was added alongside.
+ */
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /generate routes/i }).click();
+  // Wait for the route list to reflect the generated plan before poking
+  // at the map, rather than an arbitrary sleep.
+  await expect(page.getByText(/generated \d+ routes/i)).toBeVisible();
+});
+
+test("delivery markers show their stop number, pantry gets its own pin", async ({
+  page,
+}) => {
+  const markers = page.locator(".leaflet-marker-icon");
+  // 15 mock deliveries + 1 pantry pin.
+  await expect(markers).toHaveCount(16);
+
+  const pantryPin = markers.filter({ hasText: "P" });
+  await expect(pantryPin).toHaveCount(1);
+
+  // Every route starts with a "Stop 1" — at least one marker must show it.
+  const stopOne = markers.filter({ hasText: "1" });
+  await expect(stopOne.first()).toBeVisible();
+});
+
+test("clicking a route's name focuses it and dims the others", async ({
+  page,
+}) => {
+  const routeNameInputs = page.locator(
+    'input[type="text"][value^="Walk"], input[type="text"][value^="Bike"]',
+  );
+
+  const polylines = page.locator("path.leaflet-interactive");
+  expect(await polylines.count()).toBeGreaterThan(1);
+
+  // Clicking the name field used to do nothing — it ate the click before
+  // it could reach the card's onSelect. It must now select the route.
+  const firstNameInput = routeNameInputs.first();
+  await firstNameInput.click();
+
+  const opacities = await polylines.evaluateAll((paths) =>
+    paths.map((p) => p.getAttribute("stroke-opacity")),
+  );
+  expect(opacities).toContain("1");
+  expect(opacities.some((o) => o === "0.25")).toBe(true);
+
+  // The card itself should also show its "selected" styling, not just the map.
+  const card = firstNameInput.locator("xpath=ancestor::div[2]");
+  await expect(card).toHaveClass(/ring-zinc-300/);
+});
