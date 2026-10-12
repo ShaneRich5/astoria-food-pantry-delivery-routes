@@ -55,6 +55,7 @@ export interface Settings {
   showBikeRadius: boolean;
   dragDeliveriesOnMap: boolean;
   clickMapToAddDelivery: boolean;
+  showSelectedRouteOnly: boolean;
 }
 
 export interface Pantry {
@@ -77,6 +78,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showBikeRadius: true,
   dragDeliveriesOnMap: false,
   clickMapToAddDelivery: false,
+  showSelectedRouteOnly: false,
 };
 
 export interface DeliveryWithMeta extends Delivery {

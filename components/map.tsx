@@ -63,18 +63,24 @@ export function Map({
     }
   }, []);
 
+  const assigning = assignRoute !== null;
+  // Adding from the map needs every pin clickable, so it overrides solo view.
+  const soloRouteId =
+    settings.showSelectedRouteOnly && !assigning ? selectedRouteId : null;
+  const visibleRoutes = soloRouteId
+    ? routes.filter((r) => r.id === soloRouteId)
+    : routes;
   const allDeliveries = [
-    ...routes.flatMap((r) => r.stops.map((s) => s.delivery)),
+    ...visibleRoutes.flatMap((r) => r.stops.map((s) => s.delivery)),
     ...unassigned,
   ];
 
-  const assigning = assignRoute !== null;
   const dragEnabled = settings.dragDeliveriesOnMap && !assigning && !lassoMode;
   const addEnabled = settings.clickMapToAddDelivery && !assigning && !lassoMode;
 
   return (
     <div className="relative h-full w-full">
-      <div className="pointer-events-none absolute left-3 top-3 z-[1000] flex max-w-[70%] flex-col gap-1">
+      <div className="pointer-events-none absolute left-14 top-3 z-[1000] flex max-w-[70%] flex-col gap-1">
         {assignRoute && (
           <div className="pointer-events-auto flex items-center gap-2 rounded bg-zinc-900 px-3 py-2 text-xs text-white shadow">
             <span
@@ -102,6 +108,11 @@ export function Map({
         {addEnabled && (
           <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
             Click map to add a delivery
+          </div>
+        )}
+        {settings.showSelectedRouteOnly && !assigning && !selectedRouteId && (
+          <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
+            Select a route to show it on its own
           </div>
         )}
         {lassoMode && (
@@ -135,9 +146,12 @@ export function Map({
         className={`h-full w-full rounded-lg ${addEnabled ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
         scrollWheelZoom
       >
+        {/* Grayscale tiles so the colored routes don't blend into the
+            red/orange/yellow road styling of the standard OSM tiles. */}
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          className="brightness-110 grayscale"
         />
 
         <MapClickHandler enabled={addEnabled} onAdd={onDeliveryAdd} />
@@ -177,7 +191,7 @@ export function Map({
           </Popup>
         </CircleMarker>
 
-        {routes.map((route) => {
+        {visibleRoutes.map((route) => {
           const focusId = assignRoute?.id ?? selectedRouteId;
           const opacity = routeOpacity(route.id, focusId);
           const positions: [number, number][] = route.geometry?.path ?? [
@@ -190,11 +204,22 @@ export function Map({
 
           return (
             <Fragment key={route.id}>
+              {/* White casing keeps each line readable over streets and
+                  where routes cross. */}
+              <Polyline
+                positions={positions}
+                interactive={false}
+                pathOptions={{
+                  color: "#ffffff",
+                  weight: (focusId === route.id ? 7 : 5) + 4,
+                  opacity,
+                }}
+              />
               <Polyline
                 positions={positions}
                 pathOptions={{
                   color: route.color,
-                  weight: focusId === route.id ? 4 : 3,
+                  weight: focusId === route.id ? 7 : 5,
                   opacity,
                 }}
               />
