@@ -1,0 +1,42 @@
+name,address,latitude,longitude,phone,language,instructions,notes
+Astoria Senior Center (front desk),"36-62 Steinway St, Astoria, NY 11103",40.752711,-73.986315,718-555-0100,,Accepts on behalf of residents,"Comma test note, apt 4B, ring twice"
+Wei Kim,"29-7 Broadway, Astoria, NY 11101",40.779105,-73.890945,(718) 555-5903,,,
+Patricia Zhang,"40-18 44th Dr, Astoria, NY 11102",40.730018,-73.930270,,Russian,,
+Maria Mendez,"33-12 20th Ave, Astoria, NY 11102",40.763370,-73.939699,,SPANISH,,
+Olga Patel,"46-63 23rd Ave, Astoria, NY 11101",40.802562,-73.930864,,Korean,,
+Marco Chen,"37-86 30th Ave, Long Island City, NY 11101",40.785623,-73.871647,718-555-3243,,,
+Ana Cohen,"44-25 35th Ave, Astoria, NY 11101",40.770634,-73.931871,,,,Prefers halal-only items when available
+Ahmed Ibrahim,"37-59 Broadway, Long Island City, NY 11105",40.762294,-73.900991,718-555-9916,,,Prefers halal-only items when available
+James Kim,"23-65 20th Ave, Astoria, NY 11105",40.773845,-73.917106,,Spanish,Call upon arrival,
+Carlos Nguyen,"22-82 Broadway, Astoria, NY 11102",40.784673,-73.937864,718-555-2046,French,,
+Elena Hassan,"11-71 36th Ave, Astoria, NY 11102",40.789673,-73.899801,,,,
+James Popov,"31-69 Crescent St, Astoria, NY 11105",40.766886,-73.880145,718-555-3262,,,
+Ahmed Lee,"34-2 Crescent St, Astoria, NY 11101",40.749105,-73.887050,718-555-8142,Bengali,,
+Robert Nguyen,"47-7 31st St, Long Island City, NY 11103",40.741968,-73.925463,718-555-7777,Spanish,,
+Ahmed Torres,"14-36 12th St, Astoria, NY 11101",40.769680,-73.921780,718-555-9658,,,Prefers halal-only items when available
+Maria O'Brien,"16-58 31st St, Astoria, NY 11103",40.768997,-73.867870,,,,
+Maria Ivanova,"10-79 21st St, Astoria, NY 11103",40.802852,-73.929114,718-555-1073,Bengali,,"Has a large dog, knock don't ring"
+James Torres,"44-45 12th St, Astoria, NY 11102",40.752642,-73.957922,,,Leave with doorman,
+Samuel Mendez,"48-31 30th Rd, Astoria, NY 11103",40.768811,-73.926738,718-555-2050,French,,"Has a large dog, knock don't ring"
+Maria Walsh,"16-86 34th Ave, Astoria, NY 11106",40.785816,-73.876873,,,Use side entrance,"Elderly, may take a while to answer"
+Susan Tanaka,"35-80 Crescent St, Astoria, NY 11103",40.785755,-73.861574,,,,
+Marco Ibrahim,"16-81 Crescent St, Astoria, NY 11103",40.768055,-73.864360,718-555-7613,,,Prefers halal-only items when available
+Maria Popov,"18-29 31st St, Astoria, NY 11102",40.773872,-73.969405,,,,
+Fatima Tanaka,"41-60 29th St, Astoria, NY 11103",40.755196,-73.934390,,,,
+Priya Garcia,"33-82 30th Rd, Astoria, NY 11102",40.739042,-73.949566,718-555-5034,,,
+Ahmed Torres,"26-17 44th Dr, Astoria, NY 11105",40.800771,-73.946654,718-555-4844,Japanese,Use side entrance,"Has a large dog, knock don't ring"
+Ana Kim,"19-13 Crescent St, Astoria, NY 11103",40.740998,-73.929567,718-555-3895,Korean,,
+Marco Torres,"15-32 Crescent St, Astoria, NY 11103",40.798343,-73.914818,718-555-3919,Mandarin,,
+Priya Walsh,"13-57 36th Ave, Astoria, NY 11103",40.762882,-73.905929,718-555-2584,,Call upon arrival,
+Robert O'Brien,"40-75 Broadway, Astoria, NY 11105",40.732165,-73.881132,718-555-5111,,,
+Michael Cohen,"13-79 Ditmars Blvd, Astoria, NY 11102",40.783046,-73.965125,718-555-8247,,,
+Ana Nguyen,"39-12 30th Ave, Astoria, NY 11103",40.728394,-73.886551,718-555-3371,,,
+Linda Torres,"21-9 21st St, Astoria, NY 11102",40.778456,-73.918627,,,,"Uses a walker, avoid stairs if possible"
+Ana Tanaka,"31-5 35th Ave, Long Island City, NY 11105",40.777420,-73.886733,718-555-0435,,,
+James Mendez,"29-53 30th Ave, Astoria, NY 11102",40.734418,-73.880595,,,,
+Yuki Popov,"43-75 29th St, Astoria, NY 11105",40.809674,-73.921092,718-555-2494,,,
+Maria Papadopoulos,"33-5 23rd Ave, Astoria, NY 11106",40.763882,-73.919620,718-555-3838,Mandarin,,
+Ana O'Brien,"46-59 36th Ave, Astoria, NY 11101",40.806011,-73.890063,,,,
+Susan Torres,"15-70 Steinway St, Long Island City, NY 11101",40.797735,-73.958798,718-555-4063,,"Buzzer is broken, call on arrival",
+Carlos Rossi,"18-31 44th Dr, Long Island City, NY 11102",40.756357,-73.911144,,,,
+Unresolved Address,,,,,,,Missing address and coordinates on purpose

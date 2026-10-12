@@ -1,3 +1,4 @@
+import { uniqueId } from "./ids";
 import type { Delivery } from "./types";
 import { PANTRY } from "./types";
 
@@ -126,17 +127,6 @@ function createRng(seed: number): () => number {
 
 function pick<T>(rng: () => number, items: T[]): T {
   return items[Math.floor(rng() * items.length)];
-}
-
-/**
- * A unique id, distinct from calls made in the same millisecond (two clicks
- * of "Add random deliveries" in quick succession, for instance).
- */
-function uniqueId(prefix: string): string {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return `${prefix}-${crypto.randomUUID()}`;
-  }
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 /** True with the given probability (0–1). */

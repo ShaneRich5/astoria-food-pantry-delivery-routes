@@ -4,12 +4,16 @@ import { useState } from "react";
 
 interface TestDataPanelProps {
   onGenerate: (count: number, mode: "add" | "replace") => void;
+  onLoadSample: (mode: "add" | "replace") => void;
 }
 
 const DEFAULT_COUNT = 20;
 const MAX_COUNT = 200;
 
-export function TestDataPanel({ onGenerate }: TestDataPanelProps) {
+export function TestDataPanel({
+  onGenerate,
+  onLoadSample,
+}: TestDataPanelProps) {
   const [count, setCount] = useState(DEFAULT_COUNT);
 
   const clampedCount = Math.min(MAX_COUNT, Math.max(1, count || 0));
@@ -24,6 +28,18 @@ export function TestDataPanel({ onGenerate }: TestDataPanelProps) {
     );
     if (!confirmed) return;
     onGenerate(clampedCount, "replace");
+  }
+
+  function handleLoadSampleAdd() {
+    onLoadSample("add");
+  }
+
+  function handleLoadSampleReplace() {
+    const confirmed = window.confirm(
+      "Replace all current deliveries with the sample CSV? Existing routes will be cleared.",
+    );
+    if (!confirmed) return;
+    onLoadSample("replace");
   }
 
   return (
@@ -62,6 +78,30 @@ export function TestDataPanel({ onGenerate }: TestDataPanelProps) {
           >
             Replace all
           </button>
+        </div>
+
+        <div className="border-t border-zinc-100 pt-3">
+          <p className="text-xs text-zinc-500">
+            Or load a fixed set of sample deliveries — closer to what a real
+            pantry export looks like (a few messy fields, one bad row) than
+            purely random points.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={handleLoadSampleAdd}
+              className="flex-1 rounded border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50"
+            >
+              Add sample CSV
+            </button>
+            <button
+              type="button"
+              onClick={handleLoadSampleReplace}
+              className="flex-1 rounded border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+            >
+              Replace with CSV
+            </button>
+          </div>
         </div>
       </div>
     </details>
