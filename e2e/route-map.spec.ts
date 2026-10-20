@@ -25,10 +25,13 @@ test("delivery markers show their stop number, pantry gets its own pin", async (
   await expect(markers).toHaveCount(16);
 
   // The pantry is the one pin with an icon (a house) instead of a number,
-  // and it's labeled as the start.
+  // and hovering it labels it as the start.
   const pantryPin = markers.filter({ has: page.locator("svg") });
   await expect(pantryPin).toHaveCount(1);
-  await expect(page.getByText(/^Start: /)).toBeVisible();
+  const startLabel = page.getByText(/^Start: /);
+  await expect(startLabel).toBeHidden();
+  await pantryPin.hover();
+  await expect(startLabel).toBeVisible();
 
   // Every route starts with a "Stop 1" — at least one marker must show it.
   const stopOne = markers.filter({ hasText: "1" });
