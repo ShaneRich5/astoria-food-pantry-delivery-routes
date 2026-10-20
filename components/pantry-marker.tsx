@@ -41,12 +41,9 @@ export function PantryMarker({ pantry }: { pantry: Pantry }) {
       icon={PANTRY_ICON}
       zIndexOffset={1000}
     >
-      <Tooltip
-        permanent
-        direction="right"
-        opacity={1}
-        className="font-semibold"
-      >
+      {/* On hover only: a permanent label covered the routes leaving the
+          pantry. */}
+      <Tooltip direction="right" opacity={1} className="font-semibold">
         Start: {pantry.name}
       </Tooltip>
       <Popup>
