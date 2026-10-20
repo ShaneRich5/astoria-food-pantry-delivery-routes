@@ -24,18 +24,27 @@ function enrichDeliveries(
   }));
 }
 
+// Near the walk radius, whether a stop should walk depends on its
+// neighbors, not on which side of the line it falls. Within this band (a
+// third of the radius for small radii), a stop walks only if it fits into a
+// compact walking group, and otherwise rides; see groupWalking.
+const FLEXIBLE_BAND_MILES = 0.1;
+
 function assignTransportMode(
   delivery: DeliveryWithMeta,
   walkRadiusMiles: number,
-): RouteType {
-  return delivery.distanceMiles <= walkRadiusMiles ? "walk" : "bike";
+): RouteType | "flexible" {
+  const band = Math.min(FLEXIBLE_BAND_MILES, walkRadiusMiles / 3);
+  if (delivery.distanceMiles <= walkRadiusMiles - band) return "walk";
+  if (delivery.distanceMiles > walkRadiusMiles + band) return "bike";
+  return "flexible";
 }
 
 function resolveTransportMode(
   delivery: DeliveryWithMeta,
   walkRadiusMiles: number,
   typeOverrides?: DeliveryTypeOverrides,
-): RouteType {
+): RouteType | "flexible" {
   if (typeOverrides?.[delivery.id]) {
     return typeOverrides[delivery.id];
   }
@@ -138,20 +147,14 @@ export function generateRoutes(
         .filter((d) => d.distanceMiles > settings.bikeRadiusMiles)
         .map(stripMeta);
 
-  const walking = routable.filter(
-    (d) =>
-      resolveTransportMode(d, settings.walkRadiusMiles, typeOverrides) ===
-      "walk",
-  );
+  const modeOf = (d: DeliveryWithMeta) =>
+    resolveTransportMode(d, settings.walkRadiusMiles, typeOverrides);
+  const walking = routable.filter((d) => modeOf(d) === "walk");
+  const flexible = routable.filter((d) => modeOf(d) === "flexible");
+  const biking = routable.filter((d) => modeOf(d) === "bike");
 
-  const biking = routable.filter(
-    (d) =>
-      resolveTransportMode(d, settings.walkRadiusMiles, typeOverrides) ===
-      "bike",
-  );
-
-  const walkGroups = groupWalking(walking);
-  const bikeGroups = groupBiking(biking);
+  const { groups: walkGroups, declined } = groupWalking(walking, flexible);
+  const bikeGroups = groupBiking([...biking, ...declined]);
 
   const walkRoutes = buildRoutes(walkGroups, "walk", pantry, 0);
   const bikeRoutes = buildRoutes(bikeGroups, "bike", pantry, walkRoutes.length);
