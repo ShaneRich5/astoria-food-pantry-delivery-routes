@@ -26,22 +26,22 @@ body {
 }
 
 .print-sheet {
-  width: 8.5in;
-  min-height: 11in;
-  padding: 0.75in;
+  width: 11in;
+  min-height: 8.5in;
+  padding: 0.5in;
   background: #ffffff;
   color: #171717;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
 }
 
 .print-page {
-  min-height: 9.5in;
+  min-height: 7.5in;
 }
 
 @media print {
   @page {
-    size: letter;
-    margin: 0.75in;
+    size: letter landscape;
+    margin: 0.5in;
   }
 
   :root {
@@ -58,7 +58,7 @@ body {
      each route's map and contacts on the front and back of one sheet. */
   .print-sheet {
     width: auto;
-    height: 9.5in;
+    height: 7.5in;
     min-height: 0;
     padding: 0;
     box-shadow: none;

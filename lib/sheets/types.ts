@@ -13,8 +13,17 @@ export interface SheetIssue {
 }
 
 export interface DeliveryLoadResult {
-  /** "sample" means Google Sheets isn't configured and mock data was used. */
-  source: "sheet" | "sample";
+  /**
+   * "sample" means Google Sheets isn't configured and mock data was used;
+   * "local" means data/deliveries.local.json (development only).
+   */
+  source: "sheet" | "local" | "sample";
+  /**
+   * Which data set this is, saved with a plan so a plan made for one data
+   * set isn't reopened against another: "sheet", "mock" for the sample
+   * data, or "local:<content hash>".
+   */
+  dataSet: string;
   deliveries: Delivery[];
   issues: SheetIssue[];
   /** Rows with the Active column set to FALSE, left out on purpose. */

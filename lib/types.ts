@@ -1,13 +1,27 @@
+export type ContactMethod = "call" | "text" | "either";
+
 export interface Delivery {
   id: string;
   recipientName: string;
   address: string;
+  /** Apartment, floor or "Basement"; printed under the address. */
+  unit?: string;
   latitude: number;
   longitude: number;
   phone?: string;
+  altPhone?: string;
+  /** How the recipient prefers to be reached. Unset means unknown. */
+  contactMethod?: ContactMethod;
+  /** One or more languages, comma-separated (e.g. "English, Arabic"). */
   language?: string;
   deliveryInstructions?: string;
   notes?: string;
+  /**
+   * Route this delivery is on in the pantry's current printed sheets (e.g.
+   * "Walker 3"). Generated routes take the name they share the most stops
+   * with, so the planner and the sheets can be compared side by side.
+   */
+  pantryRoute?: string;
 }
 
 export interface RouteStop {
@@ -41,6 +55,7 @@ export interface Settings {
   showBikeRadius: boolean;
   dragDeliveriesOnMap: boolean;
   clickMapToAddDelivery: boolean;
+  showSelectedRouteOnly: boolean;
 }
 
 export interface Pantry {
@@ -63,6 +78,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showBikeRadius: true,
   dragDeliveriesOnMap: false,
   clickMapToAddDelivery: false,
+  showSelectedRouteOnly: false,
 };
 
 export interface DeliveryWithMeta extends Delivery {

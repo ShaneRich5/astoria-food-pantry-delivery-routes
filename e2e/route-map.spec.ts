@@ -24,8 +24,11 @@ test("delivery markers show their stop number, pantry gets its own pin", async (
   // 15 mock deliveries + 1 pantry pin.
   await expect(markers).toHaveCount(16);
 
-  const pantryPin = markers.filter({ hasText: "P" });
+  // The pantry is the one pin with an icon (a house) instead of a number,
+  // and it's labeled as the start.
+  const pantryPin = markers.filter({ has: page.locator("svg") });
   await expect(pantryPin).toHaveCount(1);
+  await expect(page.getByText(/^Start: /)).toBeVisible();
 
   // Every route starts with a "Stop 1" — at least one marker must show it.
   const stopOne = markers.filter({ hasText: "1" });

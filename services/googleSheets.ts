@@ -8,9 +8,11 @@ const MOCK_DELIVERIES: Delivery[] = [
     id: "1",
     recipientName: "Maria Garcia",
     address: "23-10 31st St, Astoria, NY 11105",
+    unit: "Apt 2B",
     latitude: 40.7682,
     longitude: -73.9145,
     phone: "718-555-0101",
+    contactMethod: "text",
     language: "Spanish",
   },
   {
@@ -20,6 +22,8 @@ const MOCK_DELIVERIES: Delivery[] = [
     latitude: 40.7648,
     longitude: -73.9138,
     phone: "718-555-0102",
+    altPhone: "917-555-0122",
+    contactMethod: "call",
   },
   {
     id: "3",
@@ -27,7 +31,9 @@ const MOCK_DELIVERIES: Delivery[] = [
     address: "32-20 Broadway, Astoria, NY 11106",
     latitude: 40.7615,
     longitude: -73.9182,
-    language: "Arabic",
+    unit: "Basement",
+    contactMethod: "either",
+    language: "Arabic, English",
     deliveryInstructions: "Ring bell twice",
     notes: "Prefers halal-only items when available",
   },
@@ -133,6 +139,7 @@ const MOCK_DELIVERIES: Delivery[] = [
 function failedLoad(error: string): DeliveryLoadResult {
   return {
     source: "sheet",
+    dataSet: "sheet",
     deliveries: [],
     issues: [],
     skippedInactive: 0,
@@ -141,12 +148,19 @@ function failedLoad(error: string): DeliveryLoadResult {
 }
 
 /**
- * Loads the delivery list from Google Sheets (via /api/deliveries, which
- * holds the credentials). Falls back to the sample deliveries above only
- * when Sheets isn't configured — never on an error, so a broken sheet can't
+ * Loads the delivery list. In development, real recipients from the
+ * gitignored data/deliveries.local.json win when that file exists.
+ * Otherwise it reads Google Sheets (via /api/deliveries, which holds the
+ * credentials), falling back to the sample deliveries above only when
+ * Sheets isn't configured — never on an error, so a broken sheet can't
  * quietly turn into fake data.
  */
 export async function loadDeliveries(): Promise<DeliveryLoadResult> {
+  if (process.env.NODE_ENV === "development") {
+    const local = await loadLocalDeliveries();
+    if (local) return local;
+  }
+
   let response: Response;
   try {
     response = await fetch("/api/deliveries", { cache: "no-store" });
@@ -160,6 +174,7 @@ export async function loadDeliveries(): Promise<DeliveryLoadResult> {
   if (response.status === 503 && body?.code === "not_configured") {
     return {
       source: "sample",
+      dataSet: "mock",
       deliveries: MOCK_DELIVERIES.map((d) => ({ ...d })),
       issues: [],
       skippedInactive: 0,
@@ -173,10 +188,36 @@ export async function loadDeliveries(): Promise<DeliveryLoadResult> {
 
   return {
     source: "sheet",
+    dataSet: "sheet",
     deliveries: body.deliveries,
     issues: body.issues ?? [],
     skippedInactive: body.skippedInactive ?? 0,
   };
+}
+
+async function loadLocalDeliveries(): Promise<DeliveryLoadResult | null> {
+  try {
+    const response = await fetch("/api/local-deliveries");
+    if (response.status === 204) return null;
+    const body = (await response.json()) as {
+      version?: string;
+      deliveries?: Delivery[];
+      error?: string;
+    };
+    if (!response.ok || !body.version || !body.deliveries) {
+      console.warn("[deliveries] Ignoring local data:", body.error);
+      return null;
+    }
+    return {
+      source: "local",
+      dataSet: `local:${body.version}`,
+      deliveries: body.deliveries,
+      issues: [],
+      skippedInactive: 0,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** Save finalized routes back to Google Sheets. Currently logs to console. */

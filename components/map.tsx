@@ -1,60 +1,23 @@
 "use client";
 
-import { DivIcon } from "leaflet";
-import { Fragment, useEffect, useMemo, useState } from "react";
-import {
-  Circle,
-  MapContainer,
-  Marker,
-  Polyline,
-  Popup,
-  TileLayer,
-} from "react-leaflet";
+import { Fragment, useEffect, useState } from "react";
+import { Circle, MapContainer, Polyline, TileLayer } from "react-leaflet";
 import { DraggableDeliveryMarker } from "@/components/draggable-delivery-marker";
 import { MapClickHandler } from "@/components/map-click-handler";
 import { MapLassoSelect } from "@/components/map-lasso-select";
+import { PantryMarker } from "@/components/pantry-marker";
 import { milesToMeters } from "@/lib/distance";
 import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
-import {
-  BIKE_RADIUS_COLOR,
-  PANTRY_COLOR,
-  UNASSIGNED_COLOR,
-} from "@/lib/colors";
+import { BIKE_RADIUS_COLOR, UNASSIGNED_COLOR } from "@/lib/colors";
 import "leaflet/dist/leaflet.css";
-
-const PANTRY_PIN_SIZE = 30;
-
-/** A teardrop pin (not a plain dot) so the pantry never reads as just
- * another delivery stop. */
-function createPantryIcon(): DivIcon {
-  return new DivIcon({
-    className: "",
-    html: `<div style="
-      width: ${PANTRY_PIN_SIZE}px;
-      height: ${PANTRY_PIN_SIZE}px;
-      transform: rotate(-45deg);
-      border-radius: 50% 50% 50% 0;
-      background: ${PANTRY_COLOR};
-      border: 2px solid white;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.45);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    "><span style="
-        transform: rotate(45deg);
-        color: white;
-        font: 700 13px system-ui, sans-serif;
-      ">P</span></div>`,
-    iconSize: [PANTRY_PIN_SIZE, PANTRY_PIN_SIZE],
-    iconAnchor: [PANTRY_PIN_SIZE / 2, PANTRY_PIN_SIZE],
-  });
-}
 
 interface MapProps {
   pantry: Pantry;
   routes: Route[];
   unassigned: Delivery[];
   selectedRouteId: string | null;
+  /** Routes left off the map. */
+  hiddenRouteIds: Set<string>;
   settings: Settings;
   selectedIds: Set<string>;
   /** Route in "add from map" mode; clicking pins moves them into it. */
@@ -76,6 +39,7 @@ export function Map({
   routes,
   unassigned,
   selectedRouteId,
+  hiddenRouteIds,
   settings,
   selectedIds,
   assignRoute,
@@ -86,7 +50,6 @@ export function Map({
   onLassoSelect,
 }: MapProps) {
   const [lassoMode, setLassoMode] = useState(false);
-  const pantryIcon = useMemo(() => createPantryIcon(), []);
 
   useEffect(() => {
     const container = document.querySelector(".leaflet-container");
@@ -95,18 +58,28 @@ export function Map({
     }
   }, []);
 
+  const assigning = assignRoute !== null;
+  // Adding from the map needs every pin clickable, so it overrides solo view.
+  const soloRouteId =
+    settings.showSelectedRouteOnly && !assigning ? selectedRouteId : null;
+  // Routes hidden by hand stay hidden while adding from the map, apart from
+  // the route being filled.
+  const visibleRoutes = soloRouteId
+    ? routes.filter((r) => r.id === soloRouteId)
+    : routes.filter(
+        (r) => !hiddenRouteIds.has(r.id) || r.id === assignRoute?.id,
+      );
   const allDeliveries = [
-    ...routes.flatMap((r) => r.stops.map((s) => s.delivery)),
+    ...visibleRoutes.flatMap((r) => r.stops.map((s) => s.delivery)),
     ...unassigned,
   ];
 
-  const assigning = assignRoute !== null;
   const dragEnabled = settings.dragDeliveriesOnMap && !assigning && !lassoMode;
   const addEnabled = settings.clickMapToAddDelivery && !assigning && !lassoMode;
 
   return (
     <div className="relative h-full w-full">
-      <div className="pointer-events-none absolute left-3 top-3 z-[1000] flex max-w-[70%] flex-col gap-1">
+      <div className="pointer-events-none absolute left-14 top-3 z-[1000] flex max-w-[70%] flex-col gap-1">
         {assignRoute && (
           <div className="pointer-events-auto flex items-center gap-2 rounded bg-zinc-900 px-3 py-2 text-xs text-white shadow">
             <span
@@ -134,6 +107,16 @@ export function Map({
         {addEnabled && (
           <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
             Click map to add a delivery
+          </div>
+        )}
+        {settings.showSelectedRouteOnly && !assigning && !selectedRouteId && (
+          <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
+            Select a route to show it on its own
+          </div>
+        )}
+        {routes.length > 0 && visibleRoutes.length === 0 && !soloRouteId && (
+          <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
+            All routes are hidden. Pick the ones to show in the route list.
           </div>
         )}
         {lassoMode && (
@@ -167,9 +150,12 @@ export function Map({
         className={`h-full w-full rounded-lg ${addEnabled ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
         scrollWheelZoom
       >
+        {/* Grayscale tiles so the colored routes don't blend into the
+            red/orange/yellow road styling of the standard OSM tiles. */}
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          className="brightness-110 grayscale"
         />
 
         <MapClickHandler enabled={addEnabled} onAdd={onDeliveryAdd} />
@@ -193,18 +179,9 @@ export function Map({
           />
         )}
 
-        <Marker
-          position={[pantry.latitude, pantry.longitude]}
-          icon={pantryIcon}
-        >
-          <Popup>
-            <strong>{pantry.name}</strong>
-            <br />
-            {pantry.address}
-          </Popup>
-        </Marker>
+        <PantryMarker pantry={pantry} />
 
-        {routes.map((route) => {
+        {visibleRoutes.map((route) => {
           const focusId = assignRoute?.id ?? selectedRouteId;
           const opacity = routeOpacity(route.id, focusId);
           const positions: [number, number][] = route.geometry?.path ?? [
@@ -217,11 +194,22 @@ export function Map({
 
           return (
             <Fragment key={route.id}>
+              {/* White casing keeps each line readable over streets and
+                  where routes cross. */}
+              <Polyline
+                positions={positions}
+                interactive={false}
+                pathOptions={{
+                  color: "#ffffff",
+                  weight: (focusId === route.id ? 7 : 5) + 4,
+                  opacity,
+                }}
+              />
               <Polyline
                 positions={positions}
                 pathOptions={{
                   color: route.color,
-                  weight: focusId === route.id ? 4 : 3,
+                  weight: focusId === route.id ? 7 : 5,
                   opacity,
                 }}
               />

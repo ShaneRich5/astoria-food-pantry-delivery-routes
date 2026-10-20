@@ -49,6 +49,9 @@ function describeLoad(result: DeliveryLoadResult): string {
   if (result.source === "sample") {
     return "Showing sample deliveries — Google Sheets isn't connected yet.";
   }
+  if (result.source === "local") {
+    return `Using ${result.deliveries.length} deliveries from data/deliveries.local.json (development only).`;
+  }
   const inactive =
     result.skippedInactive > 0
       ? ` (${result.skippedInactive} inactive skipped)`
@@ -66,37 +69,50 @@ export function Home() {
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [assignRouteId, setAssignRouteId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [hiddenRouteIds, setHiddenRouteIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [sheetIssues, setSheetIssues] = useState<SheetIssue[]>([]);
+  const [deliverySource, setDeliverySource] = useState("mock");
 
   useEffect(() => {
     let cancelled = false;
 
     async function init() {
       const saved = await getStorageAdapter().load();
-      // A saved plan already carries its deliveries. Only read the sheet
-      // (and geocode its addresses) when there's nothing saved to show;
-      // "Reload from Sheets" pulls in later edits on demand.
-      const loaded =
-        saved && saved.deliveries.length > 0 ? null : await loadDeliveries();
+      // A saved sheet plan already carries its deliveries. Don't re-read the
+      // sheet (and geocode its addresses) on every open; "Reload from
+      // Sheets" pulls in later edits on demand. The other sources are cheap
+      // to check, and a changed one means the saved routes are stale.
+      const keepSavedSheetPlan =
+        saved?.deliverySource === "sheet" && saved.deliveries.length > 0;
+      const loaded = keepSavedSheetPlan ? null : await loadDeliveries();
       if (cancelled) return;
 
-      if (saved) {
+      if (saved) setSettings(saved.settings);
+      // State saved before sources were tracked came from the sample data.
+      const savedSource = saved?.deliverySource ?? "mock";
+      const sameDataSet = !loaded || loaded.dataSet === savedSource;
+      // A failed read keeps the saved plan rather than showing nothing.
+      if (saved && (sameDataSet || loaded?.error)) {
+        setDeliverySource(savedSource);
+        setDeliveries(
+          saved.deliveries.length > 0
+            ? saved.deliveries
+            : (loaded?.deliveries ?? []),
+        );
         setRoutes(saved.routes);
         setUnassigned(saved.unassigned);
-        setSettings(saved.settings);
-      }
-      if (loaded) {
+      } else if (loaded) {
+        // New or changed data set: saved routes point at the old deliveries.
+        setDeliverySource(loaded.dataSet);
         setDeliveries(loaded.deliveries);
         setSheetIssues(loaded.issues);
-        setStatus(describeLoad(loaded));
-      } else if (saved) {
-        setDeliveries(saved.deliveries);
       }
+      if (loaded) setStatus(describeLoad(loaded));
       setLoading(false);
     }
 
@@ -113,6 +129,7 @@ export function Home() {
         routes: Route[];
         unassigned: Delivery[];
         settings: Settings;
+        deliverySource: string;
       }>,
     ) => {
       void getStorageAdapter().save({
@@ -120,9 +137,10 @@ export function Home() {
         routes: next.routes ?? routes,
         unassigned: next.unassigned ?? unassigned,
         settings: next.settings ?? settings,
+        deliverySource: next.deliverySource ?? deliverySource,
       });
     },
-    [deliveries, routes, unassigned, settings],
+    [deliveries, routes, unassigned, settings, deliverySource],
   );
 
   const geometryFetchInFlight = useRef<Set<string>>(new Set());
@@ -249,6 +267,7 @@ export function Home() {
     if (loaded.error) return;
 
     setSheetIssues(loaded.issues);
+    setDeliverySource(loaded.dataSet);
     setDeliveries(loaded.deliveries);
     setRoutes([]);
     setUnassigned(loaded.deliveries);
@@ -259,6 +278,7 @@ export function Home() {
       deliveries: loaded.deliveries,
       routes: [],
       unassigned: loaded.deliveries,
+      deliverySource: loaded.dataSet,
     });
   }
 
@@ -355,6 +375,19 @@ export function Home() {
 
   function handleLassoSelect(deliveryIds: string[]) {
     setSelectedIds((prev) => new Set([...prev, ...deliveryIds]));
+  }
+
+  function handleToggleRouteVisible(routeId: string) {
+    setHiddenRouteIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(routeId)) next.delete(routeId);
+      else next.add(routeId);
+      return next;
+    });
+  }
+
+  function handleSetAllRoutesVisible(visible: boolean) {
+    setHiddenRouteIds(visible ? new Set() : new Set(routes.map((r) => r.id)));
   }
 
   function handleBulkMove(target: BulkTarget) {
@@ -481,7 +514,13 @@ export function Home() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    // Never taller than the screen on desktop, so the sidebar scrolls inside
+    // it and the map fills only what's visible. (Left to grow, the page took
+    // the sidebar's height and pushed the bottom of the map off-screen, which
+    // put its center — the pantry — well below the middle of the window.) A
+    // max-height, not a height: as a flex: 1 item this div's flex-basis would
+    // override `height`.
+    <div className="flex min-h-0 flex-1 flex-col lg:max-h-dvh">
       <header className="flex shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-6 py-3">
         <div>
           <h1 className="text-lg font-semibold">Astoria Food Pantry</h1>
@@ -572,8 +611,11 @@ export function Home() {
             selectedRouteId={selectedRouteId}
             assignRouteId={assignRouteId}
             selectedIds={selectedIds}
+            hiddenRouteIds={hiddenRouteIds}
             onToggleSelect={handleToggleSelect}
             onToggleAssign={handleToggleAssign}
+            onToggleVisible={handleToggleRouteVisible}
+            onSetAllVisible={handleSetAllRoutesVisible}
             onSelectRoute={setSelectedRouteId}
             onRenameRoute={handleRenameRoute}
             onChangeRouteType={handleChangeRouteType}
@@ -593,12 +635,15 @@ export function Home() {
         </aside>
 
         <main className="min-h-[400px] flex-1 overflow-hidden lg:min-h-0">
-          <div className="h-full min-h-[400px] overflow-hidden rounded-lg border border-zinc-200">
+          {/* A fixed height below desktop: a min-height alone gave the map's
+              height: 100% nothing to resolve against, so it collapsed to 0px. */}
+          <div className="h-[400px] overflow-hidden rounded-lg border border-zinc-200 lg:h-full">
             <Map
               pantry={PANTRY}
               routes={routes}
               unassigned={unassigned}
               selectedRouteId={selectedRouteId}
+              hiddenRouteIds={hiddenRouteIds}
               settings={settings}
               selectedIds={selectedIds}
               assignRoute={routes.find((r) => r.id === assignRouteId) ?? null}

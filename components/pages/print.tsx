@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { RouteDetailGridPage } from "@/components/pages/print/route-detail-grid-page";
+import { RouteDetailTablePage } from "@/components/pages/print/route-detail-table-page";
 import {
   RouteMapPage,
   type MapImageState,
@@ -84,7 +84,8 @@ export function Print() {
           <h1 className="text-lg font-semibold">Print Route Sheets</h1>
           <p className="text-xs text-zinc-500">
             {routes.length} route{routes.length === 1 ? "" : "s"} ·{" "}
-            {routes.length * 2} pages. Print double-sided (flip on long edge).
+            {routes.length * 2} pages. Landscape. Print double-sided (flip on
+            short edge).
           </p>
         </div>
         <div className="flex gap-3">
@@ -116,7 +117,7 @@ export function Print() {
               />
             </div>
             <div className="print-sheet">
-              <RouteDetailGridPage route={route} />
+              <RouteDetailTablePage route={route} />
             </div>
           </div>
         ))}
