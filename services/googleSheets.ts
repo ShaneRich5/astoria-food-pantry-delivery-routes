@@ -1,6 +1,8 @@
+import type { DeliveryLoadResult } from "@/lib/sheets/types";
 import type { Delivery, Route } from "@/lib/types";
 
-/** Mock deliveries near Astoria Food Pantry for development. */
+/** Sample deliveries near Astoria Food Pantry, shown until Google Sheets is
+ * configured. */
 const MOCK_DELIVERIES: Delivery[] = [
   {
     id: "1",
@@ -134,30 +136,66 @@ const MOCK_DELIVERIES: Delivery[] = [
   },
 ];
 
-export interface LoadedDeliveries {
-  /** "mock", or "local:<content hash>" for data/deliveries.local.json. */
-  source: string;
-  deliveries: Delivery[];
+function failedLoad(error: string): DeliveryLoadResult {
+  return {
+    source: "sheet",
+    dataSet: "sheet",
+    deliveries: [],
+    issues: [],
+    skippedInactive: 0,
+    error,
+  };
 }
 
 /**
- * Load deliveries. In development, real recipients from the gitignored
- * data/deliveries.local.json win when that file exists; otherwise this
- * returns mock data until the Google Sheets sync is built.
+ * Loads the delivery list. In development, real recipients from the
+ * gitignored data/deliveries.local.json win when that file exists.
+ * Otherwise it reads Google Sheets (via /api/deliveries, which holds the
+ * credentials), falling back to the sample deliveries above only when
+ * Sheets isn't configured — never on an error, so a broken sheet can't
+ * quietly turn into fake data.
  */
-export async function loadDeliveries(): Promise<LoadedDeliveries> {
+export async function loadDeliveries(): Promise<DeliveryLoadResult> {
   if (process.env.NODE_ENV === "development") {
     const local = await loadLocalDeliveries();
     if (local) return local;
   }
-  await delay(300);
+
+  let response: Response;
+  try {
+    response = await fetch("/api/deliveries", { cache: "no-store" });
+  } catch {
+    return failedLoad("Couldn't reach the server to load deliveries.");
+  }
+
+  const body = (await response.json().catch(() => null)) as
+    (Partial<DeliveryLoadResult> & { code?: string }) | null;
+
+  if (response.status === 503 && body?.code === "not_configured") {
+    return {
+      source: "sample",
+      dataSet: "mock",
+      deliveries: MOCK_DELIVERIES.map((d) => ({ ...d })),
+      issues: [],
+      skippedInactive: 0,
+    };
+  }
+  if (!response.ok || !body?.deliveries) {
+    return failedLoad(
+      body?.error ?? `Loading deliveries failed (${response.status}).`,
+    );
+  }
+
   return {
-    source: "mock",
-    deliveries: MOCK_DELIVERIES.map((d) => ({ ...d })),
+    source: "sheet",
+    dataSet: "sheet",
+    deliveries: body.deliveries,
+    issues: body.issues ?? [],
+    skippedInactive: body.skippedInactive ?? 0,
   };
 }
 
-async function loadLocalDeliveries(): Promise<LoadedDeliveries | null> {
+async function loadLocalDeliveries(): Promise<DeliveryLoadResult | null> {
   try {
     const response = await fetch("/api/local-deliveries");
     if (response.status === 204) return null;
@@ -170,7 +208,13 @@ async function loadLocalDeliveries(): Promise<LoadedDeliveries | null> {
       console.warn("[deliveries] Ignoring local data:", body.error);
       return null;
     }
-    return { source: `local:${body.version}`, deliveries: body.deliveries };
+    return {
+      source: "local",
+      dataSet: `local:${body.version}`,
+      deliveries: body.deliveries,
+      issues: [],
+      skippedInactive: 0,
+    };
   } catch {
     return null;
   }

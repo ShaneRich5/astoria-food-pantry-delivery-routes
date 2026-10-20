@@ -1,9 +1,12 @@
 import type { StorageAdapter } from "./adapter";
 
 /**
- * Not implemented yet — services/googleSheets.ts is still a mock data
- * source. Swap `getStorageAdapter()` in ./index.ts to this once
- * loadDeliveries/saveRoutes talk to a real spreadsheet.
+ * Not implemented. Delivery *records* already load from Google Sheets
+ * (services/googleSheets.ts → /api/deliveries); this adapter is for the
+ * other direction — persisting the working plan (routes, settings) to a
+ * sheet instead of localStorage, which needs `saveRoutes` to write back
+ * first. Until then `getStorageAdapter()` in ./index.ts stays on
+ * localStorage.
  */
 export const googleSheetsAdapter: StorageAdapter = {
   async load() {

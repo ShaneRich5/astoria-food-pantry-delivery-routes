@@ -17,6 +17,7 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
+    "google-auth-library": "^11.1.0",
     "leaflet": "^1.9.4",
     "next": "16.4.0",
     "react": "19.3.0",
@@ -41,5 +42,8 @@
     "prettier": "^3.9.9",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
