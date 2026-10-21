@@ -657,6 +657,7 @@ export function Home() {
                   current === routeId ? null : routeId,
                 )
               }
+              onDeliveryRemove={handleRemoveDelivery}
             />
           </div>
         </main>

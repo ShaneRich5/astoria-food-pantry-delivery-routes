@@ -36,6 +36,7 @@ interface MapProps {
   onLassoSelect: (deliveryIds: string[]) => void;
   /** Clicking a route's line selects it, like clicking its card. */
   onRouteClick: (routeId: string) => void;
+  onDeliveryRemove: (deliveryId: string) => void;
 }
 
 function routeOpacity(routeId: string, selectedRouteId: string | null): number {
@@ -58,6 +59,7 @@ export function Map({
   onExitAssign,
   onLassoSelect,
   onRouteClick,
+  onDeliveryRemove,
 }: MapProps) {
   const [lassoMode, setLassoMode] = useState(false);
 
@@ -253,6 +255,7 @@ export function Map({
                   label={stop.order}
                   popupTitle={`${route.name} — Stop ${stop.order}`}
                   onMove={onDeliveryMove}
+                  onDelete={() => onDeliveryRemove(stop.delivery.id)}
                   onClick={
                     assigning
                       ? () => onAssignClick(stop.delivery.id)
@@ -275,6 +278,7 @@ export function Map({
             highlighted={selectedIds.has(delivery.id)}
             popupTitle="Unassigned"
             onMove={onDeliveryMove}
+            onDelete={() => onDeliveryRemove(delivery.id)}
             onClick={assigning ? () => onAssignClick(delivery.id) : undefined}
           />
         ))}

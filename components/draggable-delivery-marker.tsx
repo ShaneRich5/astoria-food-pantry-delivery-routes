@@ -18,6 +18,8 @@ interface DraggableDeliveryMarkerProps {
   onMove: (delivery: Delivery) => void;
   /** When set, a click calls this instead of opening the popup. */
   onClick?: () => void;
+  /** Shows a "Delete delivery" button in the popup. */
+  onDelete?: () => void;
 }
 
 function createCircleIcon(
@@ -90,6 +92,7 @@ export function DraggableDeliveryMarker({
   popupTitle,
   onMove,
   onClick,
+  onDelete,
 }: DraggableDeliveryMarkerProps) {
   const icon = useMemo(
     () => createCircleIcon(color, size, opacity, draggable, highlighted, label),
@@ -129,6 +132,24 @@ export function DraggableDeliveryMarker({
             title={popupTitle}
             showDragHint={draggable}
           />
+          {onDelete && (
+            <button
+              type="button"
+              onClick={() => {
+                const name = delivery.recipientName || "this recipient";
+                if (
+                  window.confirm(
+                    `Delete the delivery for ${name}? It's removed from its route and the delivery list.`,
+                  )
+                ) {
+                  onDelete();
+                }
+              }}
+              className="mt-2 rounded border border-red-200 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+            >
+              Delete delivery
+            </button>
+          )}
         </Popup>
       )}
     </Marker>
