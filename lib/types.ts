@@ -75,7 +75,9 @@ export const PANTRY: Pantry = {
 
 export const DEFAULT_SETTINGS: Settings = {
   walkRadiusMiles: 0.75,
-  bikeRadiusMiles: 3,
+  // The pantry's own bike routes reach about 1.7 mi; much past 2 mi the
+  // circle takes in Manhattan, the islands and LaGuardia.
+  bikeRadiusMiles: 2,
   showWalkRadius: true,
   showBikeRadius: false,
   dragDeliveriesOnMap: false,
