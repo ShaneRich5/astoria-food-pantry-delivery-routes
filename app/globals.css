@@ -25,6 +25,13 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
+/* Clicking a route line selects it, and the browser would otherwise draw
+   its focus outline as a box around the whole route. Route lines aren't in
+   the tab order, so this hides nothing from keyboard users. */
+.leaflet-container path.leaflet-interactive:focus {
+  outline: none;
+}
+
 .print-sheet {
   width: 11in;
   min-height: 8.5in;

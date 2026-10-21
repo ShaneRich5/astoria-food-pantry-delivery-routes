@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { VisibilityIcon } from "@/components/visibility-icon";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
 import type { Route, RouteStop, RouteType } from "@/lib/types";
@@ -42,6 +43,15 @@ export function RouteCard({
   onDrop,
   onReorder,
 }: RouteCardProps) {
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  // A route picked on the map may be far down the list; bring it into view.
+  useEffect(() => {
+    if (selected) {
+      cardRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [selected]);
+
   function handleDragStart(e: React.DragEvent, stop: RouteStop, index: number) {
     const payload: DragPayload = {
       deliveryId: stop.delivery.id,
@@ -74,6 +84,7 @@ export function RouteCard({
 
   return (
     <div
+      ref={cardRef}
       className={`rounded-lg border bg-white transition-shadow ${
         assigning
           ? "border-zinc-900 shadow-md ring-2 ring-zinc-900"

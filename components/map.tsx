@@ -1,7 +1,14 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
-import { Circle, MapContainer, Polyline, TileLayer } from "react-leaflet";
+import { DomEvent } from "leaflet";
+import {
+  Circle,
+  MapContainer,
+  Polyline,
+  TileLayer,
+  Tooltip,
+} from "react-leaflet";
 import { DraggableDeliveryMarker } from "@/components/draggable-delivery-marker";
 import { MapClickHandler } from "@/components/map-click-handler";
 import { MapLassoSelect } from "@/components/map-lasso-select";
@@ -27,6 +34,9 @@ interface MapProps {
   onAssignClick: (deliveryId: string) => void;
   onExitAssign: () => void;
   onLassoSelect: (deliveryIds: string[]) => void;
+  /** Clicking a route's line selects it, like clicking its card. */
+  onRouteClick: (routeId: string) => void;
+  onDeliveryRemove: (deliveryId: string) => void;
 }
 
 function routeOpacity(routeId: string, selectedRouteId: string | null): number {
@@ -48,6 +58,8 @@ export function Map({
   onAssignClick,
   onExitAssign,
   onLassoSelect,
+  onRouteClick,
+  onDeliveryRemove,
 }: MapProps) {
   const [lassoMode, setLassoMode] = useState(false);
 
@@ -76,6 +88,8 @@ export function Map({
 
   const dragEnabled = settings.dragDeliveriesOnMap && !assigning && !lassoMode;
   const addEnabled = settings.clickMapToAddDelivery && !assigning && !lassoMode;
+  // While adding deliveries, a click on a route places a pin there instead.
+  const routeClickEnabled = !assigning && !lassoMode && !addEnabled;
 
   return (
     <div className="relative h-full w-full">
@@ -195,18 +209,34 @@ export function Map({
           return (
             <Fragment key={route.id}>
               {/* White casing keeps each line readable over streets and
-                  where routes cross. */}
+                  where routes cross. It's also the click target: wider
+                  than the line, which lets clicks through to it. */}
               <Polyline
                 positions={positions}
-                interactive={false}
                 pathOptions={{
                   color: "#ffffff",
                   weight: (focusId === route.id ? 7 : 5) + 4,
                   opacity,
                 }}
-              />
+                eventHandlers={{
+                  click: (e) => {
+                    if (!routeClickEnabled) return;
+                    // Don't let the map treat it as a click on empty space.
+                    DomEvent.stopPropagation(e);
+                    onRouteClick(route.id);
+                  },
+                }}
+              >
+                {/* Always mounted: Leaflet leaves a focus listener behind when a
+                    tooltip is unbound, and it throws on the next click. */}
+                <Tooltip sticky>
+                  {route.name} · {route.stops.length} stop
+                  {route.stops.length === 1 ? "" : "s"}
+                </Tooltip>
+              </Polyline>
               <Polyline
                 positions={positions}
+                interactive={false}
                 pathOptions={{
                   color: route.color,
                   weight: focusId === route.id ? 7 : 5,
@@ -225,6 +255,7 @@ export function Map({
                   label={stop.order}
                   popupTitle={`${route.name} — Stop ${stop.order}`}
                   onMove={onDeliveryMove}
+                  onDelete={() => onDeliveryRemove(stop.delivery.id)}
                   onClick={
                     assigning
                       ? () => onAssignClick(stop.delivery.id)
@@ -247,6 +278,7 @@ export function Map({
             highlighted={selectedIds.has(delivery.id)}
             popupTitle="Unassigned"
             onMove={onDeliveryMove}
+            onDelete={() => onDeliveryRemove(delivery.id)}
             onClick={assigning ? () => onAssignClick(delivery.id) : undefined}
           />
         ))}

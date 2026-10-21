@@ -652,6 +652,12 @@ export function Home() {
               onAssignClick={handleAssignClick}
               onExitAssign={() => setAssignRouteId(null)}
               onLassoSelect={handleLassoSelect}
+              onRouteClick={(routeId) =>
+                setSelectedRouteId((current) =>
+                  current === routeId ? null : routeId,
+                )
+              }
+              onDeliveryRemove={handleRemoveDelivery}
             />
           </div>
         </main>
