@@ -63,3 +63,45 @@ test("clicking a route's name focuses it and dims the others", async ({
   const card = firstNameInput.locator("xpath=ancestor::div[2]");
   await expect(card).toHaveClass(/ring-zinc-300/);
 });
+
+test("clicking a route on the map highlights its card in the sidebar", async ({
+  page,
+}) => {
+  // The last route drawn is on top, and its card is the furthest down the
+  // list, so selecting it also checks that the list scrolls to it.
+  const line = page
+    .locator('path.leaflet-interactive[stroke="#ffffff"]')
+    .last();
+
+  // Find a point on the line itself that nothing (a pin, another route)
+  // covers; the center of its bounding box can miss a bent line.
+  const point = await line.evaluate((path: SVGPathElement) => {
+    const toScreen = path.getScreenCTM()!;
+    const length = path.getTotalLength();
+    for (let f = 0.05; f < 1; f += 0.05) {
+      const p = path.getPointAtLength(length * f);
+      const x = p.x * toScreen.a + p.y * toScreen.c + toScreen.e;
+      const y = p.x * toScreen.b + p.y * toScreen.d + toScreen.f;
+      if (document.elementFromPoint(x, y) === path) return { x, y };
+    }
+    return null;
+  });
+  expect(point).not.toBeNull();
+
+  // Hovering names the route; clicking selects that route's card.
+  await page.mouse.move(point!.x, point!.y);
+  const label = await page.locator(".leaflet-tooltip").last().innerText();
+  const routeName = label.split(" · ")[0];
+  await page.mouse.click(point!.x, point!.y);
+
+  const selectedCard = page.locator(".ring-zinc-300");
+  await expect(selectedCard).toHaveCount(1);
+  await expect(selectedCard.locator('input[type="text"]')).toHaveValue(
+    routeName,
+  );
+  await expect(selectedCard).toBeInViewport();
+
+  // Clicking the same route again clears the selection, like its card.
+  await page.mouse.click(point!.x, point!.y);
+  await expect(page.locator(".ring-zinc-300")).toHaveCount(0);
+});
