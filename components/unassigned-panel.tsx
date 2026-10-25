@@ -94,6 +94,11 @@ export function UnassignedPanel({
                 <div className="truncate text-xs text-amber-800">
                   {delivery.address || "No address"}
                 </div>
+                {delivery.pantryRoute && (
+                  <div className="text-xs text-amber-700">
+                    Sheet: {delivery.pantryRoute}
+                  </div>
+                )}
               </div>
             </li>
           ))}

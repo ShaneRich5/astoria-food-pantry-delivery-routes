@@ -40,11 +40,13 @@ Component files under `components/` are kebab-case (`route-card.tsx`). See [AGEN
 
 ## Delivery data
 
-Deliveries load from a Google Sheet that pantry staff maintain. Until that's
-set up, the app shows sample deliveries. See
+Deliveries and routes load from a Google Sheet that pantry staff maintain, and
+planned routes save back to it. Each person signs in with their own Google
+account, so a planner link (`/?sheet=…&tab=…`) only opens for people the sheet
+is shared with. Until a sheet is opened, the app shows sample deliveries. See
 [docs/google-sheets.md](docs/google-sheets.md) for the sheet format (with an
-importable [template](docs/google-sheets-template.csv)) and the one-time
-service-account setup.
+importable [template](docs/google-sheets-template.csv)) and the one-time Google
+Cloud setup.
 
 ## Learn More
 
