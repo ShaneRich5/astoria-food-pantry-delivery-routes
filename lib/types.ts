@@ -22,6 +22,12 @@ export interface Delivery {
    * with, so the planner and the sheets can be compared side by side.
    */
   pantryRoute?: string;
+  /**
+   * The row of the connected Google Sheet this delivery came from. Saving
+   * back rewrites that row, so columns the planner doesn't know about
+   * survive. Unset for deliveries added in the planner.
+   */
+  sheetRow?: number;
 }
 
 export interface RouteStop {

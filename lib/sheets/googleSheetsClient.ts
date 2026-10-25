@@ -1,61 +1,130 @@
-import { JWT } from "google-auth-library";
+import { createHash } from "node:crypto";
 
 const SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets";
-const READ_ONLY_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
-const DEFAULT_RANGE = "Deliveries";
-
-export interface SheetsConfig {
-  clientEmail: string;
-  privateKey: string;
-  spreadsheetId: string;
-  /** A tab name ("Deliveries") or A1 range ("'Delivery List'!A1:J"). */
-  range: string;
-}
-
-/** The sheet couldn't be read. The message says what to fix. */
-export class SheetAccessError extends Error {}
 
 /**
- * Reads the Google Sheets settings from the environment, or returns null
- * when they aren't all set. Server-side only — never import this from a
- * "use client" file.
+ * Why a Sheets request failed. `unauthorized`: the viewer's Google sign-in
+ * expired. `no_access`: the viewer can't open the sheet, or hasn't picked it
+ * for this app yet (the app only sees sheets each person picks). `not_found`:
+ * no such tab.
  */
-export function getSheetsConfig(): SheetsConfig | null {
-  const clientEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  const privateKey = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY;
-  const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
-  if (!clientEmail || !privateKey || !spreadsheetId) return null;
+export type SheetAccessCode =
+  "unauthorized" | "no_access" | "not_found" | "failed";
 
-  return {
-    clientEmail,
-    // Env var UIs (Vercel's included) often store the key's line breaks as
-    // a literal "\n"; the PEM only parses with real ones.
-    privateKey: privateKey.replace(/\\n/g, "\n"),
-    spreadsheetId,
-    range: process.env.GOOGLE_SHEETS_RANGE || DEFAULT_RANGE,
-  };
+/** The sheet couldn't be read or written. The message says what to fix. */
+export class SheetAccessError extends Error {
+  constructor(
+    message: string,
+    readonly code: SheetAccessCode,
+  ) {
+    super(message);
+  }
 }
 
-// Reused across requests on a warm server so its access token (valid for
-// an hour) is too, instead of signing in again on every load.
-let authClient: { email: string; key: string; jwt: JWT } | null = null;
+export interface SheetTab {
+  gid: number;
+  title: string;
+  rowCount: number;
+  columnCount: number;
+}
 
-function getAuthClient(config: SheetsConfig): JWT {
-  if (
-    authClient?.email !== config.clientEmail ||
-    authClient.key !== config.privateKey
-  ) {
-    authClient = {
-      email: config.clientEmail,
-      key: config.privateKey,
-      jwt: new JWT({
-        email: config.clientEmail,
-        key: config.privateKey,
-        scopes: [READ_ONLY_SCOPE],
-      }),
-    };
+export interface SpreadsheetInfo {
+  title: string;
+  tabs: SheetTab[];
+}
+
+/**
+ * Calls the Sheets API as the signed-in viewer. Every request uses their
+ * own access token, so the app can only reach sheets they can. Server-side
+ * only; the token is never stored.
+ */
+async function sheetsFetch<T>(
+  token: string,
+  path: string,
+  init?: { method?: string; body?: unknown },
+): Promise<T> {
+  const response = await fetch(`${SHEETS_API}/${path}`, {
+    method: init?.method ?? "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: init?.body ? JSON.stringify(init.body) : undefined,
+    // Staff edit the sheet between loads — never serve a stale copy.
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw describeSheetsError(response.status, await response.text());
   }
-  return authClient.jwt;
+  return (await response.json()) as T;
+}
+
+function describeSheetsError(status: number, body: string): SheetAccessError {
+  if (status === 401) {
+    return new SheetAccessError(
+      "Your Google sign-in expired — sign in again.",
+      "unauthorized",
+    );
+  }
+  if (
+    status === 403 &&
+    /has not been used|is disabled|SERVICE_DISABLED/i.test(body)
+  ) {
+    return new SheetAccessError(
+      "The Google Sheets API isn't enabled for this app's Google Cloud project — enable it under APIs & Services.",
+      "failed",
+    );
+  }
+  if (status === 403 || status === 404) {
+    return new SheetAccessError(
+      "You don't have access to this sheet, or haven't picked it for the planner yet.",
+      "no_access",
+    );
+  }
+  if (status === 400 && /Unable to parse range/i.test(body)) {
+    return new SheetAccessError("That tab no longer exists.", "not_found");
+  }
+  return new SheetAccessError(
+    `Google Sheets request failed (${status}).`,
+    "failed",
+  );
+}
+
+/** A tab name as an A1 range: 'Routes Oct 24' (quotes doubled inside). */
+function tabRange(title: string): string {
+  return `'${title.replace(/'/g, "''")}'`;
+}
+
+function idPath(spreadsheetId: string): string {
+  return encodeURIComponent(spreadsheetId);
+}
+
+export async function getSpreadsheetInfo(
+  token: string,
+  spreadsheetId: string,
+): Promise<SpreadsheetInfo> {
+  const data = await sheetsFetch<{
+    properties: { title: string };
+    sheets: {
+      properties: {
+        sheetId: number;
+        title: string;
+        gridProperties?: { rowCount?: number; columnCount?: number };
+      };
+    }[];
+  }>(
+    token,
+    `${idPath(spreadsheetId)}?fields=properties.title,sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))`,
+  );
+  return {
+    title: data.properties.title,
+    tabs: data.sheets.map(({ properties: p }) => ({
+      gid: p.sheetId,
+      title: p.title,
+      rowCount: p.gridProperties?.rowCount ?? 0,
+      columnCount: p.gridProperties?.columnCount ?? 0,
+    })),
+  };
 }
 
 /** "Deliveries!A1:J120" → 1, "'Delivery List'!B3:H40" → 3. */
@@ -64,71 +133,128 @@ function firstRowOf(range: string | undefined): number {
   return match ? Number(match[1]) : 1;
 }
 
-function describeSheetsError(
-  status: number,
-  body: string,
-  config: SheetsConfig,
-): string {
-  if (
-    status === 403 &&
-    /has not been used|is disabled|SERVICE_DISABLED/i.test(body)
-  ) {
-    return "The Google Sheets API isn't enabled for the service account's Google Cloud project — enable it under APIs & Services.";
+/**
+ * Reads every cell in a tab, unformatted (so coordinates keep their full
+ * precision regardless of how the column is displayed).
+ */
+export async function readTabValues(
+  token: string,
+  spreadsheetId: string,
+  tabTitle: string,
+): Promise<{ values: unknown[][]; firstRow: number; version: string }> {
+  const range = encodeURIComponent(tabRange(tabTitle));
+  const data = await sheetsFetch<{ range?: string; values?: unknown[][] }>(
+    token,
+    `${idPath(spreadsheetId)}/values/${range}?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS`,
+  );
+  const values = data.values ?? [];
+  return {
+    values,
+    firstRow: firstRowOf(data.range),
+    version: createHash("sha256")
+      .update(JSON.stringify(values))
+      .digest("hex")
+      .slice(0, 16),
+  };
+}
+
+/** Adds an empty tab with a frozen header row and returns it. */
+export async function addTab(
+  token: string,
+  spreadsheetId: string,
+  title: string,
+  size: { rows: number; columns: number },
+): Promise<SheetTab> {
+  const rowCount = Math.max(size.rows, 100);
+  const columnCount = Math.max(size.columns, 26);
+  const data = await sheetsFetch<{
+    replies: { addSheet: { properties: { sheetId: number; title: string } } }[];
+  }>(token, `${idPath(spreadsheetId)}:batchUpdate`, {
+    method: "POST",
+    body: {
+      requests: [
+        {
+          addSheet: {
+            properties: {
+              title,
+              gridProperties: { rowCount, columnCount, frozenRowCount: 1 },
+            },
+          },
+        },
+      ],
+    },
+  });
+  const { sheetId, title: added } = data.replies[0].addSheet.properties;
+  return { gid: sheetId, title: added, rowCount, columnCount };
+}
+
+/** Grows a tab so `rows` × `columns` cells fit: writing past the edge of
+ * a tab fails rather than extending it. */
+async function ensureTabSize(
+  token: string,
+  spreadsheetId: string,
+  tab: SheetTab,
+  rows: number,
+  columns: number,
+): Promise<void> {
+  const requests = [];
+  if (rows > tab.rowCount) {
+    requests.push({
+      appendDimension: {
+        sheetId: tab.gid,
+        dimension: "ROWS",
+        length: rows - tab.rowCount,
+      },
+    });
   }
-  if (status === 403) {
-    return `The service account can't open the sheet — share it with ${config.clientEmail} as a Viewer.`;
+  if (columns > tab.columnCount) {
+    requests.push({
+      appendDimension: {
+        sheetId: tab.gid,
+        dimension: "COLUMNS",
+        length: columns - tab.columnCount,
+      },
+    });
   }
-  if (status === 404) {
-    return "Spreadsheet not found — check GOOGLE_SHEETS_SPREADSHEET_ID (the long ID in the sheet's URL, between /d/ and /edit).";
-  }
-  if (status === 400 && /Unable to parse range/i.test(body)) {
-    return `The sheet has no tab called "${config.range}" — rename the tab to "Deliveries" or set GOOGLE_SHEETS_RANGE.`;
-  }
-  return `Google Sheets request failed (${status}).`;
+  if (requests.length === 0) return;
+  await sheetsFetch(token, `${idPath(spreadsheetId)}:batchUpdate`, {
+    method: "POST",
+    body: { requests },
+  });
 }
 
 /**
- * Reads every cell in the configured range, unformatted (so coordinates
- * keep their full precision regardless of how the column is displayed).
- * Server-side only.
+ * Writes `values` to the top-left of a tab, replacing what was there. Cells
+ * outside `values` but inside `clear` (the tab's old extent) are emptied, in
+ * the same request so the tab is never half-written.
  */
-export async function readSheetValues(
-  config: SheetsConfig,
-): Promise<{ values: unknown[][]; firstRow: number }> {
-  let token: string | null | undefined;
-  try {
-    ({ token } = await getAuthClient(config).getAccessToken());
-  } catch (error) {
-    throw new SheetAccessError(
-      `Couldn't sign in to Google as the service account — check GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY. (${error instanceof Error ? error.message : String(error)})`,
-    );
-  }
-  if (!token) {
-    throw new SheetAccessError(
-      "Google didn't return an access token for the service account.",
-    );
-  }
+export async function writeTabValues(
+  token: string,
+  spreadsheetId: string,
+  tab: SheetTab,
+  values: unknown[][],
+  clear: { rows: number; columns: number } = { rows: 0, columns: 0 },
+): Promise<void> {
+  const rows = Math.max(values.length, clear.rows);
+  const columns = Math.max(clear.columns, ...values.map((row) => row.length));
+  await ensureTabSize(token, spreadsheetId, tab, rows, columns);
 
-  const url = new URL(
-    `${SHEETS_API}/${encodeURIComponent(config.spreadsheetId)}/values/${encodeURIComponent(config.range)}`,
+  const padded = Array.from({ length: rows }, (_, r) =>
+    Array.from({ length: columns }, (_, c) => values[r]?.[c] ?? ""),
   );
-  url.searchParams.set("valueRenderOption", "UNFORMATTED_VALUE");
-  url.searchParams.set("majorDimension", "ROWS");
-
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
-    // Staff edit the sheet between loads — never serve a stale copy.
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    throw new SheetAccessError(
-      describeSheetsError(response.status, await response.text(), config),
-    );
-  }
-
-  const data = (await response.json()) as {
-    range?: string;
-    values?: unknown[][];
-  };
-  return { values: data.values ?? [], firstRow: firstRowOf(data.range) };
+  const range = encodeURIComponent(tabRange(tab.title));
+  // RAW, so "1-2" or "(555) 555-0101" stay text instead of becoming dates
+  // or numbers.
+  await sheetsFetch(
+    token,
+    `${idPath(spreadsheetId)}/values/${range}?valueInputOption=RAW`,
+    {
+      method: "PUT",
+      body: {
+        range: tabRange(tab.title),
+        majorDimension: "ROWS",
+        values: padded,
+      },
+    },
+  );
 }

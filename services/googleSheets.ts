@@ -1,8 +1,16 @@
+import {
+  forgetAccessToken,
+  getAccessToken,
+  GoogleAuthError,
+  pickSpreadsheet,
+} from "@/lib/google/googleAuth";
+import type { SaveRequest, SaveResult } from "@/lib/sheets/saveRoutesToSheet";
+import type { SheetRef } from "@/lib/sheets/sheetLink";
 import type { DeliveryLoadResult } from "@/lib/sheets/types";
-import type { Delivery, Route } from "@/lib/types";
+import type { Delivery } from "@/lib/types";
 
-/** Sample deliveries near Astoria Food Pantry, shown until Google Sheets is
- * configured. */
+/** Sample deliveries near Astoria Food Pantry, shown until a sheet is
+ * connected. */
 const MOCK_DELIVERIES: Delivery[] = [
   {
     id: "1",
@@ -136,63 +144,38 @@ const MOCK_DELIVERIES: Delivery[] = [
   },
 ];
 
-function failedLoad(error: string): DeliveryLoadResult {
+function withoutPlan(
+  source: "local" | "sample",
+  dataSet: string,
+  deliveries: Delivery[],
+): DeliveryLoadResult {
   return {
-    source: "sheet",
-    dataSet: "sheet",
-    deliveries: [],
+    source,
+    dataSet,
+    deliveries,
+    routes: [],
+    unassigned: [],
     issues: [],
     skippedInactive: 0,
-    error,
+    skippedBackups: 0,
   };
 }
 
 /**
- * Loads the delivery list. In development, real recipients from the
- * gitignored data/deliveries.local.json win when that file exists.
- * Otherwise it reads Google Sheets (via /api/deliveries, which holds the
- * credentials), falling back to the sample deliveries above only when
- * Sheets isn't configured — never on an error, so a broken sheet can't
- * quietly turn into fake data.
+ * The deliveries to show when no sheet is connected: in development, real
+ * recipients from the gitignored data/deliveries.local.json when that file
+ * exists, and otherwise the sample deliveries above.
  */
 export async function loadDeliveries(): Promise<DeliveryLoadResult> {
   if (process.env.NODE_ENV === "development") {
     const local = await loadLocalDeliveries();
     if (local) return local;
   }
-
-  let response: Response;
-  try {
-    response = await fetch("/api/deliveries", { cache: "no-store" });
-  } catch {
-    return failedLoad("Couldn't reach the server to load deliveries.");
-  }
-
-  const body = (await response.json().catch(() => null)) as
-    (Partial<DeliveryLoadResult> & { code?: string }) | null;
-
-  if (response.status === 503 && body?.code === "not_configured") {
-    return {
-      source: "sample",
-      dataSet: "mock",
-      deliveries: MOCK_DELIVERIES.map((d) => ({ ...d })),
-      issues: [],
-      skippedInactive: 0,
-    };
-  }
-  if (!response.ok || !body?.deliveries) {
-    return failedLoad(
-      body?.error ?? `Loading deliveries failed (${response.status}).`,
-    );
-  }
-
-  return {
-    source: "sheet",
-    dataSet: "sheet",
-    deliveries: body.deliveries,
-    issues: body.issues ?? [],
-    skippedInactive: body.skippedInactive ?? 0,
-  };
+  return withoutPlan(
+    "sample",
+    "mock",
+    MOCK_DELIVERIES.map((d) => ({ ...d })),
+  );
 }
 
 async function loadLocalDeliveries(): Promise<DeliveryLoadResult | null> {
@@ -208,31 +191,150 @@ async function loadLocalDeliveries(): Promise<DeliveryLoadResult | null> {
       console.warn("[deliveries] Ignoring local data:", body.error);
       return null;
     }
-    return {
-      source: "local",
-      dataSet: `local:${body.version}`,
-      deliveries: body.deliveries,
-      issues: [],
-      skippedInactive: 0,
-    };
+    return withoutPlan("local", `local:${body.version}`, body.deliveries);
   } catch {
     return null;
   }
 }
 
-/** Save finalized routes back to Google Sheets. Currently logs to console. */
-export async function saveRoutes(routes: Route[]): Promise<void> {
-  await delay(300);
-  console.log(
-    "[googleSheets] saveRoutes",
-    routes.map((r) => ({
-      name: r.name,
-      type: r.type,
-      stops: r.stops.map((s) => s.delivery.id),
-    })),
+export type SheetOutcome<T> =
+  { ok: true; value: T } | { ok: false; code: string; error: string };
+
+/**
+ * Calls the planner's sheet API as the signed-in viewer, signing in first
+ * if needed and once more if Google says the token expired.
+ */
+async function callAsViewer<T>(
+  request: (token: string) => Promise<Response>,
+): Promise<SheetOutcome<T>> {
+  try {
+    let response = await request(await getAccessToken());
+    if (response.status === 401) {
+      forgetAccessToken();
+      response = await request(await getAccessToken());
+    }
+    const body = (await response.json().catch(() => null)) as
+      (T & { error?: string; code?: string }) | null;
+    if (!response.ok || !body) {
+      return {
+        ok: false,
+        code: body?.code ?? "failed",
+        error: body?.error ?? `The request failed (${response.status}).`,
+      };
+    }
+    return { ok: true, value: body };
+  } catch (error) {
+    if (error instanceof GoogleAuthError) {
+      return { ok: false, code: "sign_in", error: error.message };
+    }
+    return { ok: false, code: "failed", error: "Couldn't reach the server." };
+  }
+}
+
+function fetchSheet(ref: SheetRef) {
+  const query = ref.gid === undefined ? "" : `?tab=${ref.gid}`;
+  return callAsViewer<DeliveryLoadResult>((token) =>
+    fetch(`/api/sheets/${encodeURIComponent(ref.spreadsheetId)}${query}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    }),
   );
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Opens a sheet tab as the signed-in viewer. The planner can only see
+ * sheets each viewer has picked once in Google's file picker, so the first
+ * time someone opens a link, the picker comes up showing just that sheet.
+ * Call it from a click handler: it may open Google's sign-in popup.
+ */
+export async function loadSheet(
+  ref: SheetRef,
+): Promise<SheetOutcome<DeliveryLoadResult>> {
+  const first = await fetchSheet(ref);
+  if (first.ok || first.code !== "no_access") return first;
+
+  let picked: string | null;
+  try {
+    picked = await pickSpreadsheet(await getAccessToken(), ref.spreadsheetId);
+  } catch (error) {
+    return {
+      ok: false,
+      code: "sign_in",
+      error:
+        error instanceof GoogleAuthError
+          ? error.message
+          : "Google's file picker didn't open.",
+    };
+  }
+  if (!picked) {
+    return {
+      ok: false,
+      code: "no_access",
+      error:
+        "The sheet wasn't selected. If it didn't appear in the picker, your Google account doesn't have access to it — ask whoever owns it to share it with you.",
+    };
+  }
+  // A different sheet picked from the picker's other folders has its own
+  // tabs; open its first one.
+  return fetchSheet(
+    picked === ref.spreadsheetId ? ref : { spreadsheetId: picked },
+  );
+}
+
+/** Lets the viewer browse their Drive for a sheet, then opens it. */
+export async function chooseSheet(): Promise<SheetOutcome<DeliveryLoadResult> | null> {
+  let picked: string | null;
+  try {
+    picked = await pickSpreadsheet(await getAccessToken());
+  } catch (error) {
+    return {
+      ok: false,
+      code: "sign_in",
+      error:
+        error instanceof GoogleAuthError
+          ? error.message
+          : "Google's file picker didn't open.",
+    };
+  }
+  return picked ? fetchSheet({ spreadsheetId: picked }) : null;
+}
+
+/** Writes the plan back to its sheet (see saveRoutesToSheet). */
+export function saveToSheet(
+  request: SaveRequest,
+): Promise<SheetOutcome<SaveResult>> {
+  return callAsViewer<SaveResult>((token) =>
+    fetch(
+      `/api/sheets/${encodeURIComponent(request.sheet.spreadsheetId)}/save`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(request),
+      },
+    ),
+  );
+}
+
+/**
+ * Signs the viewer in to Google if they aren't already. Call it first thing
+ * in a click handler, before any confirm(): browsers block the sign-in
+ * popup once the click is no longer fresh.
+ */
+export async function signIn(): Promise<SheetOutcome<null>> {
+  try {
+    await getAccessToken();
+    return { ok: true, value: null };
+  } catch (error) {
+    return {
+      ok: false,
+      code: "sign_in",
+      error:
+        error instanceof GoogleAuthError
+          ? error.message
+          : "Google sign-in failed.",
+    };
+  }
 }
