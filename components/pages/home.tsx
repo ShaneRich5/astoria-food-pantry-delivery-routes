@@ -393,7 +393,7 @@ export function Home() {
   async function handleLoadSampleCsv(mode: "add" | "replace") {
     setStatus(null);
     try {
-      const response = await fetch("/sample-deliveries.csv");
+      const response = await fetch("/fake-sample-deliveries.csv");
       if (!response.ok) {
         throw new Error(`Server responded with ${response.status}`);
       }
