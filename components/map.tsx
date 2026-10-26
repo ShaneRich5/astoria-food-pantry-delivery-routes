@@ -40,6 +40,8 @@ interface MapProps {
   onLassoSelect: (deliveryIds: string[]) => void;
   /** Clicking a route's line selects it, like clicking its card. */
   onRouteClick: (routeId: string) => void;
+  /** Clicking a pin brings its row in the sidebar into view. */
+  onDeliverySelect: (deliveryId: string) => void;
   onDeliveryRemove: (deliveryId: string) => void;
 }
 
@@ -63,6 +65,7 @@ export function Map({
   onExitAssign,
   onLassoSelect,
   onRouteClick,
+  onDeliverySelect,
   onDeliveryRemove,
 }: MapProps) {
   const [lassoMode, setLassoMode] = useState(false);
@@ -318,6 +321,7 @@ export function Map({
                       ? () => onAssignClick(stop.delivery.id)
                       : undefined
                   }
+                  onSelect={() => onDeliverySelect(stop.delivery.id)}
                 />
               ))}
             </Fragment>
@@ -337,6 +341,7 @@ export function Map({
             onMove={onDeliveryMove}
             onDelete={() => onDeliveryRemove(delivery.id)}
             onClick={assigning ? () => onAssignClick(delivery.id) : undefined}
+            onSelect={() => onDeliverySelect(delivery.id)}
           />
         ))}
       </MapContainer>

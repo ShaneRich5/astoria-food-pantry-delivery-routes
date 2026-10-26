@@ -55,6 +55,9 @@ export interface Route {
   geometry?: RouteGeometry;
 }
 
+/** How walking deliveries are split into routes (see GROUPING_METHODS). */
+export type GroupingMethod = "proximity" | "balanced" | "sweep";
+
 export interface Settings {
   walkRadiusMiles: number;
   bikeRadiusMiles: number;
@@ -63,6 +66,7 @@ export interface Settings {
   dragDeliveriesOnMap: boolean;
   clickMapToAddDelivery: boolean;
   showSelectedRouteOnly: boolean;
+  groupingMethod: GroupingMethod;
 }
 
 export interface Pantry {
@@ -89,6 +93,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dragDeliveriesOnMap: false,
   clickMapToAddDelivery: false,
   showSelectedRouteOnly: false,
+  groupingMethod: "proximity",
 };
 
 export interface DeliveryWithMeta extends Delivery {

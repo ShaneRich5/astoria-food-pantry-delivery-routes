@@ -18,6 +18,8 @@ interface DraggableDeliveryMarkerProps {
   onMove: (delivery: Delivery) => void;
   /** When set, a click calls this instead of opening the popup. */
   onClick?: () => void;
+  /** Called on a click that opens the popup, e.g. to show it in the sidebar. */
+  onSelect?: () => void;
   /** Shows a "Delete delivery" button in the popup. */
   onDelete?: () => void;
 }
@@ -92,6 +94,7 @@ export function DraggableDeliveryMarker({
   popupTitle,
   onMove,
   onClick,
+  onSelect,
   onDelete,
 }: DraggableDeliveryMarkerProps) {
   const icon = useMemo(
@@ -119,7 +122,7 @@ export function DraggableDeliveryMarker({
       draggable={draggable}
       eventHandlers={{
         ...(draggable ? { dragend: handleDragEnd } : {}),
-        ...(onClick ? { click: onClick } : {}),
+        ...(onClick ? { click: onClick } : onSelect ? { click: onSelect } : {}),
       }}
     >
       <Tooltip direction="top" offset={[0, -8]} opacity={0.95}>
