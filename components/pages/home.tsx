@@ -883,6 +883,9 @@ export function Home() {
               }
               onDeliverySelect={handleDeliverySelect}
               onDeliveryRemove={handleRemoveDelivery}
+              onDeliveryMoveToGroup={(deliveryId, toRouteId) =>
+                applyGroupMove(routes, [deliveryId], toRouteId)
+              }
             />
           </div>
         </main>

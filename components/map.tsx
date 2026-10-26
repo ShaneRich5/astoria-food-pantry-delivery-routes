@@ -20,6 +20,7 @@ import {
   UNASSIGNED_COLOR,
   WALK_RADIUS_COLOR,
 } from "@/lib/colors";
+import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
 import "leaflet/dist/leaflet.css";
 
 interface MapProps {
@@ -43,6 +44,8 @@ interface MapProps {
   /** Clicking a pin brings its row in the sidebar into view. */
   onDeliverySelect: (deliveryId: string) => void;
   onDeliveryRemove: (deliveryId: string) => void;
+  /** Moves a pin to the end of another group, from its popup. */
+  onDeliveryMoveToGroup: (deliveryId: string, toRouteId: string) => void;
 }
 
 function routeOpacity(routeId: string, selectedRouteId: string | null): number {
@@ -67,8 +70,17 @@ export function Map({
   onRouteClick,
   onDeliverySelect,
   onDeliveryRemove,
+  onDeliveryMoveToGroup,
 }: MapProps) {
   const [lassoMode, setLassoMode] = useState(false);
+
+  /** Every group except the one the pin is already in. */
+  function moveTargetsFor(currentGroupId: string) {
+    return [
+      ...routes.map((r) => ({ id: r.id, name: r.name })),
+      { id: UNASSIGNED_ROUTE_ID, name: "Unassigned" },
+    ].filter((target) => target.id !== currentGroupId);
+  }
 
   useEffect(() => {
     const container = document.querySelector(".leaflet-container");
@@ -316,6 +328,10 @@ export function Map({
                   popupTitle={`${route.name} — Stop ${stop.order}`}
                   onMove={onDeliveryMove}
                   onDelete={() => onDeliveryRemove(stop.delivery.id)}
+                  moveTargets={moveTargetsFor(route.id)}
+                  onMoveToGroup={(toId) =>
+                    onDeliveryMoveToGroup(stop.delivery.id, toId)
+                  }
                   onClick={
                     assigning
                       ? () => onAssignClick(stop.delivery.id)
@@ -340,6 +356,8 @@ export function Map({
             popupTitle="Unassigned"
             onMove={onDeliveryMove}
             onDelete={() => onDeliveryRemove(delivery.id)}
+            moveTargets={moveTargetsFor(UNASSIGNED_ROUTE_ID)}
+            onMoveToGroup={(toId) => onDeliveryMoveToGroup(delivery.id, toId)}
             onClick={assigning ? () => onAssignClick(delivery.id) : undefined}
             onSelect={() => onDeliverySelect(delivery.id)}
           />

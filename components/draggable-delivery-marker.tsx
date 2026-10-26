@@ -22,6 +22,9 @@ interface DraggableDeliveryMarkerProps {
   onSelect?: () => void;
   /** Shows a "Delete delivery" button in the popup. */
   onDelete?: () => void;
+  /** Groups this pin can move to, shown as a "Move to group" menu in the popup. */
+  moveTargets?: { id: string; name: string }[];
+  onMoveToGroup?: (toRouteId: string) => void;
 }
 
 function createCircleIcon(
@@ -96,6 +99,8 @@ export function DraggableDeliveryMarker({
   onClick,
   onSelect,
   onDelete,
+  moveTargets,
+  onMoveToGroup,
 }: DraggableDeliveryMarkerProps) {
   const icon = useMemo(
     () => createCircleIcon(color, size, opacity, draggable, highlighted, label),
@@ -135,6 +140,25 @@ export function DraggableDeliveryMarker({
             title={popupTitle}
             showDragHint={draggable}
           />
+          {onMoveToGroup && moveTargets && moveTargets.length > 0 && (
+            <label className="mt-2 block text-xs font-medium text-zinc-600">
+              Move to group
+              <select
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) onMoveToGroup(e.target.value);
+                }}
+                className="mt-0.5 block w-full rounded border border-zinc-300 px-1 py-1 text-xs"
+              >
+                <option value="">Choose a group…</option>
+                {moveTargets.map((target) => (
+                  <option key={target.id} value={target.id}>
+                    {target.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {onDelete && (
             <button
               type="button"
