@@ -1,5 +1,5 @@
 import { haversineMiles } from "./distance";
-import type { DeliveryWithMeta } from "./types";
+import type { DeliveryWithMeta, GroupingMethod } from "./types";
 
 type Point = { latitude: number; longitude: number };
 
@@ -259,10 +259,224 @@ function mergeSmallClusters<T extends Point>(
   return result;
 }
 
+const WALK_TARGET_SIZE = 4;
+const WALK_MAX_SIZE = 5;
+
 /**
- * Split walking deliveries into groups of roughly 3–5 stops, clustered by
- * proximity and never more than WALK_MAX_SPREAD_MILES across. Targets 4 per
- * group, or 5 when they're all close together; a leftover group smaller
+ * Up to 4 stops, or 5 when they're all close together; never wider than
+ * WALK_MAX_SPREAD_MILES.
+ */
+function isWalkableGroup(group: Point[]): boolean {
+  const across = diameter(group);
+  return (
+    across <= WALK_MAX_SPREAD_MILES &&
+    (group.length <= WALK_TARGET_SIZE ||
+      (group.length <= WALK_MAX_SIZE && across <= COMPACT_GROUP_MILES))
+  );
+}
+
+/** Compass bearing from `from` to `to` in radians, 0 = north, clockwise. */
+function bearing(from: Point, to: Point): number {
+  const dLat = to.latitude - from.latitude;
+  // Longitude degrees shrink with latitude; without this, "east" would
+  // count for more than it should.
+  const dLon =
+    (to.longitude - from.longitude) * Math.cos((from.latitude * Math.PI) / 180);
+  const angle = Math.atan2(dLon, dLat);
+  return angle < 0 ? angle + 2 * Math.PI : angle;
+}
+
+/**
+ * Pie-slice grouping: order locations by compass bearing from `origin` and
+ * cut them into consecutive groups, starting a new group whenever adding
+ * the next location would break the size or spread limits. The ring is cut
+ * at its widest empty angle, so a group isn't split across the seam.
+ */
+function buildSweepClusters<T extends Point>(items: T[], origin: Point): T[][] {
+  const units = groupByLocation(items, WALK_MAX_SIZE);
+  if (units.length === 0) return [];
+
+  const sorted = units
+    .map((unit) => ({ unit, angle: bearing(origin, unit[0]) }))
+    .sort((a, b) => a.angle - b.angle);
+
+  // Begin just after the widest gap between neighboring bearings.
+  let seam = 0;
+  let widestGap = -Infinity;
+  for (let i = 0; i < sorted.length; i++) {
+    const next = sorted[(i + 1) % sorted.length];
+    const gap =
+      (next.angle - sorted[i].angle + 2 * Math.PI) % (2 * Math.PI) ||
+      2 * Math.PI;
+    if (gap > widestGap) {
+      widestGap = gap;
+      seam = (i + 1) % sorted.length;
+    }
+  }
+  const ordered = [...sorted.slice(seam), ...sorted.slice(0, seam)];
+
+  const clusters: T[][] = [];
+  let current: T[] = [];
+  for (const { unit } of ordered) {
+    if (current.length > 0 && !isWalkableGroup([...current, ...unit])) {
+      clusters.push(current);
+      current = [];
+    }
+    current.push(...unit);
+  }
+  if (current.length > 0) clusters.push(current);
+  return clusters;
+}
+
+// How many times the balanced method nudges its centers before settling.
+const BALANCED_MAX_ITERATIONS = 15;
+
+/**
+ * Balanced grouping (k-medoids): work out how many routes are needed
+ * (about 4 stops each), spread that many centers across the deliveries,
+ * give every location to its nearest center that still has room, then move
+ * each center to the most central location in its group and repeat until
+ * nothing changes. A group that still breaks the spread limit is re-split
+ * by proximity, so the walking limits always hold.
+ */
+function buildBalancedClusters<T extends Point>(items: T[]): T[][] {
+  const units = groupByLocation(items, WALK_MAX_SIZE);
+  const total = units.reduce((sum, unit) => sum + unit.length, 0);
+  const k = Math.min(units.length, Math.max(1, Math.ceil(total / 4)));
+  if (k <= 1) return units.length === 0 ? [] : [units.flat()];
+
+  const capacity = Math.max(4, ...units.map((unit) => unit.length));
+  const dist = (a: T[], b: T[]) => haversineMiles(a[0], b[0]);
+
+  // Spread the starting centers: first the location farthest from the
+  // middle, then repeatedly whichever is farthest from every center so far.
+  const middle = centroid(units.map((unit) => unit[0]));
+  let first = 0;
+  for (let i = 1; i < units.length; i++) {
+    if (
+      haversineMiles(middle, units[i][0]) >
+      haversineMiles(middle, units[first][0])
+    ) {
+      first = i;
+    }
+  }
+  let medoids: T[][] = [units[first]];
+  while (medoids.length < k) {
+    let farthest = units[0];
+    let farthestDistance = -Infinity;
+    for (const unit of units) {
+      const nearest = Math.min(...medoids.map((m) => dist(unit, m)));
+      if (nearest > farthestDistance) {
+        farthestDistance = nearest;
+        farthest = unit;
+      }
+    }
+    medoids.push(farthest);
+  }
+
+  let assignment: T[][][] = [];
+  for (let iteration = 0; iteration < BALANCED_MAX_ITERATIONS; iteration++) {
+    const members: T[][][] = medoids.map(() => []);
+    const sizes = medoids.map(() => 0);
+    const taken = new Set<T[]>();
+
+    // The closest location-to-center pairs claim their spots first.
+    const pairs = units
+      .flatMap((unit) =>
+        medoids.map((medoid, c) => ({ unit, c, d: dist(unit, medoid) })),
+      )
+      .sort((a, b) => a.d - b.d);
+    for (const { unit, c } of pairs) {
+      if (taken.has(unit) || sizes[c] + unit.length > capacity) continue;
+      members[c].push(unit);
+      sizes[c] += unit.length;
+      taken.add(unit);
+    }
+    // Anything left over (uneven location sizes) goes to the emptiest group.
+    for (const unit of units) {
+      if (taken.has(unit)) continue;
+      const c = sizes.indexOf(Math.min(...sizes));
+      members[c].push(unit);
+      sizes[c] += unit.length;
+    }
+
+    const nextMedoids = members.map((group, c) => {
+      if (group.length === 0) return medoids[c];
+      let best = group[0];
+      let bestTotal = Infinity;
+      for (const candidate of group) {
+        const sum = group.reduce(
+          (acc, other) => acc + dist(candidate, other),
+          0,
+        );
+        if (sum < bestTotal) {
+          bestTotal = sum;
+          best = candidate;
+        }
+      }
+      return best;
+    });
+
+    assignment = members;
+    const settled = nextMedoids.every((m, c) => m === medoids[c]);
+    medoids = nextMedoids;
+    if (settled) break;
+  }
+
+  return assignment
+    .filter((group) => group.length > 0)
+    .flatMap((group) => {
+      const flat = group.flat();
+      return isWalkableGroup(flat)
+        ? [flat]
+        : buildClusters(
+            flat,
+            WALK_TARGET_SIZE,
+            WALK_MAX_SIZE,
+            WALK_MAX_SPREAD_MILES,
+          );
+    });
+}
+
+export interface GroupingMethodInfo {
+  id: GroupingMethod;
+  label: string;
+  /** Plain-language account of how the method splits deliveries. */
+  description: string;
+}
+
+export const GROUPING_METHODS: GroupingMethodInfo[] = [
+  {
+    id: "proximity",
+    label: "Nearest neighbors",
+    description:
+      "Starts a route with the most isolated delivery, then keeps adding whichever delivery is closest to the group's middle, up to 4 stops (5 when they're all close). Keeps outliers out of other routes, but group sizes can come out uneven.",
+  },
+  {
+    id: "balanced",
+    label: "Balanced clusters",
+    description:
+      "Works out how many routes are needed (about 4 stops each), spreads that many centers across the map, and gives each delivery to the nearest center with room, nudging the centers until the groups settle. Even, compact routes; a neighborhood may be split to keep sizes equal.",
+  },
+  {
+    id: "sweep",
+    label: "Pie slices from the pantry",
+    description:
+      "Sorts deliveries by compass direction from the pantry and cuts them into consecutive groups of about 4, like slicing a pie. Routes fan out from the pantry and rarely cross each other, but near and far stops in one direction can share a route, so routes can run long and thin.",
+  },
+];
+
+export interface WalkingGroupingOptions {
+  method?: GroupingMethod;
+  /** Where routes start; the pie-slice method measures direction from here. */
+  pantry?: Point;
+}
+
+/**
+ * Split walking deliveries into groups of roughly 3–5 stops, never more
+ * than WALK_MAX_SPREAD_MILES across, using the chosen grouping method
+ * (nearest-neighbor growth by default; see GROUPING_METHODS). Same-address
+ * deliveries stay together under every method. A leftover group smaller
  * than 3 merges into whichever group is nearest, within the same limits.
  *
  * `flexible` deliveries (near the walk radius, where walking or biking
@@ -274,19 +488,23 @@ function mergeSmallClusters<T extends Point>(
 export function groupWalking(
   deliveries: DeliveryWithMeta[],
   flexible: DeliveryWithMeta[] = [],
+  options: WalkingGroupingOptions = {},
 ): { groups: DeliveryWithMeta[][]; declined: DeliveryWithMeta[] } {
-  const clusters = buildClusters(deliveries, 4, 5, WALK_MAX_SPREAD_MILES);
-  const declined: DeliveryWithMeta[] = [];
-  // Up to 4 stops, or 5 when they're all close together; never wider than
-  // WALK_MAX_SPREAD_MILES.
-  const isWalkable = (group: DeliveryWithMeta[]) => {
-    const across = diameter(group);
-    return (
-      across <= WALK_MAX_SPREAD_MILES &&
-      (group.length <= 4 ||
-        (group.length <= 5 && across <= COMPACT_GROUP_MILES))
+  const { method = "proximity", pantry } = options;
+  let clusters: DeliveryWithMeta[][];
+  if (method === "balanced") {
+    clusters = buildBalancedClusters(deliveries);
+  } else if (method === "sweep" && deliveries.length > 0) {
+    clusters = buildSweepClusters(deliveries, pantry ?? centroid(deliveries));
+  } else {
+    clusters = buildClusters(
+      deliveries,
+      WALK_TARGET_SIZE,
+      WALK_MAX_SIZE,
+      WALK_MAX_SPREAD_MILES,
     );
-  };
+  }
+  const declined: DeliveryWithMeta[] = [];
 
   const flexibleUnits = groupByLocation(
     [...flexible].sort((a, b) => a.distanceMiles - b.distanceMiles),
@@ -297,7 +515,7 @@ export function groupWalking(
     let bestDiameter = Infinity;
     for (let i = 0; i < clusters.length; i++) {
       const merged = [...clusters[i], ...unit];
-      if (!isWalkable(merged)) continue;
+      if (!isWalkableGroup(merged)) continue;
       const mergedDiameter = diameter(merged);
       if (mergedDiameter < bestDiameter) {
         bestDiameter = mergedDiameter;
@@ -309,7 +527,7 @@ export function groupWalking(
   }
 
   return {
-    groups: mergeSmallClusters(clusters, 3, isWalkable),
+    groups: mergeSmallClusters(clusters, 3, isWalkableGroup),
     declined,
   };
 }

@@ -101,6 +101,12 @@ export function Home() {
   );
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [assignRouteId, setAssignRouteId] = useState<string | null>(null);
+  // The delivery whose pin was last clicked; `nonce` makes clicking the same
+  // pin twice scroll to it again.
+  const [focusedDelivery, setFocusedDelivery] = useState<{
+    id: string;
+    nonce: number;
+  } | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [hiddenRouteIds, setHiddenRouteIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -204,6 +210,20 @@ export function Home() {
     },
     [deliveries, routes, unassigned, settings, deliverySource, sheet],
   );
+
+  // A pin clicked on the map: bring its row in the sidebar into view, then
+  // let the highlight fade. Only side by side — stacked, the sidebar is
+  // below the map and scrolling the page would carry the map away.
+  useEffect(() => {
+    if (!focusedDelivery) return;
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      document
+        .querySelector(`[data-delivery-id="${CSS.escape(focusedDelivery.id)}"]`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    const timer = setTimeout(() => setFocusedDelivery(null), 2500);
+    return () => clearTimeout(timer);
+  }, [focusedDelivery]);
 
   const geometryFetchInFlight = useRef<Set<string>>(new Set());
 
@@ -416,6 +436,13 @@ export function Home() {
         ? `Saved ${count} routes to a new tab, “${saved.tabTitle}”. The planner now works from that tab.`
         : `Saved ${count} routes over “${saved.tabTitle}”.`,
     );
+  }
+
+  function handleDeliverySelect(deliveryId: string) {
+    setFocusedDelivery((current) => ({
+      id: deliveryId,
+      nonce: (current?.nonce ?? 0) + 1,
+    }));
   }
 
   function handleMoveDelivery(
@@ -794,6 +821,7 @@ export function Home() {
             <UnassignedPanel
               deliveries={unassigned}
               selectedIds={selectedIds}
+              focusedDeliveryId={focusedDelivery?.id}
               onToggleSelect={handleToggleSelect}
               onDrop={(payload, toIndex) =>
                 handleMoveDelivery(payload, UNASSIGNED_ROUTE_ID, toIndex)
@@ -806,6 +834,7 @@ export function Home() {
             selectedRouteId={selectedRouteId}
             assignRouteId={assignRouteId}
             selectedIds={selectedIds}
+            focusedDeliveryId={focusedDelivery?.id}
             hiddenRouteIds={hiddenRouteIds}
             onToggleSelect={handleToggleSelect}
             onToggleAssign={handleToggleAssign}
@@ -852,6 +881,7 @@ export function Home() {
                   current === routeId ? null : routeId,
                 )
               }
+              onDeliverySelect={handleDeliverySelect}
               onDeliveryRemove={handleRemoveDelivery}
             />
           </div>
