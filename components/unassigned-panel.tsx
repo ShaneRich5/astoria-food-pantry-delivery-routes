@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { dropLineClass, useListDrop } from "@/components/use-list-drop";
 import type { Delivery } from "@/lib/types";
 import type { DragPayload } from "./route-card";
 import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
@@ -7,6 +9,8 @@ import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
 interface UnassignedPanelProps {
   deliveries: Delivery[];
   selectedIds: Set<string>;
+  /** A pin just clicked on the map, highlighted here. */
+  focusedDeliveryId?: string | null;
   onToggleSelect: (deliveryId: string) => void;
   onDrop: (payload: DragPayload, toIndex: number) => void;
 }
@@ -14,9 +18,12 @@ interface UnassignedPanelProps {
 export function UnassignedPanel({
   deliveries,
   selectedIds,
+  focusedDeliveryId,
   onToggleSelect,
   onDrop,
 }: UnassignedPanelProps) {
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+
   function handleDragStart(
     e: React.DragEvent,
     delivery: Delivery,
@@ -29,29 +36,28 @@ export function UnassignedPanel({
     };
     e.dataTransfer.setData("application/json", JSON.stringify(payload));
     e.dataTransfer.effectAllowed = "move";
+    setDraggingId(delivery.id);
   }
 
-  function handleDrop(e: React.DragEvent, toIndex: number) {
-    e.preventDefault();
+  function handleDropAt(e: React.DragEvent, toIndex: number) {
     const raw = e.dataTransfer.getData("application/json");
     if (!raw) return;
     const payload = JSON.parse(raw) as DragPayload;
-    if (
-      payload.fromRouteId === UNASSIGNED_ROUTE_ID &&
-      payload.fromIndex === toIndex
-    ) {
-      return;
-    }
+    // Reordering within the unassigned list isn't meaningful.
+    if (payload.fromRouteId === UNASSIGNED_ROUTE_ID) return;
     onDrop(payload, toIndex);
   }
 
-  function handleDragOver(e: React.DragEvent) {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-  }
+  const { dropIndex, rowProps, listProps, clearDrop } = useListDrop(
+    deliveries.length,
+    handleDropAt,
+  );
 
   return (
-    <section className="rounded-lg border border-amber-200 bg-amber-50">
+    <section
+      {...listProps}
+      className="rounded-lg border border-amber-200 bg-amber-50"
+    >
       <div className="border-b border-amber-200 px-3 py-2">
         <h3 className="text-xs font-semibold uppercase text-amber-800">
           Unassigned ({deliveries.length})
@@ -62,11 +68,7 @@ export function UnassignedPanel({
       </div>
 
       {deliveries.length === 0 ? (
-        <div
-          onDragOver={handleDragOver}
-          onDrop={(e) => handleDrop(e, 0)}
-          className="px-3 py-4 text-center text-xs text-amber-700"
-        >
+        <div className="px-3 py-4 text-center text-xs text-amber-700">
           Drop deliveries here to unassign
         </div>
       ) : (
@@ -74,11 +76,19 @@ export function UnassignedPanel({
           {deliveries.map((delivery, index) => (
             <li
               key={delivery.id}
+              data-delivery-id={delivery.id}
               draggable
               onDragStart={(e) => handleDragStart(e, delivery, index)}
-              onDragOver={handleDragOver}
-              onDrop={(e) => handleDrop(e, index)}
-              className="flex cursor-grab items-start gap-2 px-3 py-2 text-sm active:cursor-grabbing"
+              onDragEnd={() => {
+                setDraggingId(null);
+                clearDrop();
+              }}
+              {...rowProps(index)}
+              className={`flex cursor-grab items-start gap-2 px-3 py-2 text-sm transition-colors active:cursor-grabbing ${
+                draggingId === delivery.id ? "opacity-40" : ""
+              } ${
+                focusedDeliveryId === delivery.id ? "bg-yellow-100" : ""
+              } ${dropLineClass(dropIndex, index, deliveries.length)}`}
             >
               <input
                 type="checkbox"
@@ -102,11 +112,7 @@ export function UnassignedPanel({
               </div>
             </li>
           ))}
-          <li
-            onDragOver={handleDragOver}
-            onDrop={(e) => handleDrop(e, deliveries.length)}
-            className="px-3 py-2 text-xs text-amber-700"
-          >
+          <li className="px-3 py-2 text-xs text-amber-700">
             Drop here to unassign
           </li>
         </ul>

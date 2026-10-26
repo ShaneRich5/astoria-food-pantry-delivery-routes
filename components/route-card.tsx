@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+import { dropLineClass, useListDrop } from "@/components/use-list-drop";
 import { VisibilityIcon } from "@/components/visibility-icon";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
 import type { Route, RouteStop, RouteType } from "@/lib/types";
@@ -17,6 +19,8 @@ interface RouteCardProps {
   /** Whether the route is drawn on the map. */
   visible: boolean;
   selectedIds: Set<string>;
+  /** A stop just clicked on the map, highlighted here. */
+  focusedDeliveryId?: string | null;
   onToggleSelect: (deliveryId: string) => void;
   onToggleAssign: () => void;
   onToggleVisible: () => void;
@@ -33,6 +37,7 @@ export function RouteCard({
   assigning,
   visible,
   selectedIds,
+  focusedDeliveryId,
   onToggleSelect,
   onToggleAssign,
   onToggleVisible,
@@ -42,6 +47,17 @@ export function RouteCard({
   onDrop,
   onReorder,
 }: RouteCardProps) {
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  // A route picked on the map may be far down the list; bring it into view.
+  useEffect(() => {
+    if (selected) {
+      cardRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [selected]);
+
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+
   function handleDragStart(e: React.DragEvent, stop: RouteStop, index: number) {
     const payload: DragPayload = {
       deliveryId: stop.delivery.id,
@@ -50,30 +66,35 @@ export function RouteCard({
     };
     e.dataTransfer.setData("application/json", JSON.stringify(payload));
     e.dataTransfer.effectAllowed = "move";
+    setDraggingId(stop.delivery.id);
   }
 
-  function handleDrop(e: React.DragEvent, toIndex: number) {
-    e.preventDefault();
+  // `toIndex` is the gap the stop is dropped into: 0 is before the first
+  // stop, route.stops.length is after the last.
+  function handleDropAt(e: React.DragEvent, toIndex: number) {
     const raw = e.dataTransfer.getData("application/json");
     if (!raw) return;
     const payload = JSON.parse(raw) as DragPayload;
-    if (payload.fromRouteId === route.id && payload.fromIndex === toIndex) {
-      return;
-    }
     if (payload.fromRouteId === route.id) {
+      // Dropping into the gap just before or after itself changes nothing.
+      if (toIndex === payload.fromIndex || toIndex === payload.fromIndex + 1) {
+        return;
+      }
       onReorder(payload.fromIndex, toIndex);
     } else {
       onDrop(payload, toIndex);
     }
   }
 
-  function handleDragOver(e: React.DragEvent) {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-  }
+  const { dropIndex, rowProps, listProps, clearDrop } = useListDrop(
+    route.stops.length,
+    handleDropAt,
+  );
 
   return (
     <div
+      ref={cardRef}
+      {...listProps}
       className={`rounded-lg border bg-white transition-shadow ${
         assigning
           ? "border-zinc-900 shadow-md ring-2 ring-zinc-900"
@@ -153,12 +174,27 @@ export function RouteCard({
         {route.stops.map((stop, index) => (
           <li
             key={stop.delivery.id}
+            data-delivery-id={stop.delivery.id}
             draggable
             onDragStart={(e) => handleDragStart(e, stop, index)}
-            onDragOver={handleDragOver}
-            onDrop={(e) => handleDrop(e, index)}
-            className="flex cursor-grab items-start gap-2 px-3 py-2 text-sm active:cursor-grabbing"
+            onDragEnd={() => {
+              setDraggingId(null);
+              clearDrop();
+            }}
+            {...rowProps(index)}
+            className={`flex cursor-grab items-start gap-2 px-3 py-2 text-sm transition-colors active:cursor-grabbing ${
+              draggingId === stop.delivery.id ? "opacity-40" : ""
+            } ${
+              focusedDeliveryId === stop.delivery.id ? "bg-yellow-100" : ""
+            } ${dropLineClass(dropIndex, index, route.stops.length)}`}
           >
+            <span
+              aria-hidden
+              title="Drag to reorder, or onto another route"
+              className="mt-0.5 shrink-0 select-none text-zinc-300"
+            >
+              ⋮⋮
+            </span>
             <input
               type="checkbox"
               checked={selectedIds.has(stop.delivery.id)}
@@ -191,11 +227,15 @@ export function RouteCard({
           </li>
         ))}
         <li
-          onDragOver={handleDragOver}
-          onDrop={(e) => handleDrop(e, route.stops.length)}
-          className="px-3 py-2 text-xs text-zinc-400"
+          className={`px-3 py-2 text-xs text-zinc-400 ${
+            route.stops.length === 0 && dropIndex === 0
+              ? "bg-zinc-100 text-zinc-600"
+              : ""
+          }`}
         >
-          Drop here to add to end
+          {route.stops.length === 0
+            ? "Empty — drag a stop here"
+            : "Drop anywhere on this route to add to the end"}
         </li>
       </ul>
     </div>

@@ -55,13 +55,18 @@ export interface Route {
   geometry?: RouteGeometry;
 }
 
+/** How walking deliveries are split into routes (see GROUPING_METHODS). */
+export type GroupingMethod = "proximity" | "balanced" | "sweep";
+
 export interface Settings {
   walkRadiusMiles: number;
   bikeRadiusMiles: number;
+  showWalkRadius: boolean;
   showBikeRadius: boolean;
   dragDeliveriesOnMap: boolean;
   clickMapToAddDelivery: boolean;
   showSelectedRouteOnly: boolean;
+  groupingMethod: GroupingMethod;
 }
 
 export interface Pantry {
@@ -80,11 +85,15 @@ export const PANTRY: Pantry = {
 
 export const DEFAULT_SETTINGS: Settings = {
   walkRadiusMiles: 0.75,
-  bikeRadiusMiles: 3,
-  showBikeRadius: true,
+  // The pantry's own bike routes reach about 1.7 mi; much past 2 mi the
+  // circle takes in Manhattan, the islands and LaGuardia.
+  bikeRadiusMiles: 2,
+  showWalkRadius: true,
+  showBikeRadius: false,
   dragDeliveriesOnMap: false,
   clickMapToAddDelivery: false,
   showSelectedRouteOnly: false,
+  groupingMethod: "proximity",
 };
 
 export interface DeliveryWithMeta extends Delivery {

@@ -153,7 +153,10 @@ export function generateRoutes(
   const flexible = routable.filter((d) => modeOf(d) === "flexible");
   const biking = routable.filter((d) => modeOf(d) === "bike");
 
-  const { groups: walkGroups, declined } = groupWalking(walking, flexible);
+  const { groups: walkGroups, declined } = groupWalking(walking, flexible, {
+    method: settings.groupingMethod,
+    pantry,
+  });
   const bikeGroups = groupBiking([...biking, ...declined]);
 
   const walkRoutes = buildRoutes(walkGroups, "walk", pantry, 0);

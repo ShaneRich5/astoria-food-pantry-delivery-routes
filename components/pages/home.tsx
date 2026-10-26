@@ -20,6 +20,7 @@ import {
   createEmptyDelivery,
   removeDelivery,
 } from "@/lib/deliveries";
+import { parseDeliveriesCsv } from "@/lib/csv-deliveries";
 import {
   isGoogleConfigured,
   preloadGoogleSignIn,
@@ -100,6 +101,12 @@ export function Home() {
   );
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [assignRouteId, setAssignRouteId] = useState<string | null>(null);
+  // The delivery whose pin was last clicked; `nonce` makes clicking the same
+  // pin twice scroll to it again.
+  const [focusedDelivery, setFocusedDelivery] = useState<{
+    id: string;
+    nonce: number;
+  } | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [hiddenRouteIds, setHiddenRouteIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -203,6 +210,20 @@ export function Home() {
     },
     [deliveries, routes, unassigned, settings, deliverySource, sheet],
   );
+
+  // A pin clicked on the map: bring its row in the sidebar into view, then
+  // let the highlight fade. Only side by side — stacked, the sidebar is
+  // below the map and scrolling the page would carry the map away.
+  useEffect(() => {
+    if (!focusedDelivery) return;
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      document
+        .querySelector(`[data-delivery-id="${CSS.escape(focusedDelivery.id)}"]`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    const timer = setTimeout(() => setFocusedDelivery(null), 2500);
+    return () => clearTimeout(timer);
+  }, [focusedDelivery]);
 
   const geometryFetchInFlight = useRef<Set<string>>(new Set());
 
@@ -417,6 +438,13 @@ export function Home() {
     );
   }
 
+  function handleDeliverySelect(deliveryId: string) {
+    setFocusedDelivery((current) => ({
+      id: deliveryId,
+      nonce: (current?.nonce ?? 0) + 1,
+    }));
+  }
+
   function handleMoveDelivery(
     payload: DragPayload,
     toRouteId: string,
@@ -585,30 +613,65 @@ export function Home() {
     persist({ deliveries: nextDeliveries, unassigned: nextUnassigned });
   }
 
+  /** Shared by both test-data sources: random generation and sample CSV. */
+  function applyTestDeliveries(
+    incoming: Delivery[],
+    mode: "add" | "replace",
+    label: string,
+  ) {
+    if (mode === "replace") {
+      setDeliveries(incoming);
+      setRoutes([]);
+      setUnassigned(incoming);
+      setSelectedRouteId(null);
+      setAssignRouteId(null);
+      setSelectedIds(new Set());
+      persist({ deliveries: incoming, routes: [], unassigned: incoming });
+      setStatus(`Replaced deliveries with ${incoming.length} ${label}.`);
+      return;
+    }
+
+    const nextDeliveries = [...deliveries, ...incoming];
+    const nextUnassigned = [...unassigned, ...incoming];
+    setDeliveries(nextDeliveries);
+    setUnassigned(nextUnassigned);
+    persist({ deliveries: nextDeliveries, unassigned: nextUnassigned });
+    setStatus(`Added ${incoming.length} ${label}.`);
+  }
+
   function handleGenerateTestData(count: number, mode: "add" | "replace") {
     const generated = generateRandomDeliveries({
       count,
       maxRadiusMiles: settings.bikeRadiusMiles * 1.2,
     });
+    applyTestDeliveries(generated, mode, "random ones");
+  }
 
-    if (mode === "replace") {
-      setDeliveries(generated);
-      setRoutes([]);
-      setUnassigned(generated);
-      setSelectedRouteId(null);
-      setAssignRouteId(null);
-      setSelectedIds(new Set());
-      persist({ deliveries: generated, routes: [], unassigned: generated });
-      setStatus(`Replaced deliveries with ${generated.length} random ones.`);
-      return;
+  async function handleLoadSampleCsv(mode: "add" | "replace") {
+    setStatus(null);
+    try {
+      const response = await fetch("/fake-sample-deliveries.csv");
+      if (!response.ok) {
+        throw new Error(`Server responded with ${response.status}`);
+      }
+      const { deliveries: parsed, errors } = parseDeliveriesCsv(
+        await response.text(),
+      );
+      if (parsed.length === 0) {
+        setStatus("Sample CSV had no valid rows.");
+        return;
+      }
+      applyTestDeliveries(parsed, mode, "sample deliveries");
+      if (errors.length > 0) {
+        setStatus((prev) =>
+          `${prev ?? ""} Skipped ${errors.length} invalid row(s).`.trim(),
+        );
+      }
+    } catch (err) {
+      setStatus(
+        `Failed to load sample CSV: ${err instanceof Error ? err.message : "unknown error"}`,
+      );
     }
-
-    const nextDeliveries = [...deliveries, ...generated];
-    const nextUnassigned = [...unassigned, ...generated];
-    setDeliveries(nextDeliveries);
-    setUnassigned(nextUnassigned);
-    persist({ deliveries: nextDeliveries, unassigned: nextUnassigned });
-    setStatus(`Added ${generated.length} random deliveries.`);
   }
 
   function handleRemoveDelivery(deliveryId: string) {
@@ -730,7 +793,10 @@ export function Home() {
 
           <SettingsPanel settings={settings} onChange={handleSettingsChange} />
 
-          <TestDataPanel onGenerate={handleGenerateTestData} />
+          <TestDataPanel
+            onGenerate={handleGenerateTestData}
+            onLoadSample={handleLoadSampleCsv}
+          />
 
           <button
             type="button"
@@ -755,6 +821,7 @@ export function Home() {
             <UnassignedPanel
               deliveries={unassigned}
               selectedIds={selectedIds}
+              focusedDeliveryId={focusedDelivery?.id}
               onToggleSelect={handleToggleSelect}
               onDrop={(payload, toIndex) =>
                 handleMoveDelivery(payload, UNASSIGNED_ROUTE_ID, toIndex)
@@ -767,6 +834,7 @@ export function Home() {
             selectedRouteId={selectedRouteId}
             assignRouteId={assignRouteId}
             selectedIds={selectedIds}
+            focusedDeliveryId={focusedDelivery?.id}
             hiddenRouteIds={hiddenRouteIds}
             onToggleSelect={handleToggleSelect}
             onToggleAssign={handleToggleAssign}
@@ -808,6 +876,13 @@ export function Home() {
               onAssignClick={handleAssignClick}
               onExitAssign={() => setAssignRouteId(null)}
               onLassoSelect={handleLassoSelect}
+              onRouteClick={(routeId) =>
+                setSelectedRouteId((current) =>
+                  current === routeId ? null : routeId,
+                )
+              }
+              onDeliverySelect={handleDeliverySelect}
+              onDeliveryRemove={handleRemoveDelivery}
             />
           </div>
         </main>

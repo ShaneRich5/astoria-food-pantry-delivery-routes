@@ -10,6 +10,8 @@ interface RoutePanelProps {
   selectedRouteId: string | null;
   assignRouteId: string | null;
   selectedIds: Set<string>;
+  /** A pin just clicked on the map, highlighted in its route. */
+  focusedDeliveryId?: string | null;
   /** Routes left off the map. */
   hiddenRouteIds: Set<string>;
   onToggleSelect: (deliveryId: string) => void;
@@ -33,6 +35,7 @@ export function RoutePanel({
   selectedRouteId,
   assignRouteId,
   selectedIds,
+  focusedDeliveryId,
   hiddenRouteIds,
   onToggleSelect,
   onToggleAssign,
@@ -66,6 +69,7 @@ export function RoutePanel({
             assigning={assignRouteId === route.id}
             visible={!hiddenRouteIds.has(route.id)}
             selectedIds={selectedIds}
+            focusedDeliveryId={focusedDeliveryId}
             onToggleSelect={onToggleSelect}
             onToggleAssign={() => onToggleAssign(route.id)}
             onToggleVisible={() => onToggleVisible(route.id)}
