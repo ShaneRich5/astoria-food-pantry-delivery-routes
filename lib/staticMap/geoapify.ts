@@ -3,6 +3,8 @@ export interface StaticMapMarker {
   longitude: number;
   label: string;
   color: string;
+  /** Draws a large house pin instead of the label; marks the pantry. */
+  pantry?: boolean;
 }
 
 export interface StaticMapRequest {
@@ -41,14 +43,28 @@ export function buildGeoapifyBody(request: StaticMapRequest) {
         lineopacity: 0.85,
       },
     ],
-    markers: request.markers.map((m) => ({
-      lat: m.latitude,
-      lon: m.longitude,
-      type: "material",
-      color: m.color,
-      size: "large",
-      text: m.label,
-      textsize: "large",
-    })),
+    markers: request.markers.map((m) =>
+      m.pantry
+        ? {
+            lat: m.latitude,
+            lon: m.longitude,
+            type: "material",
+            color: m.color,
+            size: "xx-large",
+            icon: "home",
+            icontype: "awesome",
+            iconsize: "large",
+            whitecircle: "no",
+          }
+        : {
+            lat: m.latitude,
+            lon: m.longitude,
+            type: "material",
+            color: m.color,
+            size: "large",
+            text: m.label,
+            textsize: "large",
+          },
+    ),
   };
 }

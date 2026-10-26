@@ -34,6 +34,9 @@ yarn-error.log*
 .env*
 !.env.example
 
+# real recipient data (names, phones, addresses) — local dev only, never commit
+/data/*.local.json
+
 # vercel
 .vercel
 
@@ -41,9 +44,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# playwright output
-/test-results/
+# playwright
 /playwright-report/
+/test-results/
+/blob-report/
 
 # local delivery data (real recipient PII)
 /data/

@@ -1,13 +1,33 @@
+export type ContactMethod = "call" | "text" | "either";
+
 export interface Delivery {
   id: string;
   recipientName: string;
   address: string;
+  /** Apartment, floor or "Basement"; printed under the address. */
+  unit?: string;
   latitude: number;
   longitude: number;
   phone?: string;
+  altPhone?: string;
+  /** How the recipient prefers to be reached. Unset means unknown. */
+  contactMethod?: ContactMethod;
+  /** One or more languages, comma-separated (e.g. "English, Arabic"). */
   language?: string;
   deliveryInstructions?: string;
   notes?: string;
+  /**
+   * Route this delivery is on in the pantry's current printed sheets (e.g.
+   * "Walker 3"). Generated routes take the name they share the most stops
+   * with, so the planner and the sheets can be compared side by side.
+   */
+  pantryRoute?: string;
+  /**
+   * The row of the connected Google Sheet this delivery came from. Saving
+   * back rewrites that row, so columns the planner doesn't know about
+   * survive. Unset for deliveries added in the planner.
+   */
+  sheetRow?: number;
 }
 
 export interface RouteStop {
@@ -38,9 +58,11 @@ export interface Route {
 export interface Settings {
   walkRadiusMiles: number;
   bikeRadiusMiles: number;
+  showWalkRadius: boolean;
   showBikeRadius: boolean;
   dragDeliveriesOnMap: boolean;
   clickMapToAddDelivery: boolean;
+  showSelectedRouteOnly: boolean;
 }
 
 export interface Pantry {
@@ -59,15 +81,18 @@ export const PANTRY: Pantry = {
 
 export const DEFAULT_SETTINGS: Settings = {
   walkRadiusMiles: 0.75,
-  bikeRadiusMiles: 3,
-  showBikeRadius: true,
+  // The pantry's own bike routes reach about 1.7 mi; much past 2 mi the
+  // circle takes in Manhattan, the islands and LaGuardia.
+  bikeRadiusMiles: 2,
+  showWalkRadius: true,
+  showBikeRadius: false,
   dragDeliveriesOnMap: false,
   clickMapToAddDelivery: false,
+  showSelectedRouteOnly: false,
 };
 
 export interface DeliveryWithMeta extends Delivery {
   distanceMiles: number;
-  angle: number;
 }
 
 export type DeliveryTypeOverrides = Record<string, RouteType>;

@@ -7,19 +7,39 @@ import { BulkAssignBar, type BulkTarget } from "@/components/bulk-assign-bar";
 import { DeliveryTable } from "@/components/delivery-table";
 import type { DragPayload } from "@/components/route-card";
 import { RoutePanel } from "@/components/route-panel";
+import { SaveToSheetDialog } from "@/components/save-to-sheet-dialog";
 import { SettingsPanel } from "@/components/settings-panel";
+import { SheetConnectPanel } from "@/components/sheet-connect-panel";
+import { SheetIssuesPanel } from "@/components/sheet-issues-panel";
 import { TestDataPanel } from "@/components/test-data-panel";
 import { UnassignedPanel } from "@/components/unassigned-panel";
 import {
   applyDeliveryUpdate,
+  applySavedRows,
   createDeliveryAt,
   createEmptyDelivery,
   removeDelivery,
 } from "@/lib/deliveries";
 import { parseDeliveriesCsv } from "@/lib/csv-deliveries";
+import {
+  isGoogleConfigured,
+  preloadGoogleSignIn,
+} from "@/lib/google/googleAuth";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
 import { generateRandomDeliveries } from "@/lib/random-deliveries";
 import { generateRoutes, buildTypeOverridesFromRoutes } from "@/lib/routing";
+import type { SaveMode } from "@/lib/sheets/saveRoutesToSheet";
+import {
+  plannerQuery,
+  sheetDataSet,
+  sheetRefFromQuery,
+  type SheetRef,
+} from "@/lib/sheets/sheetLink";
+import type {
+  DeliveryLoadResult,
+  SheetIssue,
+  SheetSnapshot,
+} from "@/lib/sheets/types";
 import { fetchRouteGeometry } from "@/lib/routing/fetchRouteGeometry";
 import { isGeometryStale } from "@/lib/routing/geometryCache";
 import {
@@ -32,7 +52,14 @@ import {
 import { getDefaultPlannerState, getStorageAdapter } from "@/lib/storage";
 import { PANTRY } from "@/lib/types";
 import type { Delivery, Route, RouteType, Settings } from "@/lib/types";
-import { loadDeliveries, saveRoutes } from "@/services/googleSheets";
+import {
+  chooseSheet,
+  loadDeliveries,
+  loadSheet,
+  saveToSheet,
+  signIn,
+  type SheetOutcome,
+} from "@/services/googleSheets";
 
 const Map = dynamic(() => import("@/components/map").then((m) => m.Map), {
   ssr: false,
@@ -42,6 +69,28 @@ const Map = dynamic(() => import("@/components/map").then((m) => m.Map), {
     </div>
   ),
 });
+
+function describeLoad(result: DeliveryLoadResult): string {
+  if (result.source === "sample") {
+    return "Showing sample deliveries — no Google Sheet is connected.";
+  }
+  if (result.source === "local") {
+    return `Using ${result.deliveries.length} deliveries from data/deliveries.local.json (development only).`;
+  }
+  const skipped = [
+    result.skippedBackups > 0 && `${result.skippedBackups} backup-route rows`,
+    result.skippedInactive > 0 && `${result.skippedInactive} inactive`,
+  ].filter(Boolean);
+  const note =
+    skipped.length > 0 ? ` (left as they are: ${skipped.join(", ")})` : "";
+  return `Loaded ${result.deliveries.length} deliveries and ${result.routes.length} routes from “${result.sheet?.tabTitle}”${note}.`;
+}
+
+/** Points the address bar at the open sheet, so it can be copied and
+ * shared as is. */
+function showSheetInUrl(ref: SheetRef) {
+  window.history.replaceState(null, "", plannerQuery(ref));
+}
 
 export function Home() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
@@ -53,27 +102,76 @@ export function Home() {
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [assignRouteId, setAssignRouteId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [hiddenRouteIds, setHiddenRouteIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [sheetBusy, setSheetBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [sheetIssues, setSheetIssues] = useState<SheetIssue[]>([]);
+  const [deliverySource, setDeliverySource] = useState("mock");
+  const [sheet, setSheet] = useState<SheetSnapshot | null>(null);
+  const [pendingSheetRef, setPendingSheetRef] = useState<SheetRef | null>(null);
+  const googleConfigured = isGoogleConfigured();
 
   useEffect(() => {
     let cancelled = false;
+    preloadGoogleSignIn();
 
     async function init() {
+      const linked = sheetRefFromQuery(window.location.search);
       const saved = await getStorageAdapter().load();
-      const data = await loadDeliveries();
       if (cancelled) return;
+      if (saved) setSettings(saved.settings);
 
-      if (saved) {
-        setDeliveries(saved.deliveries.length > 0 ? saved.deliveries : data);
+      // A saved sheet plan already carries its deliveries. Don't re-read the
+      // sheet (and geocode its addresses) on every open; "Reload from
+      // Sheets" pulls in later edits on demand.
+      if (saved?.sheet) {
+        const savedSheet = saved.sheet;
+        setSheet(savedSheet);
+        setDeliverySource(saved.deliverySource ?? sheetDataSet(savedSheet));
+        setDeliveries(saved.deliveries);
         setRoutes(saved.routes);
         setUnassigned(saved.unassigned);
-        setSettings(saved.settings);
-      } else {
-        setDeliveries(data);
+        const sameSheet =
+          linked?.spreadsheetId === savedSheet.spreadsheetId &&
+          (linked.gid === undefined || linked.gid === savedSheet.gid);
+        if (linked && !sameSheet) {
+          // Someone sent a link to another sheet. Opening it needs a click
+          // (for Google sign-in) and replaces this plan, so offer it.
+          setPendingSheetRef(linked);
+        } else {
+          showSheetInUrl(savedSheet);
+        }
+        setLoading(false);
+        return;
       }
+
+      // Opening a linked sheet needs Google sign-in, which needs a click;
+      // until then, show what this browser would otherwise show.
+      if (linked) setPendingSheetRef(linked);
+
+      // The local and sample data sets are cheap to check, and a changed one
+      // means the saved routes are stale.
+      const loaded = await loadDeliveries();
+      if (cancelled) return;
+      // State saved before sources were tracked came from the sample data.
+      const savedSource = saved?.deliverySource ?? "mock";
+      if (saved && loaded.dataSet === savedSource) {
+        setDeliverySource(savedSource);
+        setDeliveries(
+          saved.deliveries.length > 0 ? saved.deliveries : loaded.deliveries,
+        );
+        setRoutes(saved.routes);
+        setUnassigned(saved.unassigned);
+      } else {
+        // New or changed data set: saved routes point at the old deliveries.
+        setDeliverySource(loaded.dataSet);
+        setDeliveries(loaded.deliveries);
+      }
+      setStatus(describeLoad(loaded));
       setLoading(false);
     }
 
@@ -90,16 +188,21 @@ export function Home() {
         routes: Route[];
         unassigned: Delivery[];
         settings: Settings;
+        deliverySource: string;
+        sheet: SheetSnapshot | null;
       }>,
     ) => {
+      const nextSheet = next.sheet === undefined ? sheet : next.sheet;
       void getStorageAdapter().save({
         deliveries: next.deliveries ?? deliveries,
         routes: next.routes ?? routes,
         unassigned: next.unassigned ?? unassigned,
         settings: next.settings ?? settings,
+        deliverySource: next.deliverySource ?? deliverySource,
+        sheet: nextSheet ?? undefined,
       });
     },
-    [deliveries, routes, unassigned, settings],
+    [deliveries, routes, unassigned, settings, deliverySource, sheet],
   );
 
   const geometryFetchInFlight = useRef<Set<string>>(new Set());
@@ -187,18 +290,132 @@ export function Home() {
     );
   }
 
-  async function handleSave() {
-    setSaving(true);
-    setStatus(null);
-    try {
-      await saveRoutes(routes);
-      persist({});
-      setStatus("Routes saved to Google Sheets.");
-    } catch {
-      setStatus("Failed to save routes.");
-    } finally {
-      setSaving(false);
+  /** Shows a freshly opened sheet tab, replacing the current plan. */
+  function applySheetLoad(loaded: DeliveryLoadResult) {
+    const loadedSheet = loaded.sheet ?? null;
+    setSheet(loadedSheet);
+    setPendingSheetRef(null);
+    setSheetIssues(loaded.issues);
+    setDeliverySource(loaded.dataSet);
+    setDeliveries(loaded.deliveries);
+    setRoutes(loaded.routes);
+    setUnassigned(loaded.unassigned);
+    setSelectedRouteId(null);
+    setAssignRouteId(null);
+    setSelectedIds(new Set());
+    setHiddenRouteIds(new Set());
+    persist({
+      deliveries: loaded.deliveries,
+      routes: loaded.routes,
+      unassigned: loaded.unassigned,
+      deliverySource: loaded.dataSet,
+      sheet: loadedSheet,
+    });
+    if (loadedSheet) showSheetInUrl(loadedSheet);
+    setStatus(describeLoad(loaded));
+  }
+
+  /**
+   * Signs in (straight from the click, so the popup isn't blocked), checks
+   * that replacing the current plan is fine, then opens a sheet.
+   */
+  async function openSheet(
+    confirmMessage: string,
+    open: () => Promise<SheetOutcome<DeliveryLoadResult> | null>,
+  ) {
+    const signedIn = await signIn();
+    if (!signedIn.ok) {
+      setStatus(signedIn.error);
+      return;
     }
+    if (routes.length > 0 && !window.confirm(confirmMessage)) return;
+
+    setSheetBusy(true);
+    setStatus(
+      "Opening the sheet — the first load of a long sheet looks up every address and takes a while…",
+    );
+    const outcome = await open();
+    setSheetBusy(false);
+    if (!outcome) {
+      setStatus(null);
+      return;
+    }
+    // A failed read keeps the current plan rather than showing nothing.
+    if (!outcome.ok) {
+      setStatus(`Couldn't open the sheet: ${outcome.error}`);
+      return;
+    }
+    applySheetLoad(outcome.value);
+  }
+
+  function handleOpenSheet(ref: SheetRef) {
+    void openSheet(
+      "Open this sheet? It replaces your current routes — save them to Google Sheets first if you want to keep them.",
+      () => loadSheet(ref),
+    );
+  }
+
+  function handleChooseSheet() {
+    void openSheet(
+      "Open another sheet? It replaces your current routes — save them to Google Sheets first if you want to keep them.",
+      chooseSheet,
+    );
+  }
+
+  function handleReloadFromSheet() {
+    if (!sheet) {
+      setStatus("Open a Google Sheet first, under Google Sheet on the left.");
+      return;
+    }
+    void openSheet(
+      `Replace your current routes with the latest from “${sheet.tabTitle}”? Changes you haven't saved to Google Sheets will be lost.`,
+      () => loadSheet({ spreadsheetId: sheet.spreadsheetId, gid: sheet.gid }),
+    );
+  }
+
+  async function handleSave(mode: SaveMode, tabTitle: string) {
+    if (!sheet) return;
+    setSaveDialogOpen(false);
+    setSaving(true);
+    setStatus("Saving to Google Sheets…");
+    const outcome = await saveToSheet({
+      mode,
+      tabTitle,
+      sheet,
+      // Street geometry is only for drawing; the sheet doesn't need it.
+      routes: routes.map(({ geometry: _geometry, ...route }) => {
+        void _geometry;
+        return route;
+      }),
+      deliveries,
+    });
+    setSaving(false);
+    if (!outcome.ok) {
+      setStatus(`Couldn't save to Google Sheets: ${outcome.error}`);
+      return;
+    }
+
+    const saved = outcome.value.sheet;
+    const next = applySavedRows(
+      deliveries,
+      routes,
+      unassigned,
+      outcome.value.rowByDeliveryId,
+    );
+    const dataSet = sheetDataSet(saved);
+    setSheet(saved);
+    setDeliverySource(dataSet);
+    setDeliveries(next.deliveries);
+    setRoutes(next.routes);
+    setUnassigned(next.unassigned);
+    persist({ ...next, sheet: saved, deliverySource: dataSet });
+    showSheetInUrl(saved);
+    const count = routes.filter((r) => r.stops.length > 0).length;
+    setStatus(
+      mode === "new-tab"
+        ? `Saved ${count} routes to a new tab, “${saved.tabTitle}”. The planner now works from that tab.`
+        : `Saved ${count} routes over “${saved.tabTitle}”.`,
+    );
   }
 
   function handleMoveDelivery(
@@ -294,6 +511,19 @@ export function Home() {
 
   function handleLassoSelect(deliveryIds: string[]) {
     setSelectedIds((prev) => new Set([...prev, ...deliveryIds]));
+  }
+
+  function handleToggleRouteVisible(routeId: string) {
+    setHiddenRouteIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(routeId)) next.delete(routeId);
+      else next.add(routeId);
+      return next;
+    });
+  }
+
+  function handleSetAllRoutesVisible(visible: boolean) {
+    setHiddenRouteIds(visible ? new Set() : new Set(routes.map((r) => r.id)));
   }
 
   function handleBulkMove(target: BulkTarget) {
@@ -455,7 +685,13 @@ export function Home() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    // Never taller than the screen on desktop, so the sidebar scrolls inside
+    // it and the map fills only what's visible. (Left to grow, the page took
+    // the sidebar's height and pushed the bottom of the map off-screen, which
+    // put its center — the pantry — well below the middle of the window.) A
+    // max-height, not a height: as a flex: 1 item this div's flex-basis would
+    // override `height`.
+    <div className="flex min-h-0 flex-1 flex-col lg:max-h-dvh">
       <header className="flex shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-6 py-3">
         <div>
           <h1 className="text-lg font-semibold">Astoria Food Pantry</h1>
@@ -472,14 +708,34 @@ export function Home() {
           )}
           <button
             type="button"
-            onClick={handleSave}
-            disabled={routes.length === 0 || saving}
+            onClick={handleReloadFromSheet}
+            disabled={!sheet || sheetBusy}
+            title={sheet ? undefined : "Open a Google Sheet first"}
+            className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+          >
+            {sheetBusy ? "Loading…" : "Reload from Sheets"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSaveDialogOpen(true)}
+            disabled={!sheet || routes.length === 0 || saving}
+            title={sheet ? undefined : "Open a Google Sheet first"}
             className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
           >
             {saving ? "Saving…" : "Save to Sheets"}
           </button>
         </div>
       </header>
+
+      {saveDialogOpen && sheet && (
+        <SaveToSheetDialog
+          sheet={sheet}
+          routes={routes}
+          deliveries={deliveries}
+          onCancel={() => setSaveDialogOpen(false)}
+          onSave={(mode, tabTitle) => void handleSave(mode, tabTitle)}
+        />
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-4 lg:flex-row">
         <aside className="flex w-full shrink-0 flex-col gap-4 overflow-y-auto lg:w-96">
@@ -489,6 +745,22 @@ export function Home() {
               routes={routes}
               onMove={handleBulkMove}
               onClear={() => setSelectedIds(new Set())}
+            />
+          )}
+
+          <SheetConnectPanel
+            sheet={sheet}
+            pendingRef={pendingSheetRef}
+            configured={googleConfigured}
+            busy={sheetBusy}
+            onOpen={handleOpenSheet}
+            onChoose={handleChooseSheet}
+          />
+
+          {sheetIssues.length > 0 && (
+            <SheetIssuesPanel
+              issues={sheetIssues}
+              onDismiss={() => setSheetIssues([])}
             />
           )}
 
@@ -534,8 +806,11 @@ export function Home() {
             selectedRouteId={selectedRouteId}
             assignRouteId={assignRouteId}
             selectedIds={selectedIds}
+            hiddenRouteIds={hiddenRouteIds}
             onToggleSelect={handleToggleSelect}
             onToggleAssign={handleToggleAssign}
+            onToggleVisible={handleToggleRouteVisible}
+            onSetAllVisible={handleSetAllRoutesVisible}
             onSelectRoute={setSelectedRouteId}
             onRenameRoute={handleRenameRoute}
             onChangeRouteType={handleChangeRouteType}
@@ -555,12 +830,15 @@ export function Home() {
         </aside>
 
         <main className="min-h-[400px] flex-1 overflow-hidden lg:min-h-0">
-          <div className="h-full min-h-[400px] overflow-hidden rounded-lg border border-zinc-200">
+          {/* A fixed height below desktop: a min-height alone gave the map's
+              height: 100% nothing to resolve against, so it collapsed to 0px. */}
+          <div className="h-[400px] overflow-hidden rounded-lg border border-zinc-200 lg:h-full">
             <Map
               pantry={PANTRY}
               routes={routes}
               unassigned={unassigned}
               selectedRouteId={selectedRouteId}
+              hiddenRouteIds={hiddenRouteIds}
               settings={settings}
               selectedIds={selectedIds}
               assignRoute={routes.find((r) => r.id === assignRouteId) ?? null}
@@ -569,6 +847,12 @@ export function Home() {
               onAssignClick={handleAssignClick}
               onExitAssign={() => setAssignRouteId(null)}
               onLassoSelect={handleLassoSelect}
+              onRouteClick={(routeId) =>
+                setSelectedRouteId((current) =>
+                  current === routeId ? null : routeId,
+                )
+              }
+              onDeliveryRemove={handleRemoveDelivery}
             />
           </div>
         </main>

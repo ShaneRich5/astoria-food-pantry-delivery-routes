@@ -3,14 +3,19 @@
 import type { Route, RouteType } from "@/lib/types";
 import type { DragPayload } from "./route-card";
 import { RouteCard } from "./route-card";
+import { VisibilityIcon } from "./visibility-icon";
 
 interface RoutePanelProps {
   routes: Route[];
   selectedRouteId: string | null;
   assignRouteId: string | null;
   selectedIds: Set<string>;
+  /** Routes left off the map. */
+  hiddenRouteIds: Set<string>;
   onToggleSelect: (deliveryId: string) => void;
   onToggleAssign: (routeId: string) => void;
+  onToggleVisible: (routeId: string) => void;
+  onSetAllVisible: (visible: boolean) => void;
   onSelectRoute: (routeId: string | null) => void;
   onRenameRoute: (routeId: string, name: string) => void;
   onChangeRouteType: (routeId: string, type: RouteType) => void;
@@ -28,8 +33,11 @@ export function RoutePanel({
   selectedRouteId,
   assignRouteId,
   selectedIds,
+  hiddenRouteIds,
   onToggleSelect,
   onToggleAssign,
+  onToggleVisible,
+  onSetAllVisible,
   onSelectRoute,
   onRenameRoute,
   onChangeRouteType,
@@ -39,6 +47,9 @@ export function RoutePanel({
 }: RoutePanelProps) {
   const walkRoutes = routes.filter((r) => r.type === "walk");
   const bikeRoutes = routes.filter((r) => r.type === "bike");
+  const shownCount = routes.filter((r) => !hiddenRouteIds.has(r.id)).length;
+  // Once any route is hidden, the toggle offers to bring them all back.
+  const someHidden = shownCount < routes.length;
 
   function renderSection(title: string, sectionRoutes: Route[]) {
     if (sectionRoutes.length === 0) return null;
@@ -53,9 +64,11 @@ export function RoutePanel({
             route={route}
             selected={selectedRouteId === route.id}
             assigning={assignRouteId === route.id}
+            visible={!hiddenRouteIds.has(route.id)}
             selectedIds={selectedIds}
             onToggleSelect={onToggleSelect}
             onToggleAssign={() => onToggleAssign(route.id)}
+            onToggleVisible={() => onToggleVisible(route.id)}
             onSelect={() =>
               onSelectRoute(selectedRouteId === route.id ? null : route.id)
             }
@@ -78,8 +91,29 @@ export function RoutePanel({
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
           Routes ({routes.length})
+          {someHidden && (
+            <span className="ml-1 font-normal normal-case tracking-normal text-zinc-400">
+              · {shownCount} on map
+            </span>
+          )}
         </h2>
         <div className="flex items-center gap-2">
+          {routes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onSetAllVisible(someHidden)}
+              aria-pressed={!someHidden}
+              title={
+                someHidden
+                  ? "Show every route on the map"
+                  : "Hide every route, then pick the ones to show"
+              }
+              className="flex items-center gap-1 text-xs text-zinc-600 hover:text-zinc-900"
+            >
+              <VisibilityIcon visible={!someHidden} />
+              {someHidden ? "Show all" : "Hide all"}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onAddRoute("walk")}

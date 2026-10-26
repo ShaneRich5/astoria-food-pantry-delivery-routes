@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { VisibilityIcon } from "@/components/visibility-icon";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
 import type { Route, RouteStop, RouteType } from "@/lib/types";
 
@@ -13,9 +15,12 @@ interface RouteCardProps {
   route: Route;
   selected: boolean;
   assigning: boolean;
+  /** Whether the route is drawn on the map. */
+  visible: boolean;
   selectedIds: Set<string>;
   onToggleSelect: (deliveryId: string) => void;
   onToggleAssign: () => void;
+  onToggleVisible: () => void;
   onSelect: () => void;
   onRename: (name: string) => void;
   onChangeType: (type: RouteType) => void;
@@ -27,15 +32,26 @@ export function RouteCard({
   route,
   selected,
   assigning,
+  visible,
   selectedIds,
   onToggleSelect,
   onToggleAssign,
+  onToggleVisible,
   onSelect,
   onRename,
   onChangeType,
   onDrop,
   onReorder,
 }: RouteCardProps) {
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  // A route picked on the map may be far down the list; bring it into view.
+  useEffect(() => {
+    if (selected) {
+      cardRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [selected]);
+
   function handleDragStart(e: React.DragEvent, stop: RouteStop, index: number) {
     const payload: DragPayload = {
       deliveryId: stop.delivery.id,
@@ -68,6 +84,7 @@ export function RouteCard({
 
   return (
     <div
+      ref={cardRef}
       className={`rounded-lg border bg-white transition-shadow ${
         assigning
           ? "border-zinc-900 shadow-md ring-2 ring-zinc-900"
@@ -78,19 +95,37 @@ export function RouteCard({
       onClick={onSelect}
     >
       <div
-        className="flex items-center gap-2 border-b border-zinc-100 px-3 py-2"
+        className="flex cursor-pointer items-center gap-2 border-b border-zinc-100 px-3 py-2 hover:bg-zinc-50"
         style={{ borderLeftWidth: 4, borderLeftColor: route.color }}
+        title="Click to focus this route on the map"
       >
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleVisible();
+          }}
+          aria-pressed={visible}
+          aria-label={`${visible ? "Hide" : "Show"} ${route.name} on the map`}
+          title={visible ? "Hide on map" : "Show on map"}
+          className={`shrink-0 rounded p-0.5 hover:bg-zinc-100 ${
+            visible ? "text-zinc-600" : "text-zinc-300"
+          }`}
+        >
+          <VisibilityIcon visible={visible} />
+        </button>
         <span
           className="h-3 w-3 shrink-0 rounded-full"
-          style={{ backgroundColor: route.color }}
+          style={{
+            backgroundColor: visible ? route.color : "transparent",
+            boxShadow: `inset 0 0 0 2px ${route.color}`,
+          }}
         />
         <input
           type="text"
           value={route.name}
           onChange={(e) => onRename(e.target.value)}
-          onClick={(e) => e.stopPropagation()}
-          className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none"
+          className="min-w-0 flex-1 cursor-pointer bg-transparent text-sm font-semibold outline-none focus:cursor-text"
         />
         <select
           value={route.type}
@@ -152,6 +187,18 @@ export function RouteCard({
                 {stop.delivery.address}
               </div>
             </div>
+            {stop.delivery.pantryRoute && (
+              <span
+                title="Route on the pantry's current printed sheets"
+                className={`ml-auto mt-0.5 shrink-0 text-xs ${
+                  stop.delivery.pantryRoute === route.name
+                    ? "text-zinc-400"
+                    : "text-amber-600"
+                }`}
+              >
+                Sheet: {stop.delivery.pantryRoute}
+              </span>
+            )}
           </li>
         ))}
         <li

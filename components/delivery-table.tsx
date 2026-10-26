@@ -1,6 +1,6 @@
 "use client";
 
-import type { Delivery, Route } from "@/lib/types";
+import type { ContactMethod, Delivery, Route } from "@/lib/types";
 
 interface DeliveryTableProps {
   deliveries: Delivery[];
@@ -59,6 +59,36 @@ function DeliveryRow({
           placeholder="Phone"
           className="mt-1 w-full rounded border border-zinc-200 px-2 py-1 text-xs text-zinc-600"
         />
+        <input
+          type="text"
+          value={delivery.altPhone ?? ""}
+          onChange={(e) => updateField("altPhone", e.target.value || undefined)}
+          placeholder="Second phone"
+          className="mt-1 w-full rounded border border-zinc-200 px-2 py-1 text-xs text-zinc-600"
+        />
+        <select
+          value={delivery.contactMethod ?? ""}
+          onChange={(e) =>
+            updateField(
+              "contactMethod",
+              (e.target.value || undefined) as ContactMethod | undefined,
+            )
+          }
+          title="Call or text?"
+          className="mt-1 w-full rounded border border-zinc-200 px-2 py-1 text-xs text-zinc-600"
+        >
+          <option value="">Call or text: unknown</option>
+          <option value="call">Call</option>
+          <option value="text">Text</option>
+          <option value="either">Either</option>
+        </select>
+        <input
+          type="text"
+          value={delivery.language ?? ""}
+          onChange={(e) => updateField("language", e.target.value || undefined)}
+          placeholder="Language(s), comma-separated"
+          className="mt-1 w-full rounded border border-zinc-200 px-2 py-1 text-xs text-zinc-600"
+        />
       </td>
       <td className="px-3 py-2">
         <input
@@ -67,6 +97,13 @@ function DeliveryRow({
           onChange={(e) => updateField("address", e.target.value)}
           placeholder="Street address"
           className="w-full min-w-[10rem] rounded border border-zinc-200 px-2 py-1 text-sm"
+        />
+        <input
+          type="text"
+          value={delivery.unit ?? ""}
+          onChange={(e) => updateField("unit", e.target.value || undefined)}
+          placeholder="Apt / floor / unit"
+          className="mt-1 w-full rounded border border-zinc-200 px-2 py-1 text-xs text-zinc-600"
         />
         <div className="mt-1 flex gap-1">
           <input

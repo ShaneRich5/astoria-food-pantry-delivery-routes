@@ -1,6 +1,7 @@
 import { getRouteColor } from "./colors";
-import { angleFromOrigin, haversineMiles } from "./distance";
+import { haversineMiles } from "./distance";
 import { groupBiking, groupWalking } from "./grouping";
+import { nameGeneratedRoutes, routeName } from "./routeNames";
 import type {
   Delivery,
   DeliveryTypeOverrides,
@@ -20,22 +21,30 @@ function enrichDeliveries(
   return deliveries.map((delivery) => ({
     ...delivery,
     distanceMiles: haversineMiles(pantry, delivery),
-    angle: angleFromOrigin(pantry, delivery),
   }));
 }
+
+// Near the walk radius, whether a stop should walk depends on its
+// neighbors, not on which side of the line it falls. Within this band (a
+// third of the radius for small radii), a stop walks only if it fits into a
+// compact walking group, and otherwise rides; see groupWalking.
+const FLEXIBLE_BAND_MILES = 0.1;
 
 function assignTransportMode(
   delivery: DeliveryWithMeta,
   walkRadiusMiles: number,
-): RouteType {
-  return delivery.distanceMiles <= walkRadiusMiles ? "walk" : "bike";
+): RouteType | "flexible" {
+  const band = Math.min(FLEXIBLE_BAND_MILES, walkRadiusMiles / 3);
+  if (delivery.distanceMiles <= walkRadiusMiles - band) return "walk";
+  if (delivery.distanceMiles > walkRadiusMiles + band) return "bike";
+  return "flexible";
 }
 
 function resolveTransportMode(
   delivery: DeliveryWithMeta,
   walkRadiusMiles: number,
   typeOverrides?: DeliveryTypeOverrides,
-): RouteType {
+): RouteType | "flexible" {
   if (typeOverrides?.[delivery.id]) {
     return typeOverrides[delivery.id];
   }
@@ -84,9 +93,8 @@ function orderNearestNeighbor(
 }
 
 function stripMeta(delivery: DeliveryWithMeta): Delivery {
-  const { distanceMiles: _distance, angle: _angle, ...rest } = delivery;
+  const { distanceMiles: _distance, ...rest } = delivery;
   void _distance;
-  void _angle;
   return rest;
 }
 
@@ -95,11 +103,6 @@ function toStops(deliveries: Delivery[]): RouteStop[] {
     delivery,
     order: index + 1,
   }));
-}
-
-function routeName(type: RouteType, index: number): string {
-  const letter = String.fromCharCode(65 + index);
-  return type === "walk" ? `Walk ${letter}` : `Bike ${letter}`;
 }
 
 function buildRoutes(
@@ -112,7 +115,7 @@ function buildRoutes(
     const ordered = orderNearestNeighbor(pantry, group);
     return {
       id: `${type}-${index}`,
-      name: routeName(type, index),
+      name: routeName(type, index + 1),
       type,
       color: getRouteColor(colorOffset + index),
       stops: toStops(ordered),
@@ -144,30 +147,20 @@ export function generateRoutes(
         .filter((d) => d.distanceMiles > settings.bikeRadiusMiles)
         .map(stripMeta);
 
-  const walking = routable
-    .filter(
-      (d) =>
-        resolveTransportMode(d, settings.walkRadiusMiles, typeOverrides) ===
-        "walk",
-    )
-    .sort((a, b) => a.angle - b.angle);
+  const modeOf = (d: DeliveryWithMeta) =>
+    resolveTransportMode(d, settings.walkRadiusMiles, typeOverrides);
+  const walking = routable.filter((d) => modeOf(d) === "walk");
+  const flexible = routable.filter((d) => modeOf(d) === "flexible");
+  const biking = routable.filter((d) => modeOf(d) === "bike");
 
-  const biking = routable
-    .filter(
-      (d) =>
-        resolveTransportMode(d, settings.walkRadiusMiles, typeOverrides) ===
-        "bike",
-    )
-    .sort((a, b) => a.angle - b.angle);
-
-  const walkGroups = groupWalking(walking);
-  const bikeGroups = groupBiking(biking);
+  const { groups: walkGroups, declined } = groupWalking(walking, flexible);
+  const bikeGroups = groupBiking([...biking, ...declined]);
 
   const walkRoutes = buildRoutes(walkGroups, "walk", pantry, 0);
   const bikeRoutes = buildRoutes(bikeGroups, "bike", pantry, walkRoutes.length);
 
   return {
-    routes: [...walkRoutes, ...bikeRoutes],
+    routes: nameGeneratedRoutes([...walkRoutes, ...bikeRoutes], deliveries),
     unassigned,
   };
 }

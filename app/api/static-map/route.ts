@@ -16,7 +16,8 @@ function isMarker(value: unknown): value is StaticMapMarker {
     typeof m.label === "string" &&
     m.label.length <= 3 &&
     typeof m.color === "string" &&
-    HEX_COLOR.test(m.color)
+    HEX_COLOR.test(m.color) &&
+    (m.pantry === undefined || typeof m.pantry === "boolean")
   );
 }
 
@@ -53,8 +54,8 @@ function parseRequest(body: unknown): StaticMapRequest | null {
     color: b.color,
     markers: b.markers,
     path: b.path,
-    width: 700,
-    height: 560,
+    width: 900,
+    height: 450,
   };
 }
 

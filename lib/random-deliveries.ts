@@ -135,9 +135,70 @@ function chance(rng: () => number, probability: number): boolean {
 }
 
 /**
- * A random point within `radiusMiles` of the pantry, sampled uniformly by
- * area (not by radius, which would over-cluster points near the center).
+ * Roughly the land the pantry serves: Astoria, Long Island City and
+ * Sunnyside, kept back from the shoreline. A plain circle around the
+ * pantry reaches the East River, Randall's and Wards Islands, Rikers,
+ * LaGuardia and Manhattan, none of which get deliveries. Clockwise from
+ * Hallets Point, as [latitude, longitude].
  */
+const SERVICE_AREA: [number, number][] = [
+  [40.772, -73.93],
+  [40.777, -73.921],
+  [40.779, -73.913],
+  [40.7785, -73.9],
+  [40.772, -73.89],
+  [40.752, -73.89],
+  [40.74, -73.905],
+  [40.739, -73.945],
+  [40.743, -73.956],
+  [40.756, -73.944],
+  [40.764, -73.938],
+  [40.769, -73.9345],
+];
+
+/** Ray casting: is the point inside the polygon? */
+function inPolygon(
+  point: { latitude: number; longitude: number },
+  polygon: [number, number][],
+): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [latI, lngI] = polygon[i];
+    const [latJ, lngJ] = polygon[j];
+    const crosses =
+      lngI > point.longitude !== lngJ > point.longitude &&
+      point.latitude <
+        ((latJ - latI) * (point.longitude - lngI)) / (lngJ - lngI) + latI;
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
+
+// Enough tries that a tiny radius still finds land; past this, the last
+// candidate is used rather than looping forever.
+const MAX_SAMPLE_ATTEMPTS = 200;
+
+/**
+ * A random point within `radiusMiles` of the pantry and inside
+ * SERVICE_AREA, sampled uniformly by area (not by radius, which would
+ * over-cluster points near the center).
+ */
+function randomPointInServiceArea(
+  rng: () => number,
+  radiusMiles: number,
+): { latitude: number; longitude: number } {
+  let point = randomPointNear(rng, radiusMiles);
+  for (
+    let attempt = 1;
+    attempt < MAX_SAMPLE_ATTEMPTS && !inPolygon(point, SERVICE_AREA);
+    attempt++
+  ) {
+    point = randomPointNear(rng, radiusMiles);
+  }
+  return point;
+}
+
+/** A random point within `radiusMiles` of the pantry, uniform by area. */
 function randomPointNear(
   rng: () => number,
   radiusMiles: number,
@@ -157,7 +218,10 @@ function randomPointNear(
   };
 }
 
-/** Generate randomized deliveries scattered around the pantry, for testing. */
+/**
+ * Generate randomized deliveries scattered around the pantry, for testing.
+ * They stay on land in the area the pantry serves (see SERVICE_AREA).
+ */
 export function generateRandomDeliveries({
   count,
   maxRadiusMiles = 4,
@@ -166,7 +230,10 @@ export function generateRandomDeliveries({
   const rng = createRng(seed);
 
   return Array.from({ length: count }, () => {
-    const { latitude, longitude } = randomPointNear(rng, maxRadiusMiles);
+    const { latitude, longitude } = randomPointInServiceArea(
+      rng,
+      maxRadiusMiles,
+    );
     const houseNumber = Math.floor(rng() * 40) + 10;
     const unit = Math.floor(rng() * 90) + 1;
     const borough = chance(rng, 0.15) ? "Long Island City" : "Astoria";
