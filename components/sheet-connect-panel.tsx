@@ -97,7 +97,7 @@ export function SheetConnectPanel({
       {!configured && (
         <p className="text-xs text-zinc-500">
           Google sign-in isn&apos;t set up for this site yet, so sheets
-          can&apos;t be opened — see docs/google-sheets.md.
+          can&apos;t be opened.
         </p>
       )}
 

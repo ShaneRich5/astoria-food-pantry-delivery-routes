@@ -128,9 +128,7 @@ export function forgetAccessToken(): void {
 export async function getAccessToken(): Promise<string> {
   if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
   if (!isGoogleConfigured()) {
-    throw new GoogleAuthError(
-      "Google sign-in isn't set up for this site yet — see docs/google-sheets.md.",
-    );
+    throw new GoogleAuthError("Google sign-in isn't set up for this site yet");
   }
   await loadScript(IDENTITY_SCRIPT);
   const oauth2 = window.google?.accounts?.oauth2;
