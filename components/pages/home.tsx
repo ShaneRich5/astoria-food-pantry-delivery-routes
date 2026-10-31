@@ -521,6 +521,7 @@ export function Home() {
       unassigned,
       deliveryIds,
       toRouteId,
+      PANTRY,
     );
     setRoutes(result.routes);
     setUnassigned(result.unassigned);
