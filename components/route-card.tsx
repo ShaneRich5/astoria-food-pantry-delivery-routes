@@ -29,6 +29,8 @@ interface RouteCardProps {
   onChangeType: (type: RouteType) => void;
   onDrop: (payload: DragPayload, toIndex: number) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
+  /** Re-sequences every stop into a short trip from the pantry. */
+  onAutoOrder: () => void;
   onToggleLock: () => void;
 }
 
@@ -47,6 +49,7 @@ export function RouteCard({
   onChangeType,
   onDrop,
   onReorder,
+  onAutoOrder,
   onToggleLock,
 }: RouteCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -175,6 +178,18 @@ export function RouteCard({
           }`}
         >
           {route.locked ? "Locked" : "Lock"}
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onAutoOrder();
+          }}
+          disabled={route.stops.length < 2}
+          title="Put the stops in a short order, starting from the pantry"
+          className="rounded px-2 py-0.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent"
+        >
+          Reorder stops
         </button>
         <button
           type="button"

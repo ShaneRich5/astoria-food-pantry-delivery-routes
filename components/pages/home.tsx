@@ -34,7 +34,11 @@ import {
 } from "@/lib/google/googleAuth";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
 import { generateRandomDeliveries } from "@/lib/random-deliveries";
-import { generateRoutes, buildTypeOverridesFromRoutes } from "@/lib/routing";
+import {
+  generateRoutes,
+  buildTypeOverridesFromRoutes,
+  tripMiles,
+} from "@/lib/routing";
 import type { SaveMode } from "@/lib/sheets/saveRoutesToSheet";
 import {
   plannerQuery,
@@ -54,6 +58,7 @@ import {
   createRoute,
   moveDeliveryBetweenGroups,
   moveManyDeliveriesToGroup,
+  reorderRouteStops,
   UNASSIGNED_ROUTE_ID,
   withLockedRoutes,
 } from "@/lib/routeEdits";
@@ -503,6 +508,31 @@ export function Home() {
       { deliveryId: "", fromRouteId: routeId, fromIndex },
       routeId,
       toIndex,
+    );
+  }
+
+  function handleAutoOrderRoute(routeId: string) {
+    const route = routes.find((r) => r.id === routeId);
+    if (!route) return;
+    const nextRoutes = reorderRouteStops(routes, routeId, PANTRY);
+    const reordered = nextRoutes.find((r) => r.id === routeId) ?? route;
+    const miles = (r: Route) =>
+      tripMiles(
+        PANTRY,
+        r.stops.map((s) => s.delivery),
+      ).toFixed(2);
+    const unchanged = reordered.stops.every(
+      (s, i) => s.delivery.id === route.stops[i].delivery.id,
+    );
+    if (unchanged) {
+      setStatus(`${route.name} is already in the shortest order found.`);
+      return;
+    }
+    history.record();
+    setRoutes(nextRoutes);
+    persist({ routes: nextRoutes });
+    setStatus(
+      `Reordered ${route.name}: ${miles(route)} → ${miles(reordered)} mi as the crow flies.`,
     );
   }
 
@@ -1027,6 +1057,7 @@ export function Home() {
             onAddRoute={handleAddRoute}
             onMoveDelivery={handleMoveDelivery}
             onReorderStop={handleReorderStop}
+            onAutoOrderRoute={handleAutoOrderRoute}
             onToggleRouteLock={handleToggleRouteLock}
           />
 
