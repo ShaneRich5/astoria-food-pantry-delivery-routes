@@ -1,7 +1,8 @@
 import { getRouteColor } from "./colors";
 import { BIKE_MAX_STOPS } from "./grouping";
 import { isAutoRouteName, nextRouteName } from "./routeNames";
-import { normalizeRouteStops } from "./routing";
+import type { Coordinates } from "./distance";
+import { normalizeRouteStops, shortStopOrder } from "./routing";
 import type { Delivery, Route, RouteStop, RouteType } from "./types";
 
 export const UNASSIGNED_ROUTE_ID = "unassigned";
@@ -65,6 +66,28 @@ export function changeRouteType(
   return routes.map((r) =>
     r.id === routeId ? { ...r, type: newType, name } : r,
   );
+}
+
+/** Re-sequences one route's stops into a short trip from `start`; which
+ * deliveries are on it doesn't change. */
+export function reorderRouteStops(
+  routes: Route[],
+  routeId: string,
+  start: Coordinates,
+): Route[] {
+  return routes.map((route) => {
+    if (route.id !== routeId) return route;
+    const ordered = shortStopOrder(
+      start,
+      route.stops.map((s) => s.delivery),
+    );
+    return {
+      ...route,
+      stops: normalizeRouteStops(
+        ordered.map((delivery) => ({ delivery, order: 0 })),
+      ),
+    };
+  });
 }
 
 function insertStop(
