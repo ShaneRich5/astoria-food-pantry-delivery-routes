@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BulkAssignBar, type BulkTarget } from "@/components/bulk-assign-bar";
+import { CsvImportPanel } from "@/components/csv-import-panel";
 import { DeliveryTable } from "@/components/delivery-table";
 import type { DragPayload } from "@/components/route-card";
 import { RoutePanel } from "@/components/route-panel";
@@ -21,6 +22,7 @@ import {
   removeDelivery,
 } from "@/lib/deliveries";
 import { parseDeliveriesCsv } from "@/lib/csv-deliveries";
+import { GOOGLE_SHEETS_ENABLED } from "@/lib/features";
 import {
   isGoogleConfigured,
   preloadGoogleSignIn,
@@ -72,7 +74,9 @@ const Map = dynamic(() => import("@/components/map").then((m) => m.Map), {
 
 function describeLoad(result: DeliveryLoadResult): string {
   if (result.source === "sample") {
-    return "Showing sample deliveries — no Google Sheet is connected.";
+    return GOOGLE_SHEETS_ENABLED
+      ? "Showing sample deliveries — no Google Sheet is connected."
+      : "Showing sample deliveries — import a CSV to use your own.";
   }
   if (result.source === "local") {
     return `Using ${result.deliveries.length} deliveries from data/deliveries.local.json (development only).`;
@@ -89,6 +93,7 @@ function describeLoad(result: DeliveryLoadResult): string {
 /** Points the address bar at the open sheet, so it can be copied and
  * shared as is. */
 function showSheetInUrl(ref: SheetRef) {
+  if (!GOOGLE_SHEETS_ENABLED) return;
   window.history.replaceState(null, "", plannerQuery(ref));
 }
 
@@ -123,10 +128,12 @@ export function Home() {
 
   useEffect(() => {
     let cancelled = false;
-    preloadGoogleSignIn();
+    if (GOOGLE_SHEETS_ENABLED) preloadGoogleSignIn();
 
     async function init() {
-      const linked = sheetRefFromQuery(window.location.search);
+      const linked = GOOGLE_SHEETS_ENABLED
+        ? sheetRefFromQuery(window.location.search)
+        : null;
       const saved = await getStorageAdapter().load();
       if (cancelled) return;
       if (saved) setSettings(saved.settings);
@@ -613,8 +620,8 @@ export function Home() {
     persist({ deliveries: nextDeliveries, unassigned: nextUnassigned });
   }
 
-  /** Shared by both test-data sources: random generation and sample CSV. */
-  function applyTestDeliveries(
+  /** Shared by CSV imports and both test-data sources. */
+  function applyImportedDeliveries(
     incoming: Delivery[],
     mode: "add" | "replace",
     label: string,
@@ -644,7 +651,38 @@ export function Home() {
       count,
       maxRadiusMiles: settings.bikeRadiusMiles * 1.2,
     });
-    applyTestDeliveries(generated, mode, "random ones");
+    applyImportedDeliveries(generated, mode, "random ones");
+  }
+
+  function applyCsv(
+    csvText: string,
+    mode: "add" | "replace",
+    label: string,
+    fileName: string,
+  ) {
+    const { deliveries: parsed, errors } = parseDeliveriesCsv(csvText);
+    if (parsed.length === 0) {
+      setStatus(
+        `${fileName} had no valid rows.${errors[0] ? ` ${errors[0]}.` : ""}`,
+      );
+      return;
+    }
+    applyImportedDeliveries(parsed, mode, label);
+    if (errors.length > 0) {
+      const detail = errors.length > 1 ? `first: ${errors[0]}` : errors[0];
+      setStatus((prev) =>
+        `${prev ?? ""} Skipped ${errors.length} invalid row(s) (${detail}).`.trim(),
+      );
+    }
+  }
+
+  async function handleImportCsv(file: File, mode: "add" | "replace") {
+    setStatus(null);
+    try {
+      applyCsv(await file.text(), mode, `from ${file.name}`, file.name);
+    } catch {
+      setStatus(`Couldn't read ${file.name}.`);
+    }
   }
 
   async function handleLoadSampleCsv(mode: "add" | "replace") {
@@ -654,19 +692,12 @@ export function Home() {
       if (!response.ok) {
         throw new Error(`Server responded with ${response.status}`);
       }
-      const { deliveries: parsed, errors } = parseDeliveriesCsv(
+      applyCsv(
         await response.text(),
+        mode,
+        "sample deliveries",
+        "The sample CSV",
       );
-      if (parsed.length === 0) {
-        setStatus("Sample CSV had no valid rows.");
-        return;
-      }
-      applyTestDeliveries(parsed, mode, "sample deliveries");
-      if (errors.length > 0) {
-        setStatus((prev) =>
-          `${prev ?? ""} Skipped ${errors.length} invalid row(s).`.trim(),
-        );
-      }
     } catch (err) {
       setStatus(
         `Failed to load sample CSV: ${err instanceof Error ? err.message : "unknown error"}`,
@@ -733,24 +764,28 @@ export function Home() {
               Print Routes
             </Link>
           )}
-          <button
-            type="button"
-            onClick={handleReloadFromSheet}
-            disabled={!sheet || sheetBusy}
-            title={sheet ? undefined : "Open a Google Sheet first"}
-            className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
-          >
-            {sheetBusy ? "Loading…" : "Reload from Sheets"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSaveDialogOpen(true)}
-            disabled={!sheet || routes.length === 0 || saving}
-            title={sheet ? undefined : "Open a Google Sheet first"}
-            className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
-          >
-            {saving ? "Saving…" : "Save to Sheets"}
-          </button>
+          {GOOGLE_SHEETS_ENABLED && (
+            <>
+              <button
+                type="button"
+                onClick={handleReloadFromSheet}
+                disabled={!sheet || sheetBusy}
+                title={sheet ? undefined : "Open a Google Sheet first"}
+                className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+              >
+                {sheetBusy ? "Loading…" : "Reload from Sheets"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSaveDialogOpen(true)}
+                disabled={!sheet || routes.length === 0 || saving}
+                title={sheet ? undefined : "Open a Google Sheet first"}
+                className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+              >
+                {saving ? "Saving…" : "Save to Sheets"}
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -775,16 +810,22 @@ export function Home() {
             />
           )}
 
-          <SheetConnectPanel
-            sheet={sheet}
-            pendingRef={pendingSheetRef}
-            configured={googleConfigured}
-            busy={sheetBusy}
-            onOpen={handleOpenSheet}
-            onChoose={handleChooseSheet}
+          {GOOGLE_SHEETS_ENABLED && (
+            <SheetConnectPanel
+              sheet={sheet}
+              pendingRef={pendingSheetRef}
+              configured={googleConfigured}
+              busy={sheetBusy}
+              onOpen={handleOpenSheet}
+              onChoose={handleChooseSheet}
+            />
+          )}
+
+          <CsvImportPanel
+            onImport={(file, mode) => void handleImportCsv(file, mode)}
           />
 
-          {sheetIssues.length > 0 && (
+          {GOOGLE_SHEETS_ENABLED && sheetIssues.length > 0 && (
             <SheetIssuesPanel
               issues={sheetIssues}
               onDismiss={() => setSheetIssues([])}
