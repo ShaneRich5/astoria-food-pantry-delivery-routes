@@ -1,4 +1,5 @@
-import { getRouteColor } from "./colors";
+import { getRouteColor, ROUTE_COLOR_COUNT } from "./colors";
+import { uniqueId } from "./ids";
 import { BIKE_MAX_STOPS } from "./grouping";
 import { isAutoRouteName, nextRouteName } from "./routeNames";
 import { normalizeRouteStops } from "./routing";
@@ -65,6 +66,35 @@ export function changeRouteType(
   return routes.map((r) =>
     r.id === routeId ? { ...r, type: newType, name } : r,
   );
+}
+
+/**
+ * Fits freshly generated routes in around routes locked by hand. Locked
+ * routes come through untouched; a generated route whose id or name a
+ * locked one already has gets a new one, and generated routes take the
+ * colors locked routes aren't using first.
+ */
+export function withLockedRoutes(locked: Route[], generated: Route[]): Route[] {
+  const lockedColors = new Set(locked.map((r) => r.color));
+  const freeColors = Array.from({ length: ROUTE_COLOR_COUNT }, (_, i) =>
+    getRouteColor(i),
+  ).filter((color) => !lockedColors.has(color));
+
+  const result = [...locked];
+  generated.forEach((route, index) => {
+    const idTaken = result.some((r) => r.id === route.id);
+    const nameTaken = result.some((r) => r.name === route.name);
+    result.push({
+      ...route,
+      id: idTaken ? uniqueId(route.type) : route.id,
+      name: nameTaken ? nextRouteName(result, route.type) : route.name,
+      color:
+        freeColors.length > 0
+          ? freeColors[index % freeColors.length]
+          : route.color,
+    });
+  });
+  return result;
 }
 
 function insertStop(

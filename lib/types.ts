@@ -53,6 +53,8 @@ export interface Route {
   color: string;
   stops: RouteStop[];
   geometry?: RouteGeometry;
+  /** Recompute leaves a locked route, and the deliveries on it, alone. */
+  locked?: boolean;
 }
 
 /** How walking deliveries are split into routes (see GROUPING_METHODS). */
