@@ -43,6 +43,16 @@ interface MapProps {
   /** Clicking a pin brings its row in the sidebar into view. */
   onDeliverySelect: (deliveryId: string) => void;
   onDeliveryRemove: (deliveryId: string) => void;
+  /** The map's own "Move pins" and "Add pins" toggles change settings. */
+  onSettingsChange: (settings: Settings) => void;
+}
+
+function toolbarButtonClass(active: boolean): string {
+  return `rounded px-3 py-1.5 text-xs font-medium shadow ${
+    active
+      ? "bg-zinc-900 text-white"
+      : "bg-white text-zinc-700 hover:bg-zinc-50"
+  }`;
 }
 
 function routeOpacity(routeId: string, selectedRouteId: string | null): number {
@@ -67,6 +77,7 @@ export function Map({
   onRouteClick,
   onDeliverySelect,
   onDeliveryRemove,
+  onSettingsChange,
 }: MapProps) {
   const [lassoMode, setLassoMode] = useState(false);
 
@@ -183,18 +194,45 @@ export function Map({
         </div>
       )}
 
-      <div className="absolute right-3 top-3 z-[1000]">
+      <div className="absolute right-3 top-3 z-[1000] flex flex-col items-end gap-1">
         <button
           type="button"
           onClick={() => setLassoMode((v) => !v)}
+          aria-pressed={lassoMode}
           title="Or hold Shift and drag"
-          className={`rounded px-3 py-1.5 text-xs font-medium shadow ${
-            lassoMode
-              ? "bg-zinc-900 text-white"
-              : "bg-white text-zinc-700 hover:bg-zinc-50"
-          }`}
+          className={toolbarButtonClass(lassoMode)}
         >
           {lassoMode ? "Done selecting" : "Select area"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setLassoMode(false);
+            onSettingsChange({
+              ...settings,
+              dragDeliveriesOnMap: !settings.dragDeliveriesOnMap,
+            });
+          }}
+          aria-pressed={settings.dragDeliveriesOnMap}
+          title="Drag pins to where deliveries really are"
+          className={toolbarButtonClass(settings.dragDeliveriesOnMap)}
+        >
+          {settings.dragDeliveriesOnMap ? "Done moving" : "Move pins"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setLassoMode(false);
+            onSettingsChange({
+              ...settings,
+              clickMapToAddDelivery: !settings.clickMapToAddDelivery,
+            });
+          }}
+          aria-pressed={settings.clickMapToAddDelivery}
+          title="Click the map to add a delivery there"
+          className={toolbarButtonClass(settings.clickMapToAddDelivery)}
+        >
+          {settings.clickMapToAddDelivery ? "Done adding" : "Add pins"}
         </button>
       </div>
 
