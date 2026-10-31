@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BulkAssignBar, type BulkTarget } from "@/components/bulk-assign-bar";
+import { CsvImportPanel } from "@/components/csv-import-panel";
 import { DeliveryTable } from "@/components/delivery-table";
 import type { DragPayload } from "@/components/route-card";
 import { RoutePanel } from "@/components/route-panel";
@@ -14,6 +15,10 @@ import { SheetIssuesPanel } from "@/components/sheet-issues-panel";
 import { TestDataPanel } from "@/components/test-data-panel";
 import { UnassignedPanel } from "@/components/unassigned-panel";
 import {
+  usePlanHistory,
+  type PlanSnapshot,
+} from "@/components/use-plan-history";
+import {
   applyDeliveryUpdate,
   applySavedRows,
   createDeliveryAt,
@@ -21,6 +26,8 @@ import {
   removeDelivery,
 } from "@/lib/deliveries";
 import { parseDeliveriesCsv } from "@/lib/csv-deliveries";
+import { lookupAddress } from "@/lib/geocoding/lookupAddress";
+import { GOOGLE_SHEETS_ENABLED } from "@/lib/features";
 import {
   isGoogleConfigured,
   preloadGoogleSignIn,
@@ -48,6 +55,7 @@ import {
   moveDeliveryBetweenGroups,
   moveManyDeliveriesToGroup,
   UNASSIGNED_ROUTE_ID,
+  withLockedRoutes,
 } from "@/lib/routeEdits";
 import { getDefaultPlannerState, getStorageAdapter } from "@/lib/storage";
 import { PANTRY } from "@/lib/types";
@@ -72,7 +80,9 @@ const Map = dynamic(() => import("@/components/map").then((m) => m.Map), {
 
 function describeLoad(result: DeliveryLoadResult): string {
   if (result.source === "sample") {
-    return "Showing sample deliveries — no Google Sheet is connected.";
+    return GOOGLE_SHEETS_ENABLED
+      ? "Showing sample deliveries — no Google Sheet is connected."
+      : "Showing sample deliveries — import a CSV to use your own.";
   }
   if (result.source === "local") {
     return `Using ${result.deliveries.length} deliveries from data/deliveries.local.json (development only).`;
@@ -89,6 +99,7 @@ function describeLoad(result: DeliveryLoadResult): string {
 /** Points the address bar at the open sheet, so it can be copied and
  * shared as is. */
 function showSheetInUrl(ref: SheetRef) {
+  if (!GOOGLE_SHEETS_ENABLED) return;
   window.history.replaceState(null, "", plannerQuery(ref));
 }
 
@@ -120,13 +131,16 @@ export function Home() {
   const [sheet, setSheet] = useState<SheetSnapshot | null>(null);
   const [pendingSheetRef, setPendingSheetRef] = useState<SheetRef | null>(null);
   const googleConfigured = isGoogleConfigured();
+  const history = usePlanHistory({ deliveries, routes, unassigned });
 
   useEffect(() => {
     let cancelled = false;
-    preloadGoogleSignIn();
+    if (GOOGLE_SHEETS_ENABLED) preloadGoogleSignIn();
 
     async function init() {
-      const linked = sheetRefFromQuery(window.location.search);
+      const linked = GOOGLE_SHEETS_ENABLED
+        ? sheetRefFromQuery(window.location.search)
+        : null;
       const saved = await getStorageAdapter().load();
       if (cancelled) return;
       if (saved) setSettings(saved.settings);
@@ -280,32 +294,47 @@ export function Home() {
 
   function handleGenerate() {
     const isRecompute = routes.length > 0;
+    const locked = routes.filter((r) => r.locked);
     if (isRecompute) {
       const confirmed = window.confirm(
-        "Recompute routes from the current delivery locations? Manual route changes will be replaced.",
+        locked.length > 0
+          ? `Recompute the unlocked routes from the current delivery locations? Manual changes to them will be replaced; the ${locked.length} locked route${locked.length === 1 ? "" : "s"} stay as they are.`
+          : "Recompute routes from the current delivery locations? Manual route changes will be replaced.",
       );
       if (!confirmed) return;
     }
 
+    history.record();
     setGenerating(true);
     setStatus(null);
-    const plan = generateRoutes(deliveries, settings, PANTRY, {
-      includeAllDeliveries: isRecompute,
-      typeOverrides: isRecompute
-        ? buildTypeOverridesFromRoutes(routes)
-        : undefined,
-    });
-    setRoutes(plan.routes);
+    const lockedIds = new Set(
+      locked.flatMap((r) => r.stops.map((s) => s.delivery.id)),
+    );
+    const plan = generateRoutes(
+      deliveries.filter((d) => !lockedIds.has(d.id)),
+      settings,
+      PANTRY,
+      {
+        includeAllDeliveries: isRecompute,
+        typeOverrides: isRecompute
+          ? buildTypeOverridesFromRoutes(routes)
+          : undefined,
+      },
+    );
+    const nextRoutes = withLockedRoutes(locked, plan.routes);
+    setRoutes(nextRoutes);
     setUnassigned(plan.unassigned);
     setSelectedRouteId(null);
     setAssignRouteId(null);
-    persist({ routes: plan.routes, unassigned: plan.unassigned });
+    persist({ routes: nextRoutes, unassigned: plan.unassigned });
     setGenerating(false);
     const verb = isRecompute ? "Recomputed" : "Generated";
     const assignedCount = deliveries.length - plan.unassigned.length;
+    const keptLocked =
+      locked.length > 0 ? `, kept ${locked.length} locked` : "";
     setStatus(
       isRecompute
-        ? `${verb} ${plan.routes.length} routes — all ${assignedCount} deliveries assigned.`
+        ? `${verb} ${plan.routes.length} routes${keptLocked} — all ${assignedCount} deliveries assigned.`
         : `${verb} ${plan.routes.length} routes from ${assignedCount} deliveries (${plan.unassigned.length} unassigned).`,
     );
   }
@@ -313,6 +342,7 @@ export function Home() {
   /** Shows a freshly opened sheet tab, replacing the current plan. */
   function applySheetLoad(loaded: DeliveryLoadResult) {
     const loadedSheet = loaded.sheet ?? null;
+    history.clear();
     setSheet(loadedSheet);
     setPendingSheetRef(null);
     setSheetIssues(loaded.issues);
@@ -450,6 +480,7 @@ export function Home() {
     toRouteId: string,
     toIndex: number,
   ) {
+    history.record();
     const result = moveDeliveryBetweenGroups(
       routes,
       unassigned,
@@ -475,7 +506,16 @@ export function Home() {
     );
   }
 
+  function handleToggleRouteLock(routeId: string) {
+    const nextRoutes = routes.map((r) =>
+      r.id === routeId ? { ...r, locked: !r.locked } : r,
+    );
+    setRoutes(nextRoutes);
+    persist({ routes: nextRoutes });
+  }
+
   function handleRenameRoute(routeId: string, name: string) {
+    history.record(`rename:${routeId}`);
     const nextRoutes = routes.map((r) =>
       r.id === routeId ? { ...r, name } : r,
     );
@@ -485,6 +525,7 @@ export function Home() {
 
   function handleChangeRouteType(routeId: string, newType: RouteType) {
     const route = routes.find((r) => r.id === routeId);
+    history.record();
     const nextRoutes = changeRouteType(routes, routeId, newType);
     setRoutes(nextRoutes);
     persist({ routes: nextRoutes });
@@ -496,6 +537,7 @@ export function Home() {
   }
 
   function handleAddRoute(type: RouteType) {
+    history.record();
     const route = createRoute(routes, type);
     const nextRoutes = [...routes, route];
     setRoutes(nextRoutes);
@@ -509,6 +551,7 @@ export function Home() {
     deliveryIds: string[],
     toRouteId: string,
   ) {
+    history.record();
     const result = moveManyDeliveriesToGroup(
       baseRoutes,
       unassigned,
@@ -587,11 +630,38 @@ export function Home() {
   }
 
   function handleUpdateDelivery(updated: Delivery) {
+    history.record(`edit:${updated.id}`);
     const next = applyDeliveryUpdate(deliveries, routes, unassigned, updated);
     setDeliveries(next.deliveries);
     setRoutes(next.routes);
     setUnassigned(next.unassigned);
     persist(next);
+  }
+
+  async function handleLookUpAddress(delivery: Delivery) {
+    const address = delivery.address.trim();
+    setStatus(`Looking up ${address}…`);
+    const result = await lookupAddress(address);
+    if (result.status === "error") {
+      setStatus(`Couldn't look up ${address}: ${result.error}`);
+      return;
+    }
+    if (result.status === "not_found") {
+      setStatus(
+        `Couldn't find ${address} near the pantry. Check the spelling, or drag the pin into place.`,
+      );
+      return;
+    }
+    handleUpdateDelivery({
+      ...delivery,
+      latitude: result.latitude,
+      longitude: result.longitude,
+    });
+    setStatus(
+      result.precise
+        ? `Moved the pin to ${result.matched}.`
+        : `Moved the pin to ${result.matched} — only the street matched, so check it's on the right building.`,
+    );
   }
 
   function handleAddDelivery() {
@@ -606,6 +676,7 @@ export function Home() {
   }
 
   function addDelivery(delivery: Delivery) {
+    history.record();
     const nextDeliveries = [...deliveries, delivery];
     const nextUnassigned = [...unassigned, delivery];
     setDeliveries(nextDeliveries);
@@ -613,12 +684,13 @@ export function Home() {
     persist({ deliveries: nextDeliveries, unassigned: nextUnassigned });
   }
 
-  /** Shared by both test-data sources: random generation and sample CSV. */
-  function applyTestDeliveries(
+  /** Shared by CSV imports and both test-data sources. */
+  function applyImportedDeliveries(
     incoming: Delivery[],
     mode: "add" | "replace",
     label: string,
   ) {
+    history.record();
     if (mode === "replace") {
       setDeliveries(incoming);
       setRoutes([]);
@@ -644,7 +716,38 @@ export function Home() {
       count,
       maxRadiusMiles: settings.bikeRadiusMiles * 1.2,
     });
-    applyTestDeliveries(generated, mode, "random ones");
+    applyImportedDeliveries(generated, mode, "random ones");
+  }
+
+  function applyCsv(
+    csvText: string,
+    mode: "add" | "replace",
+    label: string,
+    fileName: string,
+  ) {
+    const { deliveries: parsed, errors } = parseDeliveriesCsv(csvText);
+    if (parsed.length === 0) {
+      setStatus(
+        `${fileName} had no valid rows.${errors[0] ? ` ${errors[0]}.` : ""}`,
+      );
+      return;
+    }
+    applyImportedDeliveries(parsed, mode, label);
+    if (errors.length > 0) {
+      const detail = errors.length > 1 ? `first: ${errors[0]}` : errors[0];
+      setStatus((prev) =>
+        `${prev ?? ""} Skipped ${errors.length} invalid row(s) (${detail}).`.trim(),
+      );
+    }
+  }
+
+  async function handleImportCsv(file: File, mode: "add" | "replace") {
+    setStatus(null);
+    try {
+      applyCsv(await file.text(), mode, `from ${file.name}`, file.name);
+    } catch {
+      setStatus(`Couldn't read ${file.name}.`);
+    }
   }
 
   async function handleLoadSampleCsv(mode: "add" | "replace") {
@@ -654,19 +757,12 @@ export function Home() {
       if (!response.ok) {
         throw new Error(`Server responded with ${response.status}`);
       }
-      const { deliveries: parsed, errors } = parseDeliveriesCsv(
+      applyCsv(
         await response.text(),
+        mode,
+        "sample deliveries",
+        "The sample CSV",
       );
-      if (parsed.length === 0) {
-        setStatus("Sample CSV had no valid rows.");
-        return;
-      }
-      applyTestDeliveries(parsed, mode, "sample deliveries");
-      if (errors.length > 0) {
-        setStatus((prev) =>
-          `${prev ?? ""} Skipped ${errors.length} invalid row(s).`.trim(),
-        );
-      }
     } catch (err) {
       setStatus(
         `Failed to load sample CSV: ${err instanceof Error ? err.message : "unknown error"}`,
@@ -675,6 +771,8 @@ export function Home() {
   }
 
   function handleRemoveDelivery(deliveryId: string) {
+    const removed = deliveries.find((d) => d.id === deliveryId);
+    history.record();
     const next = removeDelivery(deliveries, routes, unassigned, deliveryId);
     setDeliveries(next.deliveries);
     setRoutes(next.routes);
@@ -685,7 +783,59 @@ export function Home() {
       return nextIds;
     });
     persist(next);
+    setStatus(
+      `Removed ${removed?.recipientName || "the delivery"}. Undo brings it back.`,
+    );
   }
+
+  function restoreSnapshot(snapshot: PlanSnapshot, message: string) {
+    setDeliveries(snapshot.deliveries);
+    setRoutes(snapshot.routes);
+    setUnassigned(snapshot.unassigned);
+    setSelectedIds(new Set());
+    setAssignRouteId(null);
+    persist(snapshot);
+    setStatus(message);
+  }
+
+  function handleUndo() {
+    const snapshot = history.undo();
+    if (snapshot) restoreSnapshot(snapshot, "Undid the last change.");
+  }
+
+  function handleRedo() {
+    const snapshot = history.redo();
+    if (snapshot) restoreSnapshot(snapshot, "Redid the change.");
+  }
+
+  // Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or Ctrl+Y) anywhere but in a text box,
+  // where they keep undoing typing. The ref keeps the listener on the
+  // latest handlers without re-adding it every render.
+  const shortcuts = useRef({ undo: handleUndo, redo: handleRedo });
+  useEffect(() => {
+    shortcuts.current = { undo: handleUndo, redo: handleRedo };
+  });
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        shortcuts.current.undo();
+      } else if ((key === "z" && e.shiftKey) || key === "y") {
+        e.preventDefault();
+        shortcuts.current.redo();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   function handleSettingsChange(next: Settings) {
     setSettings(next);
@@ -725,6 +875,26 @@ export function Home() {
           <p className="text-sm text-zinc-500">Delivery Route Planner</p>
         </div>
         <div className="flex items-center gap-3">
+          <div className="flex">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!history.canUndo}
+              title="Undo (Ctrl+Z)"
+              className="rounded-l border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={!history.canRedo}
+              title="Redo (Ctrl+Shift+Z)"
+              className="-ml-px rounded-r border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+            >
+              Redo
+            </button>
+          </div>
           {routes.length > 0 && (
             <Link
               href="/print"
@@ -733,24 +903,28 @@ export function Home() {
               Print Routes
             </Link>
           )}
-          <button
-            type="button"
-            onClick={handleReloadFromSheet}
-            disabled={!sheet || sheetBusy}
-            title={sheet ? undefined : "Open a Google Sheet first"}
-            className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
-          >
-            {sheetBusy ? "Loading…" : "Reload from Sheets"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSaveDialogOpen(true)}
-            disabled={!sheet || routes.length === 0 || saving}
-            title={sheet ? undefined : "Open a Google Sheet first"}
-            className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
-          >
-            {saving ? "Saving…" : "Save to Sheets"}
-          </button>
+          {GOOGLE_SHEETS_ENABLED && (
+            <>
+              <button
+                type="button"
+                onClick={handleReloadFromSheet}
+                disabled={!sheet || sheetBusy}
+                title={sheet ? undefined : "Open a Google Sheet first"}
+                className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+              >
+                {sheetBusy ? "Loading…" : "Reload from Sheets"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSaveDialogOpen(true)}
+                disabled={!sheet || routes.length === 0 || saving}
+                title={sheet ? undefined : "Open a Google Sheet first"}
+                className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+              >
+                {saving ? "Saving…" : "Save to Sheets"}
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -775,16 +949,22 @@ export function Home() {
             />
           )}
 
-          <SheetConnectPanel
-            sheet={sheet}
-            pendingRef={pendingSheetRef}
-            configured={googleConfigured}
-            busy={sheetBusy}
-            onOpen={handleOpenSheet}
-            onChoose={handleChooseSheet}
+          {GOOGLE_SHEETS_ENABLED && (
+            <SheetConnectPanel
+              sheet={sheet}
+              pendingRef={pendingSheetRef}
+              configured={googleConfigured}
+              busy={sheetBusy}
+              onOpen={handleOpenSheet}
+              onChoose={handleChooseSheet}
+            />
+          )}
+
+          <CsvImportPanel
+            onImport={(file, mode) => void handleImportCsv(file, mode)}
           />
 
-          {sheetIssues.length > 0 && (
+          {GOOGLE_SHEETS_ENABLED && sheetIssues.length > 0 && (
             <SheetIssuesPanel
               issues={sheetIssues}
               onDismiss={() => setSheetIssues([])}
@@ -846,6 +1026,7 @@ export function Home() {
             onAddRoute={handleAddRoute}
             onMoveDelivery={handleMoveDelivery}
             onReorderStop={handleReorderStop}
+            onToggleRouteLock={handleToggleRouteLock}
           />
 
           <DeliveryTable
@@ -855,6 +1036,7 @@ export function Home() {
             onUpdate={handleUpdateDelivery}
             onAdd={handleAddDelivery}
             onRemove={handleRemoveDelivery}
+            onLookUpAddress={(delivery) => void handleLookUpAddress(delivery)}
           />
         </aside>
 
@@ -883,6 +1065,7 @@ export function Home() {
               }
               onDeliverySelect={handleDeliverySelect}
               onDeliveryRemove={handleRemoveDelivery}
+              onSettingsChange={handleSettingsChange}
             />
           </div>
         </main>

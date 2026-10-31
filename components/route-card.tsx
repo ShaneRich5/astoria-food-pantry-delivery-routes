@@ -29,6 +29,7 @@ interface RouteCardProps {
   onChangeType: (type: RouteType) => void;
   onDrop: (payload: DragPayload, toIndex: number) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
+  onToggleLock: () => void;
 }
 
 export function RouteCard({
@@ -46,6 +47,7 @@ export function RouteCard({
   onChangeType,
   onDrop,
   onReorder,
+  onToggleLock,
 }: RouteCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -153,7 +155,27 @@ export function RouteCard({
             : ""}
         </span>
       </div>
-      <div className="flex justify-end border-b border-zinc-100 px-3 py-1">
+      <div className="flex justify-end gap-1 border-b border-zinc-100 px-3 py-1">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleLock();
+          }}
+          aria-pressed={route.locked ?? false}
+          title={
+            route.locked
+              ? "Recompute leaves this route alone. Click to unlock."
+              : "Lock this route so Recompute leaves it alone"
+          }
+          className={`rounded px-2 py-0.5 text-xs font-medium ${
+            route.locked
+              ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+              : "text-zinc-600 hover:bg-zinc-100"
+          }`}
+        >
+          {route.locked ? "Locked" : "Lock"}
+        </button>
         <button
           type="button"
           onClick={(e) => {

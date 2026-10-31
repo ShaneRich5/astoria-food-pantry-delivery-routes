@@ -1,11 +1,21 @@
 import Papa from "papaparse";
 import { uniqueId } from "./ids";
+import { parseContactMethod } from "./sheets/parseDeliveryRows";
 import type { Delivery } from "./types";
 
 export interface CsvParseResult {
   deliveries: Delivery[];
   /** One message per skipped row, e.g. "Row 4: invalid latitude". */
   errors: string[];
+}
+
+/**
+ * Lowercased with everything but letters and digits stripped, so
+ * "Delivery Instructions", "delivery_instructions" and
+ * "DeliveryInstructions" all match.
+ */
+function normalizeHeader(header: string): string {
+  return header.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 /** Reads one column by any of several accepted header spellings. */
@@ -28,16 +38,16 @@ function parseCoordinate(value: string | undefined): number | null {
 
 /**
  * Parses a delivery list CSV, the way an export from the pantry's own
- * Google Sheet is expected to look: human-friendly headers (case- and
- * spacing-insensitive), with `name`/`address`/`latitude`/`longitude`
- * required and everything else optional. Invalid rows are skipped and
- * reported rather than aborting the whole import.
+ * Google Sheet is expected to look: human-friendly headers (case-,
+ * spacing- and punctuation-insensitive), with `name`/`address`/`latitude`/
+ * `longitude` required and everything else optional. Invalid rows are
+ * skipped and reported rather than aborting the whole import.
  */
 export function parseDeliveriesCsv(csvText: string): CsvParseResult {
   const parsed = Papa.parse<Record<string, string>>(csvText, {
     header: true,
     skipEmptyLines: true,
-    transformHeader: (header) => header.trim().toLowerCase(),
+    transformHeader: normalizeHeader,
   });
 
   const deliveries: Delivery[] = [];
@@ -66,9 +76,22 @@ export function parseDeliveriesCsv(csvText: string): CsvParseResult {
       latitude,
       longitude,
     };
-    const phone = readField(row, "phone", "phonenumber");
+    const unit = readField(row, "unit", "apt", "apartment");
+    if (unit) delivery.unit = unit;
+    const phone = readField(row, "phone", "phone1", "phonenumber");
     if (phone) delivery.phone = phone;
-    const language = readField(row, "language", "languagepreference");
+    const altPhone = readField(row, "phone2", "altphone", "alternatephone");
+    if (altPhone) delivery.altPhone = altPhone;
+    const contactMethod = parseContactMethod(
+      readField(row, "callortext", "contactmethod") ?? "",
+    );
+    if (contactMethod) delivery.contactMethod = contactMethod;
+    const language = readField(
+      row,
+      "language",
+      "languages",
+      "languagepreference",
+    );
     if (language) delivery.language = language;
     const instructions = readField(row, "instructions", "deliveryinstructions");
     if (instructions) delivery.deliveryInstructions = instructions;
@@ -79,4 +102,28 @@ export function parseDeliveriesCsv(csvText: string): CsvParseResult {
   });
 
   return { deliveries, errors };
+}
+
+/**
+ * A CSV with every column the importer reads and one example row, for
+ * people to fill in and import back. The example is a real Astoria address
+ * so the file imports as is.
+ */
+export function buildDeliveriesCsvTemplate(): string {
+  return Papa.unparse([
+    {
+      Name: "Example Recipient",
+      Address: "23-10 31st St, Astoria, NY 11105",
+      Unit: "Apt 2B",
+      Latitude: 40.7682,
+      Longitude: -73.9145,
+      Phone: "718-555-0100",
+      "Phone 2": "",
+      "Call or Text?": "Text",
+      Languages: "English, Spanish",
+      "Delivery Instructions": "Ring bell twice",
+      Notes:
+        "Replace this row with your own deliveries. Name, Address, Latitude and Longitude are required.",
+    },
+  ]);
 }
