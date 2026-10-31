@@ -27,6 +27,8 @@ interface DraggableDeliveryMarkerProps {
   onSelect?: () => void;
   /** Shows a "Delete delivery" button in the popup. */
   onDelete?: () => void;
+  /** Shows an "Edit details" button in the popup. */
+  onEdit?: () => void;
   /** Shows a "Move to" picker in the popup, starting at the pin's own
    * route (or "unassigned"). */
   moveTo?: {
@@ -108,6 +110,7 @@ export function DraggableDeliveryMarker({
   onClick,
   onSelect,
   onDelete,
+  onEdit,
   moveTo,
 }: DraggableDeliveryMarkerProps) {
   const icon = useMemo(
@@ -161,6 +164,15 @@ export function DraggableDeliveryMarker({
                 <RouteTargetOptions routes={moveTo.routes} />
               </select>
             </label>
+          )}
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="mr-2 mt-2 rounded border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+            >
+              Edit details
+            </button>
           )}
           {onDelete && (
             <button

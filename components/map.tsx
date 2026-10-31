@@ -11,6 +11,7 @@ import {
 } from "react-leaflet";
 import type { BulkTarget } from "@/components/bulk-assign-bar";
 import { DraggableDeliveryMarker } from "@/components/draggable-delivery-marker";
+import { MapAutoResize } from "@/components/map-auto-resize";
 import { MapClickHandler } from "@/components/map-click-handler";
 import { MapLassoSelect } from "@/components/map-lasso-select";
 import { PantryMarker } from "@/components/pantry-marker";
@@ -45,6 +46,10 @@ interface MapProps {
   /** Clicking a pin brings its row in the sidebar into view. */
   onDeliverySelect: (deliveryId: string) => void;
   onDeliveryRemove: (deliveryId: string) => void;
+  /** Opens the delivery's edit panel from its pin's popup. */
+  onDeliveryEdit: (deliveryId: string) => void;
+  /** The delivery open in the edit panel, kept in view. */
+  editingDelivery: Delivery | null;
   /** The pin popup's "Move to" picker. */
   onDeliveryMoveTo: (deliveryId: string, target: BulkTarget) => void;
   /** The map's own "Move pins" and "Add pins" toggles change settings. */
@@ -81,6 +86,8 @@ export function Map({
   onRouteClick,
   onDeliverySelect,
   onDeliveryRemove,
+  onDeliveryEdit,
+  editingDelivery,
   onDeliveryMoveTo,
   onSettingsChange,
 }: MapProps) {
@@ -258,6 +265,7 @@ export function Map({
           className="brightness-110 grayscale"
         />
 
+        <MapAutoResize keepInView={editingDelivery} />
         <MapClickHandler enabled={addEnabled} onAdd={onDeliveryAdd} />
         <MapLassoSelect
           active={lassoMode}
@@ -359,6 +367,7 @@ export function Map({
                   popupTitle={`${route.name} — Stop ${stop.order}`}
                   onMove={onDeliveryMove}
                   onDelete={() => onDeliveryRemove(stop.delivery.id)}
+                  onEdit={() => onDeliveryEdit(stop.delivery.id)}
                   moveTo={{
                     routes,
                     currentRouteId: route.id,
@@ -389,6 +398,7 @@ export function Map({
             popupTitle="Unassigned"
             onMove={onDeliveryMove}
             onDelete={() => onDeliveryRemove(delivery.id)}
+            onEdit={() => onDeliveryEdit(delivery.id)}
             moveTo={{
               routes,
               currentRouteId: UNASSIGNED_ROUTE_ID,

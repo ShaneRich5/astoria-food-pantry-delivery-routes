@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BulkAssignBar, type BulkTarget } from "@/components/bulk-assign-bar";
 import { CsvImportPanel } from "@/components/csv-import-panel";
-import { DeliveryTable } from "@/components/delivery-table";
+import { DeliveryEditor } from "@/components/delivery-editor";
+import { DeliveryTable, findRouteName } from "@/components/delivery-table";
 import type { DragPayload } from "@/components/route-card";
 import { RoutePanel } from "@/components/route-panel";
 import { SaveToSheetDialog } from "@/components/save-to-sheet-dialog";
@@ -124,6 +125,8 @@ export function Home() {
     nonce: number;
   } | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // The delivery open in the edit panel.
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [hiddenRouteIds, setHiddenRouteIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -715,12 +718,14 @@ export function Home() {
   function handleAddDelivery() {
     const delivery = createEmptyDelivery();
     addDelivery(delivery);
+    setEditingId(delivery.id);
   }
 
   function handleAddDeliveryAt(latitude: number, longitude: number) {
     const delivery = createDeliveryAt(latitude, longitude);
     addDelivery(delivery);
-    setStatus("Added delivery — fill in details in the table below.");
+    setEditingId(delivery.id);
+    setStatus("Added a delivery where you clicked.");
   }
 
   function addDelivery(delivery: Delivery) {
@@ -819,6 +824,7 @@ export function Home() {
   }
 
   function handleRemoveDelivery(deliveryId: string) {
+    if (editingId === deliveryId) setEditingId(null);
     const removed = deliveries.find((d) => d.id === deliveryId);
     history.record();
     const next = removeDelivery(deliveries, routes, unassigned, deliveryId);
@@ -891,6 +897,7 @@ export function Home() {
   }
 
   const showUnassigned = unassigned.length > 0 || routes.length > 0;
+  const editingDelivery = deliveries.find((d) => d.id === editingId);
 
   const hasRoutes = routes.length > 0;
   const generateLabel = generating
@@ -1082,10 +1089,9 @@ export function Home() {
             deliveries={deliveries}
             routes={routes}
             unassigned={unassigned}
-            onUpdate={handleUpdateDelivery}
+            onEdit={setEditingId}
             onAdd={handleAddDelivery}
             onRemove={handleRemoveDelivery}
-            onLookUpAddress={(delivery) => void handleLookUpAddress(delivery)}
           />
         </aside>
 
@@ -1114,11 +1120,24 @@ export function Home() {
               }
               onDeliverySelect={handleDeliverySelect}
               onDeliveryRemove={handleRemoveDelivery}
+              onDeliveryEdit={setEditingId}
+              editingDelivery={editingDelivery ?? null}
               onDeliveryMoveTo={handleMoveDeliveryTo}
               onSettingsChange={handleSettingsChange}
             />
           </div>
         </main>
+
+        {editingDelivery && (
+          <DeliveryEditor
+            delivery={editingDelivery}
+            routeName={findRouteName(editingDelivery.id, routes, unassigned)}
+            onUpdate={handleUpdateDelivery}
+            onRemove={() => handleRemoveDelivery(editingDelivery.id)}
+            onClose={() => setEditingId(null)}
+            onLookUpAddress={() => void handleLookUpAddress(editingDelivery)}
+          />
+        )}
       </div>
     </div>
   );
