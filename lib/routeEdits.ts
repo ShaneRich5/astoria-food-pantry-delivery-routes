@@ -3,7 +3,6 @@ import { haversineMiles, type Coordinates } from "./distance";
 import { uniqueId } from "./ids";
 import { BIKE_MAX_STOPS } from "./grouping";
 import { isAutoRouteName, nextRouteName } from "./routeNames";
-import type { Coordinates } from "./distance";
 import { normalizeRouteStops, shortStopOrder } from "./routing";
 import type { Delivery, Route, RouteStop, RouteType } from "./types";
 
