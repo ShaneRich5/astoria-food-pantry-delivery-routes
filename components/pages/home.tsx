@@ -27,6 +27,7 @@ import {
   removeDelivery,
 } from "@/lib/deliveries";
 import { parseDeliveriesCsv } from "@/lib/csv-deliveries";
+import { lookupAddress } from "@/lib/geocoding/lookupAddress";
 import { GOOGLE_SHEETS_ENABLED } from "@/lib/features";
 import {
   isGoogleConfigured,
@@ -34,7 +35,11 @@ import {
 } from "@/lib/google/googleAuth";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
 import { generateRandomDeliveries } from "@/lib/random-deliveries";
-import { generateRoutes, buildTypeOverridesFromRoutes } from "@/lib/routing";
+import {
+  generateRoutes,
+  buildTypeOverridesFromRoutes,
+  tripMiles,
+} from "@/lib/routing";
 import type { SaveMode } from "@/lib/sheets/saveRoutesToSheet";
 import {
   plannerQuery,
@@ -54,6 +59,7 @@ import {
   createRoute,
   moveDeliveryBetweenGroups,
   moveManyDeliveriesToGroup,
+  reorderRouteStops,
   UNASSIGNED_ROUTE_ID,
   withLockedRoutes,
 } from "@/lib/routeEdits";
@@ -508,6 +514,31 @@ export function Home() {
     );
   }
 
+  function handleAutoOrderRoute(routeId: string) {
+    const route = routes.find((r) => r.id === routeId);
+    if (!route) return;
+    const nextRoutes = reorderRouteStops(routes, routeId, PANTRY);
+    const reordered = nextRoutes.find((r) => r.id === routeId) ?? route;
+    const miles = (r: Route) =>
+      tripMiles(
+        PANTRY,
+        r.stops.map((s) => s.delivery),
+      ).toFixed(2);
+    const unchanged = reordered.stops.every(
+      (s, i) => s.delivery.id === route.stops[i].delivery.id,
+    );
+    if (unchanged) {
+      setStatus(`${route.name} is already in the shortest order found.`);
+      return;
+    }
+    history.record();
+    setRoutes(nextRoutes);
+    persist({ routes: nextRoutes });
+    setStatus(
+      `Reordered ${route.name}: ${miles(route)} → ${miles(reordered)} mi as the crow flies.`,
+    );
+  }
+
   function handleToggleRouteLock(routeId: string) {
     const nextRoutes = routes.map((r) =>
       r.id === routeId ? { ...r, locked: !r.locked } : r,
@@ -559,6 +590,7 @@ export function Home() {
       unassigned,
       deliveryIds,
       toRouteId,
+      PANTRY,
     );
     setRoutes(result.routes);
     setUnassigned(result.unassigned);
@@ -599,6 +631,24 @@ export function Home() {
   }
 
   function handleBulkMove(target: BulkTarget) {
+    moveDeliveriesTo([...selectedIds], target);
+    setSelectedIds(new Set());
+  }
+
+  function handleMoveDeliveryTo(deliveryId: string, target: BulkTarget) {
+    const name =
+      deliveries.find((d) => d.id === deliveryId)?.recipientName ||
+      "The delivery";
+    const where =
+      target.kind === "new"
+        ? `a new ${target.type} group`
+        : (routes.find((r) => r.id === target.routeId)?.name ?? "Unassigned");
+    // Set first, so a bike-route overflow warning from the move wins.
+    setStatus(`Moved ${name} to ${where}.`);
+    moveDeliveriesTo([deliveryId], target);
+  }
+
+  function moveDeliveriesTo(deliveryIds: string[], target: BulkTarget) {
     let baseRoutes = routes;
     let toRouteId: string;
     if (target.kind === "new") {
@@ -609,8 +659,7 @@ export function Home() {
     } else {
       toRouteId = target.routeId;
     }
-    applyGroupMove(baseRoutes, [...selectedIds], toRouteId);
-    setSelectedIds(new Set());
+    applyGroupMove(baseRoutes, deliveryIds, toRouteId);
   }
 
   function handleAssignClick(deliveryId: string) {
@@ -638,6 +687,32 @@ export function Home() {
     setRoutes(next.routes);
     setUnassigned(next.unassigned);
     persist(next);
+  }
+
+  async function handleLookUpAddress(delivery: Delivery) {
+    const address = delivery.address.trim();
+    setStatus(`Looking up ${address}…`);
+    const result = await lookupAddress(address);
+    if (result.status === "error") {
+      setStatus(`Couldn't look up ${address}: ${result.error}`);
+      return;
+    }
+    if (result.status === "not_found") {
+      setStatus(
+        `Couldn't find ${address} near the pantry. Check the spelling, or drag the pin into place.`,
+      );
+      return;
+    }
+    handleUpdateDelivery({
+      ...delivery,
+      latitude: result.latitude,
+      longitude: result.longitude,
+    });
+    setStatus(
+      result.precise
+        ? `Moved the pin to ${result.matched}.`
+        : `Moved the pin to ${result.matched} — only the street matched, so check it's on the right building.`,
+    );
   }
 
   function handleAddDelivery() {
@@ -1006,6 +1081,7 @@ export function Home() {
             onAddRoute={handleAddRoute}
             onMoveDelivery={handleMoveDelivery}
             onReorderStop={handleReorderStop}
+            onAutoOrderRoute={handleAutoOrderRoute}
             onToggleRouteLock={handleToggleRouteLock}
           />
 
@@ -1046,6 +1122,7 @@ export function Home() {
               onDeliveryRemove={handleRemoveDelivery}
               onDeliveryEdit={setEditingId}
               editingDelivery={editingDelivery ?? null}
+              onDeliveryMoveTo={handleMoveDeliveryTo}
               onSettingsChange={handleSettingsChange}
             />
           </div>
@@ -1058,6 +1135,7 @@ export function Home() {
             onUpdate={handleUpdateDelivery}
             onRemove={() => handleRemoveDelivery(editingDelivery.id)}
             onClose={() => setEditingId(null)}
+            onLookUpAddress={() => void handleLookUpAddress(editingDelivery)}
           />
         )}
       </div>

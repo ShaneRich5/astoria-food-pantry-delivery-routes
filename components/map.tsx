@@ -9,12 +9,14 @@ import {
   TileLayer,
   Tooltip,
 } from "react-leaflet";
+import type { BulkTarget } from "@/components/bulk-assign-bar";
 import { DraggableDeliveryMarker } from "@/components/draggable-delivery-marker";
 import { MapAutoResize } from "@/components/map-auto-resize";
 import { MapClickHandler } from "@/components/map-click-handler";
 import { MapLassoSelect } from "@/components/map-lasso-select";
 import { PantryMarker } from "@/components/pantry-marker";
 import { milesToMeters } from "@/lib/distance";
+import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
 import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
 import {
   BIKE_RADIUS_COLOR,
@@ -48,6 +50,8 @@ interface MapProps {
   onDeliveryEdit: (deliveryId: string) => void;
   /** The delivery open in the edit panel, kept in view. */
   editingDelivery: Delivery | null;
+  /** The pin popup's "Move to" picker. */
+  onDeliveryMoveTo: (deliveryId: string, target: BulkTarget) => void;
   /** The map's own "Move pins" and "Add pins" toggles change settings. */
   onSettingsChange: (settings: Settings) => void;
 }
@@ -84,6 +88,7 @@ export function Map({
   onDeliveryRemove,
   onDeliveryEdit,
   editingDelivery,
+  onDeliveryMoveTo,
   onSettingsChange,
 }: MapProps) {
   const [lassoMode, setLassoMode] = useState(false);
@@ -363,6 +368,12 @@ export function Map({
                   onMove={onDeliveryMove}
                   onDelete={() => onDeliveryRemove(stop.delivery.id)}
                   onEdit={() => onDeliveryEdit(stop.delivery.id)}
+                  moveTo={{
+                    routes,
+                    currentRouteId: route.id,
+                    onMove: (target) =>
+                      onDeliveryMoveTo(stop.delivery.id, target),
+                  }}
                   onClick={
                     assigning
                       ? () => onAssignClick(stop.delivery.id)
@@ -388,6 +399,11 @@ export function Map({
             onMove={onDeliveryMove}
             onDelete={() => onDeliveryRemove(delivery.id)}
             onEdit={() => onDeliveryEdit(delivery.id)}
+            moveTo={{
+              routes,
+              currentRouteId: UNASSIGNED_ROUTE_ID,
+              onMove: (target) => onDeliveryMoveTo(delivery.id, target),
+            }}
             onClick={assigning ? () => onAssignClick(delivery.id) : undefined}
             onSelect={() => onDeliverySelect(delivery.id)}
           />

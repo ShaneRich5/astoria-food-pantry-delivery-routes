@@ -24,6 +24,10 @@ export function haversineMiles(a: Coordinates, b: Coordinates): number {
   return 2 * EARTH_RADIUS_MILES * Math.asin(Math.sqrt(h));
 }
 
+export function metersToMiles(meters: number): number {
+  return meters / METERS_PER_MILE;
+}
+
 /** Convert miles to meters for map overlays. */
 export function milesToMeters(miles: number): number {
   return miles * METERS_PER_MILE;

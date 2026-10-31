@@ -10,6 +10,8 @@ interface DeliveryEditorProps {
   onUpdate: (delivery: Delivery) => void;
   onRemove: () => void;
   onClose: () => void;
+  /** Moves the delivery's pin to wherever its address is. */
+  onLookUpAddress: () => void;
 }
 
 const INPUT_CLASS =
@@ -42,6 +44,7 @@ export function DeliveryEditor({
   onUpdate,
   onRemove,
   onClose,
+  onLookUpAddress,
 }: DeliveryEditorProps) {
   const nameInput = useRef<HTMLInputElement>(null);
 
@@ -109,14 +112,27 @@ export function DeliveryEditor({
             className={INPUT_CLASS}
           />
         </Field>
-        <Field label="Address">
-          <input
-            type="text"
-            value={delivery.address}
-            onChange={(e) => updateField("address", e.target.value)}
-            className={INPUT_CLASS}
-          />
-        </Field>
+        <div className="flex items-end gap-2">
+          <div className="flex-1">
+            <Field label="Address">
+              <input
+                type="text"
+                value={delivery.address}
+                onChange={(e) => updateField("address", e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </Field>
+          </div>
+          <button
+            type="button"
+            onClick={onLookUpAddress}
+            disabled={delivery.address.trim() === ""}
+            title="Move the pin to this address"
+            className="rounded border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+          >
+            Look up
+          </button>
+        </div>
         <Field label="Apt / floor / unit">
           <input
             type="text"

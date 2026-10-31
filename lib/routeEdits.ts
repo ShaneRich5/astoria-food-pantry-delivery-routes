@@ -1,8 +1,9 @@
 import { getRouteColor, ROUTE_COLOR_COUNT } from "./colors";
+import { haversineMiles, type Coordinates } from "./distance";
 import { uniqueId } from "./ids";
 import { BIKE_MAX_STOPS } from "./grouping";
 import { isAutoRouteName, nextRouteName } from "./routeNames";
-import { normalizeRouteStops } from "./routing";
+import { normalizeRouteStops, shortStopOrder } from "./routing";
 import type { Delivery, Route, RouteStop, RouteType } from "./types";
 
 export const UNASSIGNED_ROUTE_ID = "unassigned";
@@ -66,6 +67,28 @@ export function changeRouteType(
   return routes.map((r) =>
     r.id === routeId ? { ...r, type: newType, name } : r,
   );
+}
+
+/** Re-sequences one route's stops into a short trip from `start`; which
+ * deliveries are on it doesn't change. */
+export function reorderRouteStops(
+  routes: Route[],
+  routeId: string,
+  start: Coordinates,
+): Route[] {
+  return routes.map((route) => {
+    if (route.id !== routeId) return route;
+    const ordered = shortStopOrder(
+      start,
+      route.stops.map((s) => s.delivery),
+    );
+    return {
+      ...route,
+      stops: normalizeRouteStops(
+        ordered.map((delivery) => ({ delivery, order: 0 })),
+      ),
+    };
+  });
 }
 
 /**
@@ -133,12 +156,43 @@ function removeStopFromRoute(
   return { routes: nextRoutes, stop };
 }
 
-/** Move deliveries (from any route or unassigned) to the end of one group. */
+/**
+ * The gap in a route (0 is before the first stop, `stops.length` after the
+ * last) where visiting `point` adds the least straight-line distance to the
+ * trip out from `start` through every stop.
+ */
+export function cheapestInsertionIndex(
+  stops: RouteStop[],
+  point: Coordinates,
+  start: Coordinates,
+): number {
+  let bestIndex = stops.length;
+  let bestCost = Infinity;
+  for (let i = 0; i <= stops.length; i++) {
+    const previous = i === 0 ? start : stops[i - 1].delivery;
+    const next = stops[i]?.delivery;
+    const cost =
+      haversineMiles(previous, point) +
+      (next ? haversineMiles(point, next) - haversineMiles(previous, next) : 0);
+    if (cost < bestCost) {
+      bestCost = cost;
+      bestIndex = i;
+    }
+  }
+  return bestIndex;
+}
+
+/**
+ * Move deliveries (from any route or unassigned) into one group. Each goes
+ * where it lengthens the route from `start` the least, so a stop picked on
+ * the map doesn't land at the end and need dragging into place.
+ */
 export function moveManyDeliveriesToGroup(
   routes: Route[],
   unassigned: Delivery[],
   deliveryIds: string[],
   toRouteId: string,
+  start: Coordinates,
 ): { routes: Route[]; unassigned: Delivery[] } {
   const ids = new Set(deliveryIds);
   const byId: Record<string, Delivery> = {};
@@ -164,17 +218,15 @@ export function moveManyDeliveriesToGroup(
   }
 
   return {
-    routes: strippedRoutes.map((route) =>
-      route.id === toRouteId
-        ? {
-            ...route,
-            stops: normalizeRouteStops([
-              ...route.stops,
-              ...moving.map((delivery) => ({ delivery, order: 0 })),
-            ]),
-          }
-        : route,
-    ),
+    routes: strippedRoutes.map((route) => {
+      if (route.id !== toRouteId) return route;
+      const stops = [...route.stops];
+      for (const delivery of moving) {
+        const index = cheapestInsertionIndex(stops, delivery, start);
+        stops.splice(index, 0, { delivery, order: 0 });
+      }
+      return { ...route, stops: normalizeRouteStops(stops) };
+    }),
     unassigned: strippedUnassigned,
   };
 }
