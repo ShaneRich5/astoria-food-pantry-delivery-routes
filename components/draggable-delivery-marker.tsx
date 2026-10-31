@@ -22,6 +22,8 @@ interface DraggableDeliveryMarkerProps {
   onSelect?: () => void;
   /** Shows a "Delete delivery" button in the popup. */
   onDelete?: () => void;
+  /** Shows an "Edit details" button in the popup. */
+  onEdit?: () => void;
 }
 
 function createCircleIcon(
@@ -96,6 +98,7 @@ export function DraggableDeliveryMarker({
   onClick,
   onSelect,
   onDelete,
+  onEdit,
 }: DraggableDeliveryMarkerProps) {
   const icon = useMemo(
     () => createCircleIcon(color, size, opacity, draggable, highlighted, label),
@@ -135,6 +138,15 @@ export function DraggableDeliveryMarker({
             title={popupTitle}
             showDragHint={draggable}
           />
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="mr-2 mt-2 rounded border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+            >
+              Edit details
+            </button>
+          )}
           {onDelete && (
             <button
               type="button"

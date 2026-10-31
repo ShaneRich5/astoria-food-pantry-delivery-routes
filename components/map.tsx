@@ -43,6 +43,8 @@ interface MapProps {
   /** Clicking a pin brings its row in the sidebar into view. */
   onDeliverySelect: (deliveryId: string) => void;
   onDeliveryRemove: (deliveryId: string) => void;
+  /** Opens the delivery's edit panel from its pin's popup. */
+  onDeliveryEdit: (deliveryId: string) => void;
 }
 
 function routeOpacity(routeId: string, selectedRouteId: string | null): number {
@@ -67,6 +69,7 @@ export function Map({
   onRouteClick,
   onDeliverySelect,
   onDeliveryRemove,
+  onDeliveryEdit,
 }: MapProps) {
   const [lassoMode, setLassoMode] = useState(false);
 
@@ -316,6 +319,7 @@ export function Map({
                   popupTitle={`${route.name} — Stop ${stop.order}`}
                   onMove={onDeliveryMove}
                   onDelete={() => onDeliveryRemove(stop.delivery.id)}
+                  onEdit={() => onDeliveryEdit(stop.delivery.id)}
                   onClick={
                     assigning
                       ? () => onAssignClick(stop.delivery.id)
@@ -340,6 +344,7 @@ export function Map({
             popupTitle="Unassigned"
             onMove={onDeliveryMove}
             onDelete={() => onDeliveryRemove(delivery.id)}
+            onEdit={() => onDeliveryEdit(delivery.id)}
             onClick={assigning ? () => onAssignClick(delivery.id) : undefined}
             onSelect={() => onDeliverySelect(delivery.id)}
           />
