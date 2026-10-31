@@ -15,6 +15,10 @@ import { SheetIssuesPanel } from "@/components/sheet-issues-panel";
 import { TestDataPanel } from "@/components/test-data-panel";
 import { UnassignedPanel } from "@/components/unassigned-panel";
 import {
+  usePlanHistory,
+  type PlanSnapshot,
+} from "@/components/use-plan-history";
+import {
   applyDeliveryUpdate,
   applySavedRows,
   createDeliveryAt,
@@ -55,6 +59,7 @@ import {
   moveManyDeliveriesToGroup,
   reorderRouteStops,
   UNASSIGNED_ROUTE_ID,
+  withLockedRoutes,
 } from "@/lib/routeEdits";
 import { getDefaultPlannerState, getStorageAdapter } from "@/lib/storage";
 import { PANTRY } from "@/lib/types";
@@ -130,6 +135,7 @@ export function Home() {
   const [sheet, setSheet] = useState<SheetSnapshot | null>(null);
   const [pendingSheetRef, setPendingSheetRef] = useState<SheetRef | null>(null);
   const googleConfigured = isGoogleConfigured();
+  const history = usePlanHistory({ deliveries, routes, unassigned });
 
   useEffect(() => {
     let cancelled = false;
@@ -292,32 +298,47 @@ export function Home() {
 
   function handleGenerate() {
     const isRecompute = routes.length > 0;
+    const locked = routes.filter((r) => r.locked);
     if (isRecompute) {
       const confirmed = window.confirm(
-        "Recompute routes from the current delivery locations? Manual route changes will be replaced.",
+        locked.length > 0
+          ? `Recompute the unlocked routes from the current delivery locations? Manual changes to them will be replaced; the ${locked.length} locked route${locked.length === 1 ? "" : "s"} stay as they are.`
+          : "Recompute routes from the current delivery locations? Manual route changes will be replaced.",
       );
       if (!confirmed) return;
     }
 
+    history.record();
     setGenerating(true);
     setStatus(null);
-    const plan = generateRoutes(deliveries, settings, PANTRY, {
-      includeAllDeliveries: isRecompute,
-      typeOverrides: isRecompute
-        ? buildTypeOverridesFromRoutes(routes)
-        : undefined,
-    });
-    setRoutes(plan.routes);
+    const lockedIds = new Set(
+      locked.flatMap((r) => r.stops.map((s) => s.delivery.id)),
+    );
+    const plan = generateRoutes(
+      deliveries.filter((d) => !lockedIds.has(d.id)),
+      settings,
+      PANTRY,
+      {
+        includeAllDeliveries: isRecompute,
+        typeOverrides: isRecompute
+          ? buildTypeOverridesFromRoutes(routes)
+          : undefined,
+      },
+    );
+    const nextRoutes = withLockedRoutes(locked, plan.routes);
+    setRoutes(nextRoutes);
     setUnassigned(plan.unassigned);
     setSelectedRouteId(null);
     setAssignRouteId(null);
-    persist({ routes: plan.routes, unassigned: plan.unassigned });
+    persist({ routes: nextRoutes, unassigned: plan.unassigned });
     setGenerating(false);
     const verb = isRecompute ? "Recomputed" : "Generated";
     const assignedCount = deliveries.length - plan.unassigned.length;
+    const keptLocked =
+      locked.length > 0 ? `, kept ${locked.length} locked` : "";
     setStatus(
       isRecompute
-        ? `${verb} ${plan.routes.length} routes — all ${assignedCount} deliveries assigned.`
+        ? `${verb} ${plan.routes.length} routes${keptLocked} — all ${assignedCount} deliveries assigned.`
         : `${verb} ${plan.routes.length} routes from ${assignedCount} deliveries (${plan.unassigned.length} unassigned).`,
     );
   }
@@ -325,6 +346,7 @@ export function Home() {
   /** Shows a freshly opened sheet tab, replacing the current plan. */
   function applySheetLoad(loaded: DeliveryLoadResult) {
     const loadedSheet = loaded.sheet ?? null;
+    history.clear();
     setSheet(loadedSheet);
     setPendingSheetRef(null);
     setSheetIssues(loaded.issues);
@@ -462,6 +484,7 @@ export function Home() {
     toRouteId: string,
     toIndex: number,
   ) {
+    history.record();
     const result = moveDeliveryBetweenGroups(
       routes,
       unassigned,
@@ -504,6 +527,7 @@ export function Home() {
       setStatus(`${route.name} is already in the shortest order found.`);
       return;
     }
+    history.record();
     setRoutes(nextRoutes);
     persist({ routes: nextRoutes });
     setStatus(
@@ -511,7 +535,16 @@ export function Home() {
     );
   }
 
+  function handleToggleRouteLock(routeId: string) {
+    const nextRoutes = routes.map((r) =>
+      r.id === routeId ? { ...r, locked: !r.locked } : r,
+    );
+    setRoutes(nextRoutes);
+    persist({ routes: nextRoutes });
+  }
+
   function handleRenameRoute(routeId: string, name: string) {
+    history.record(`rename:${routeId}`);
     const nextRoutes = routes.map((r) =>
       r.id === routeId ? { ...r, name } : r,
     );
@@ -521,6 +554,7 @@ export function Home() {
 
   function handleChangeRouteType(routeId: string, newType: RouteType) {
     const route = routes.find((r) => r.id === routeId);
+    history.record();
     const nextRoutes = changeRouteType(routes, routeId, newType);
     setRoutes(nextRoutes);
     persist({ routes: nextRoutes });
@@ -532,6 +566,7 @@ export function Home() {
   }
 
   function handleAddRoute(type: RouteType) {
+    history.record();
     const route = createRoute(routes, type);
     const nextRoutes = [...routes, route];
     setRoutes(nextRoutes);
@@ -545,6 +580,7 @@ export function Home() {
     deliveryIds: string[],
     toRouteId: string,
   ) {
+    history.record();
     const result = moveManyDeliveriesToGroup(
       baseRoutes,
       unassigned,
@@ -623,6 +659,7 @@ export function Home() {
   }
 
   function handleUpdateDelivery(updated: Delivery) {
+    history.record(`edit:${updated.id}`);
     const next = applyDeliveryUpdate(deliveries, routes, unassigned, updated);
     setDeliveries(next.deliveries);
     setRoutes(next.routes);
@@ -642,6 +679,7 @@ export function Home() {
   }
 
   function addDelivery(delivery: Delivery) {
+    history.record();
     const nextDeliveries = [...deliveries, delivery];
     const nextUnassigned = [...unassigned, delivery];
     setDeliveries(nextDeliveries);
@@ -655,6 +693,7 @@ export function Home() {
     mode: "add" | "replace",
     label: string,
   ) {
+    history.record();
     if (mode === "replace") {
       setDeliveries(incoming);
       setRoutes([]);
@@ -735,6 +774,8 @@ export function Home() {
   }
 
   function handleRemoveDelivery(deliveryId: string) {
+    const removed = deliveries.find((d) => d.id === deliveryId);
+    history.record();
     const next = removeDelivery(deliveries, routes, unassigned, deliveryId);
     setDeliveries(next.deliveries);
     setRoutes(next.routes);
@@ -745,7 +786,59 @@ export function Home() {
       return nextIds;
     });
     persist(next);
+    setStatus(
+      `Removed ${removed?.recipientName || "the delivery"}. Undo brings it back.`,
+    );
   }
+
+  function restoreSnapshot(snapshot: PlanSnapshot, message: string) {
+    setDeliveries(snapshot.deliveries);
+    setRoutes(snapshot.routes);
+    setUnassigned(snapshot.unassigned);
+    setSelectedIds(new Set());
+    setAssignRouteId(null);
+    persist(snapshot);
+    setStatus(message);
+  }
+
+  function handleUndo() {
+    const snapshot = history.undo();
+    if (snapshot) restoreSnapshot(snapshot, "Undid the last change.");
+  }
+
+  function handleRedo() {
+    const snapshot = history.redo();
+    if (snapshot) restoreSnapshot(snapshot, "Redid the change.");
+  }
+
+  // Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or Ctrl+Y) anywhere but in a text box,
+  // where they keep undoing typing. The ref keeps the listener on the
+  // latest handlers without re-adding it every render.
+  const shortcuts = useRef({ undo: handleUndo, redo: handleRedo });
+  useEffect(() => {
+    shortcuts.current = { undo: handleUndo, redo: handleRedo };
+  });
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        shortcuts.current.undo();
+      } else if ((key === "z" && e.shiftKey) || key === "y") {
+        e.preventDefault();
+        shortcuts.current.redo();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   function handleSettingsChange(next: Settings) {
     setSettings(next);
@@ -785,6 +878,26 @@ export function Home() {
           <p className="text-sm text-zinc-500">Delivery Route Planner</p>
         </div>
         <div className="flex items-center gap-3">
+          <div className="flex">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!history.canUndo}
+              title="Undo (Ctrl+Z)"
+              className="rounded-l border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={!history.canRedo}
+              title="Redo (Ctrl+Shift+Z)"
+              className="-ml-px rounded-r border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+            >
+              Redo
+            </button>
+          </div>
           {routes.length > 0 && (
             <Link
               href="/print"
@@ -917,6 +1030,7 @@ export function Home() {
             onMoveDelivery={handleMoveDelivery}
             onReorderStop={handleReorderStop}
             onAutoOrderRoute={handleAutoOrderRoute}
+            onToggleRouteLock={handleToggleRouteLock}
           />
 
           <DeliveryTable
@@ -954,6 +1068,7 @@ export function Home() {
               }
               onDeliverySelect={handleDeliverySelect}
               onDeliveryRemove={handleRemoveDelivery}
+              onSettingsChange={handleSettingsChange}
             />
           </div>
         </main>
