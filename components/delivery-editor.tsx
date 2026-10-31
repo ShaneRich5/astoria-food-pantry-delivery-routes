@@ -31,9 +31,10 @@ function Field({
 }
 
 /**
- * Every field of one delivery, in a panel down the right of the screen so
- * the map stays in view. Edits apply as you type, like the rest of the
- * planner; Esc or Done closes it.
+ * Every field of one delivery. On desktop it docks as a column beside the
+ * map, which narrows to fit, so pins and the map's buttons stay usable;
+ * on smaller screens it covers the page. Edits apply as you type, like the
+ * rest of the planner; Esc or Done closes it.
  */
 export function DeliveryEditor({
   delivery,
@@ -80,7 +81,7 @@ export function DeliveryEditor({
   return (
     <aside
       aria-label="Edit delivery"
-      className="fixed inset-y-0 right-0 z-[1100] flex w-full flex-col border-l border-zinc-200 bg-white shadow-xl sm:w-96"
+      className="fixed inset-0 z-[1100] flex flex-col bg-white lg:static lg:z-auto lg:w-96 lg:shrink-0 lg:rounded-lg lg:border lg:border-zinc-200"
     >
       <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3">
         <div className="min-w-0">

@@ -15,6 +15,11 @@ test("a delivery is edited in its panel and shown in the table", async ({
   await expect(firstRow).toContainText("Renamed Recipient");
   await expect(firstRow).toContainText("Apt 9C");
 
+  // Docked beside the map, not over it: the map's buttons still take clicks.
+  await page
+    .getByRole("button", { name: "Select area" })
+    .click({ trial: true });
+
   await page.keyboard.press("Escape");
   await expect(editor).toBeHidden();
 });
