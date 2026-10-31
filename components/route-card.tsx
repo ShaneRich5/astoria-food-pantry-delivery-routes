@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { dropLineClass, useListDrop } from "@/components/use-list-drop";
 import { VisibilityIcon } from "@/components/visibility-icon";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
+import { formatRouteStats, routeStats } from "@/lib/routeStats";
+import { PANTRY } from "@/lib/types";
 import type { Route, RouteStop, RouteType } from "@/lib/types";
 
 export interface DragPayload {
@@ -57,6 +59,7 @@ export function RouteCard({
   }, [selected]);
 
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const stats = routeStats(route, PANTRY);
 
   function handleDragStart(e: React.DragEvent, stop: RouteStop, index: number) {
     const payload: DragPayload = {
@@ -153,7 +156,19 @@ export function RouteCard({
             : ""}
         </span>
       </div>
-      <div className="flex justify-end border-b border-zinc-100 px-3 py-1">
+      <div className="flex items-center justify-end gap-1 border-b border-zinc-100 px-3 py-1">
+        {stats && (
+          <span
+            title={
+              stats.minutes === null
+                ? "Straight-line distance from the pantry through each stop; the street distance shows once the route's path loads"
+                : `Along the streets from the pantry, ${route.type === "bike" ? "by bike" : "on foot"}`
+            }
+            className="mr-auto text-xs text-zinc-500"
+          >
+            {formatRouteStats(stats)}
+          </span>
+        )}
         <button
           type="button"
           onClick={(e) => {
