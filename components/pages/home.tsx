@@ -50,6 +50,7 @@ import {
   moveDeliveryBetweenGroups,
   moveManyDeliveriesToGroup,
   UNASSIGNED_ROUTE_ID,
+  withLockedRoutes,
 } from "@/lib/routeEdits";
 import { getDefaultPlannerState, getStorageAdapter } from "@/lib/storage";
 import { PANTRY } from "@/lib/types";
@@ -287,32 +288,46 @@ export function Home() {
 
   function handleGenerate() {
     const isRecompute = routes.length > 0;
+    const locked = routes.filter((r) => r.locked);
     if (isRecompute) {
       const confirmed = window.confirm(
-        "Recompute routes from the current delivery locations? Manual route changes will be replaced.",
+        locked.length > 0
+          ? `Recompute the unlocked routes from the current delivery locations? Manual changes to them will be replaced; the ${locked.length} locked route${locked.length === 1 ? "" : "s"} stay as they are.`
+          : "Recompute routes from the current delivery locations? Manual route changes will be replaced.",
       );
       if (!confirmed) return;
     }
 
     setGenerating(true);
     setStatus(null);
-    const plan = generateRoutes(deliveries, settings, PANTRY, {
-      includeAllDeliveries: isRecompute,
-      typeOverrides: isRecompute
-        ? buildTypeOverridesFromRoutes(routes)
-        : undefined,
-    });
-    setRoutes(plan.routes);
+    const lockedIds = new Set(
+      locked.flatMap((r) => r.stops.map((s) => s.delivery.id)),
+    );
+    const plan = generateRoutes(
+      deliveries.filter((d) => !lockedIds.has(d.id)),
+      settings,
+      PANTRY,
+      {
+        includeAllDeliveries: isRecompute,
+        typeOverrides: isRecompute
+          ? buildTypeOverridesFromRoutes(routes)
+          : undefined,
+      },
+    );
+    const nextRoutes = withLockedRoutes(locked, plan.routes);
+    setRoutes(nextRoutes);
     setUnassigned(plan.unassigned);
     setSelectedRouteId(null);
     setAssignRouteId(null);
-    persist({ routes: plan.routes, unassigned: plan.unassigned });
+    persist({ routes: nextRoutes, unassigned: plan.unassigned });
     setGenerating(false);
     const verb = isRecompute ? "Recomputed" : "Generated";
     const assignedCount = deliveries.length - plan.unassigned.length;
+    const keptLocked =
+      locked.length > 0 ? `, kept ${locked.length} locked` : "";
     setStatus(
       isRecompute
-        ? `${verb} ${plan.routes.length} routes — all ${assignedCount} deliveries assigned.`
+        ? `${verb} ${plan.routes.length} routes${keptLocked} — all ${assignedCount} deliveries assigned.`
         : `${verb} ${plan.routes.length} routes from ${assignedCount} deliveries (${plan.unassigned.length} unassigned).`,
     );
   }
@@ -480,6 +495,14 @@ export function Home() {
       routeId,
       toIndex,
     );
+  }
+
+  function handleToggleRouteLock(routeId: string) {
+    const nextRoutes = routes.map((r) =>
+      r.id === routeId ? { ...r, locked: !r.locked } : r,
+    );
+    setRoutes(nextRoutes);
+    persist({ routes: nextRoutes });
   }
 
   function handleRenameRoute(routeId: string, name: string) {
@@ -887,6 +910,7 @@ export function Home() {
             onAddRoute={handleAddRoute}
             onMoveDelivery={handleMoveDelivery}
             onReorderStop={handleReorderStop}
+            onToggleRouteLock={handleToggleRouteLock}
           />
 
           <DeliveryTable
