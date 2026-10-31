@@ -9,11 +9,13 @@ import {
   TileLayer,
   Tooltip,
 } from "react-leaflet";
+import type { BulkTarget } from "@/components/bulk-assign-bar";
 import { DraggableDeliveryMarker } from "@/components/draggable-delivery-marker";
 import { MapClickHandler } from "@/components/map-click-handler";
 import { MapLassoSelect } from "@/components/map-lasso-select";
 import { PantryMarker } from "@/components/pantry-marker";
 import { milesToMeters } from "@/lib/distance";
+import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
 import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
 import {
   BIKE_RADIUS_COLOR,
@@ -43,6 +45,8 @@ interface MapProps {
   /** Clicking a pin brings its row in the sidebar into view. */
   onDeliverySelect: (deliveryId: string) => void;
   onDeliveryRemove: (deliveryId: string) => void;
+  /** The pin popup's "Move to" picker. */
+  onDeliveryMoveTo: (deliveryId: string, target: BulkTarget) => void;
 }
 
 function routeOpacity(routeId: string, selectedRouteId: string | null): number {
@@ -67,6 +71,7 @@ export function Map({
   onRouteClick,
   onDeliverySelect,
   onDeliveryRemove,
+  onDeliveryMoveTo,
 }: MapProps) {
   const [lassoMode, setLassoMode] = useState(false);
 
@@ -316,6 +321,12 @@ export function Map({
                   popupTitle={`${route.name} — Stop ${stop.order}`}
                   onMove={onDeliveryMove}
                   onDelete={() => onDeliveryRemove(stop.delivery.id)}
+                  moveTo={{
+                    routes,
+                    currentRouteId: route.id,
+                    onMove: (target) =>
+                      onDeliveryMoveTo(stop.delivery.id, target),
+                  }}
                   onClick={
                     assigning
                       ? () => onAssignClick(stop.delivery.id)
@@ -340,6 +351,11 @@ export function Map({
             popupTitle="Unassigned"
             onMove={onDeliveryMove}
             onDelete={() => onDeliveryRemove(delivery.id)}
+            moveTo={{
+              routes,
+              currentRouteId: UNASSIGNED_ROUTE_ID,
+              onMove: (target) => onDeliveryMoveTo(delivery.id, target),
+            }}
             onClick={assigning ? () => onAssignClick(delivery.id) : undefined}
             onSelect={() => onDeliverySelect(delivery.id)}
           />

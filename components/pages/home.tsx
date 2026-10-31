@@ -561,6 +561,24 @@ export function Home() {
   }
 
   function handleBulkMove(target: BulkTarget) {
+    moveDeliveriesTo([...selectedIds], target);
+    setSelectedIds(new Set());
+  }
+
+  function handleMoveDeliveryTo(deliveryId: string, target: BulkTarget) {
+    const name =
+      deliveries.find((d) => d.id === deliveryId)?.recipientName ||
+      "The delivery";
+    const where =
+      target.kind === "new"
+        ? `a new ${target.type} group`
+        : (routes.find((r) => r.id === target.routeId)?.name ?? "Unassigned");
+    // Set first, so a bike-route overflow warning from the move wins.
+    setStatus(`Moved ${name} to ${where}.`);
+    moveDeliveriesTo([deliveryId], target);
+  }
+
+  function moveDeliveriesTo(deliveryIds: string[], target: BulkTarget) {
     let baseRoutes = routes;
     let toRouteId: string;
     if (target.kind === "new") {
@@ -571,8 +589,7 @@ export function Home() {
     } else {
       toRouteId = target.routeId;
     }
-    applyGroupMove(baseRoutes, [...selectedIds], toRouteId);
-    setSelectedIds(new Set());
+    applyGroupMove(baseRoutes, deliveryIds, toRouteId);
   }
 
   function handleAssignClick(deliveryId: string) {
@@ -924,6 +941,7 @@ export function Home() {
               }
               onDeliverySelect={handleDeliverySelect}
               onDeliveryRemove={handleRemoveDelivery}
+              onDeliveryMoveTo={handleMoveDeliveryTo}
             />
           </div>
         </main>
