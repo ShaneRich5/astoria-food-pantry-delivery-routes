@@ -11,6 +11,8 @@ const ROUTE_COLORS = [
   "#059669", // emerald
 ];
 
+export const ROUTE_COLOR_COUNT = ROUTE_COLORS.length;
+
 export function getRouteColor(index: number): string {
   return ROUTE_COLORS[index % ROUTE_COLORS.length];
 }

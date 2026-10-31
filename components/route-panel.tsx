@@ -28,6 +28,8 @@ interface RoutePanelProps {
     toIndex: number,
   ) => void;
   onReorderStop: (routeId: string, fromIndex: number, toIndex: number) => void;
+  onAutoOrderRoute: (routeId: string) => void;
+  onToggleRouteLock: (routeId: string) => void;
 }
 
 export function RoutePanel({
@@ -47,6 +49,8 @@ export function RoutePanel({
   onAddRoute,
   onMoveDelivery,
   onReorderStop,
+  onAutoOrderRoute,
+  onToggleRouteLock,
 }: RoutePanelProps) {
   const walkRoutes = routes.filter((r) => r.type === "walk");
   const bikeRoutes = routes.filter((r) => r.type === "bike");
@@ -84,6 +88,8 @@ export function RoutePanel({
             onReorder={(fromIndex, toIndex) =>
               onReorderStop(route.id, fromIndex, toIndex)
             }
+            onAutoOrder={() => onAutoOrderRoute(route.id)}
+            onToggleLock={() => onToggleRouteLock(route.id)}
           />
         ))}
       </div>

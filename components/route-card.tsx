@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { dropLineClass, useListDrop } from "@/components/use-list-drop";
 import { VisibilityIcon } from "@/components/visibility-icon";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
+import { formatRouteStats, routeStats } from "@/lib/routeStats";
+import { PANTRY } from "@/lib/types";
 import type { Route, RouteStop, RouteType } from "@/lib/types";
 
 export interface DragPayload {
@@ -29,6 +31,9 @@ interface RouteCardProps {
   onChangeType: (type: RouteType) => void;
   onDrop: (payload: DragPayload, toIndex: number) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
+  /** Re-sequences every stop into a short trip from the pantry. */
+  onAutoOrder: () => void;
+  onToggleLock: () => void;
 }
 
 export function RouteCard({
@@ -46,6 +51,8 @@ export function RouteCard({
   onChangeType,
   onDrop,
   onReorder,
+  onAutoOrder,
+  onToggleLock,
 }: RouteCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -57,6 +64,7 @@ export function RouteCard({
   }, [selected]);
 
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const stats = routeStats(route, PANTRY);
 
   function handleDragStart(e: React.DragEvent, stop: RouteStop, index: number) {
     const payload: DragPayload = {
@@ -153,7 +161,51 @@ export function RouteCard({
             : ""}
         </span>
       </div>
-      <div className="flex justify-end border-b border-zinc-100 px-3 py-1">
+      <div className="flex items-center justify-end gap-1 border-b border-zinc-100 px-3 py-1">
+        {stats && (
+          <span
+            title={
+              stats.minutes === null
+                ? "Straight-line distance from the pantry through each stop; the street distance shows once the route's path loads"
+                : `Along the streets from the pantry, ${route.type === "bike" ? "by bike" : "on foot"}`
+            }
+            className="mr-auto text-xs text-zinc-500"
+          >
+            {formatRouteStats(stats)}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleLock();
+          }}
+          aria-pressed={route.locked ?? false}
+          title={
+            route.locked
+              ? "Recompute leaves this route alone. Click to unlock."
+              : "Lock this route so Recompute leaves it alone"
+          }
+          className={`rounded px-2 py-0.5 text-xs font-medium ${
+            route.locked
+              ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+              : "text-zinc-600 hover:bg-zinc-100"
+          }`}
+        >
+          {route.locked ? "Locked" : "Lock"}
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onAutoOrder();
+          }}
+          disabled={route.stops.length < 2}
+          title="Put the stops in a short order, starting from the pantry"
+          className="rounded px-2 py-0.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent"
+        >
+          Reorder stops
+        </button>
         <button
           type="button"
           onClick={(e) => {
