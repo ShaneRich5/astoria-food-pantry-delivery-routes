@@ -26,6 +26,7 @@ import {
   removeDelivery,
 } from "@/lib/deliveries";
 import { parseDeliveriesCsv } from "@/lib/csv-deliveries";
+import { lookupAddress } from "@/lib/geocoding/lookupAddress";
 import { GOOGLE_SHEETS_ENABLED } from "@/lib/features";
 import {
   isGoogleConfigured,
@@ -637,6 +638,32 @@ export function Home() {
     persist(next);
   }
 
+  async function handleLookUpAddress(delivery: Delivery) {
+    const address = delivery.address.trim();
+    setStatus(`Looking up ${address}…`);
+    const result = await lookupAddress(address);
+    if (result.status === "error") {
+      setStatus(`Couldn't look up ${address}: ${result.error}`);
+      return;
+    }
+    if (result.status === "not_found") {
+      setStatus(
+        `Couldn't find ${address} near the pantry. Check the spelling, or drag the pin into place.`,
+      );
+      return;
+    }
+    handleUpdateDelivery({
+      ...delivery,
+      latitude: result.latitude,
+      longitude: result.longitude,
+    });
+    setStatus(
+      result.precise
+        ? `Moved the pin to ${result.matched}.`
+        : `Moved the pin to ${result.matched} — only the street matched, so check it's on the right building.`,
+    );
+  }
+
   function handleAddDelivery() {
     const delivery = createEmptyDelivery();
     addDelivery(delivery);
@@ -1009,6 +1036,7 @@ export function Home() {
             onUpdate={handleUpdateDelivery}
             onAdd={handleAddDelivery}
             onRemove={handleRemoveDelivery}
+            onLookUpAddress={(delivery) => void handleLookUpAddress(delivery)}
           />
         </aside>
 

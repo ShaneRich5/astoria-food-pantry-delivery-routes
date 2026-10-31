@@ -9,6 +9,8 @@ interface DeliveryTableProps {
   onUpdate: (delivery: Delivery) => void;
   onAdd: () => void;
   onRemove: (deliveryId: string) => void;
+  /** Moves the delivery's pin to wherever its address is. */
+  onLookUpAddress: (delivery: Delivery) => void;
 }
 
 function findRouteName(
@@ -32,11 +34,13 @@ function DeliveryRow({
   routeName,
   onUpdate,
   onRemove,
+  onLookUpAddress,
 }: {
   delivery: Delivery;
   routeName: string;
   onUpdate: (delivery: Delivery) => void;
   onRemove: () => void;
+  onLookUpAddress: () => void;
 }) {
   function updateField<K extends keyof Delivery>(field: K, value: Delivery[K]) {
     onUpdate({ ...delivery, [field]: value });
@@ -91,13 +95,24 @@ function DeliveryRow({
         />
       </td>
       <td className="px-3 py-2">
-        <input
-          type="text"
-          value={delivery.address}
-          onChange={(e) => updateField("address", e.target.value)}
-          placeholder="Street address"
-          className="w-full min-w-[10rem] rounded border border-zinc-200 px-2 py-1 text-sm"
-        />
+        <div className="flex gap-1">
+          <input
+            type="text"
+            value={delivery.address}
+            onChange={(e) => updateField("address", e.target.value)}
+            placeholder="Street address"
+            className="w-full min-w-[10rem] rounded border border-zinc-200 px-2 py-1 text-sm"
+          />
+          <button
+            type="button"
+            onClick={onLookUpAddress}
+            disabled={delivery.address.trim() === ""}
+            title="Move the pin to this address"
+            className="shrink-0 rounded border border-zinc-200 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-40"
+          >
+            Look up
+          </button>
+        </div>
         <input
           type="text"
           value={delivery.unit ?? ""}
@@ -167,6 +182,7 @@ export function DeliveryTable({
   onUpdate,
   onAdd,
   onRemove,
+  onLookUpAddress,
 }: DeliveryTableProps) {
   return (
     <section className="rounded-lg border border-zinc-200 bg-white">
@@ -199,6 +215,7 @@ export function DeliveryTable({
                 routeName={findRouteName(delivery.id, routes, unassigned)}
                 onUpdate={onUpdate}
                 onRemove={() => onRemove(delivery.id)}
+                onLookUpAddress={() => onLookUpAddress(delivery)}
               />
             ))}
           </tbody>
