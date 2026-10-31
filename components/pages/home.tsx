@@ -1037,6 +1037,7 @@ export function Home() {
               }
               onDeliverySelect={handleDeliverySelect}
               onDeliveryRemove={handleRemoveDelivery}
+              onSettingsChange={handleSettingsChange}
             />
           </div>
         </main>
