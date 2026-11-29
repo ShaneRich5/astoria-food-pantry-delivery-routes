@@ -1,0 +1,148 @@
+import { expect, test } from "@playwright/test";
+import { migratePlannerState } from "../lib/storage/migrate";
+import type { PlannerState } from "../lib/storage";
+import type { Delivery } from "../lib/types";
+import { suggestGroups } from "./helpers";
+
+function delivery(id: string, latitude: number, longitude: number): Delivery {
+  return {
+    id,
+    recipientName: `Recipient ${id}`,
+    address: `${id} Test St`,
+    latitude,
+    longitude,
+  };
+}
+
+const a = delivery("a", 40.767, -73.915);
+const b = delivery("b", 40.768, -73.914);
+const c = delivery("c", 40.769, -73.913);
+
+/** A plan as an earlier version of the planner saved it: no bag counts,
+ * settings from before the newer ones existed. */
+const OLD_SAVE = {
+  deliveries: [a, b, c],
+  routes: [
+    {
+      id: "walk-0",
+      name: "Walker 1",
+      type: "walk",
+      color: "#2563eb",
+      stops: [
+        { delivery: b, order: 1 },
+        { delivery: a, order: 2 },
+      ],
+    },
+  ],
+  unassigned: [c],
+  settings: { walkRadiusMiles: 0.6, bikeRadiusMiles: 2 },
+  deliverySource: "mock",
+};
+
+test("a plan saved by an earlier version loads as it was", async ({ page }) => {
+  await page.addInitScript((saved) => {
+    window.localStorage.setItem("astoria-route-planner", JSON.stringify(saved));
+  }, OLD_SAVE);
+  await page.goto("/");
+
+  await expect(page.getByTestId("total-count")).toHaveText("3");
+  await expect(page.getByTestId("assigned-count")).toHaveText("2");
+  await expect(page.getByTestId("unassigned-count")).toHaveText("1");
+
+  // Same group, same stops, same order: nothing was regrouped.
+  const card = page.locator("[data-route-id='walk-0']");
+  await expect(card.getByLabel("Group name")).toHaveValue("Walker 1");
+  await card.locator("div").first().click();
+  await expect(card.locator("li[data-delivery-id]")).toHaveText([
+    /Recipient b/,
+    /Recipient a/,
+  ]);
+  await expect(card).toContainText("2 stops · 2 bags");
+});
+
+test("migrating a damaged save keeps every delivery exactly once", () => {
+  const state = migratePlannerState({
+    ...OLD_SAVE,
+    // "a" on two groups; "c" missing from both groups and unassigned.
+    routes: [
+      ...OLD_SAVE.routes,
+      {
+        id: "bike-0",
+        name: "Biker 1",
+        type: "bike",
+        color: "",
+        stops: [{ delivery: a, order: 5 }],
+      },
+    ],
+    unassigned: [],
+  } as unknown as PlannerState);
+
+  const ids = [
+    ...state.routes.flatMap((r) => r.stops.map((s) => s.delivery.id)),
+    ...state.unassigned.map((d) => d.id),
+  ];
+  expect(ids.sort()).toEqual(["a", "b", "c"]);
+  expect(state.routes[0].stops.map((s) => s.delivery.id)).toEqual(["b", "a"]);
+  expect(state.routes[1].color).not.toBe("");
+  expect(state.settings.walkRadiusMiles).toBe(0.6);
+  expect(state.settings.groupingMethod).toBe("proximity");
+});
+
+test("totals update as soon as a delivery changes group", async ({ page }) => {
+  await page.goto("/");
+  await suggestGroups(page);
+  const assigned = Number(await page.getByTestId("assigned-count").innerText());
+
+  await page
+    .locator(".leaflet-marker-icon")
+    .filter({ hasText: /^\d+$/ })
+    .first()
+    .click();
+  await page
+    .locator(".leaflet-popup")
+    .getByLabel("Move to")
+    .selectOption("Not in a group");
+
+  await expect(page.getByTestId("assigned-count")).toHaveText(
+    `${assigned - 1}`,
+  );
+  await expect(page.getByTestId("unassigned-count")).toHaveText("1");
+});
+
+test("a group takes any number of stops, with no limit or warning", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await suggestGroups(page);
+  const groups = page.locator("[data-route-id]");
+  const before = await groups.count();
+  // A group of four becomes a bicycle group of four: not split up.
+  const card = groups.filter({ hasText: "4 stops" }).first();
+  await card.locator("div").first().click();
+  await card.getByLabel("How this group travels").selectOption("bike");
+
+  await expect(groups).toHaveCount(before);
+  await expect(card).toContainText("Bicycle · 4 stops");
+  await expect(page.getByText(/max|at most|limit/i)).toHaveCount(0);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the map comes first and the main actions are in reach", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const map = page.locator(".leaflet-container");
+    const create = page.getByRole("button", { name: "Create group" });
+    await expect(map).toBeVisible();
+    await expect(create).toBeVisible();
+    const mapBox = (await map.boundingBox())!;
+    expect(mapBox.width).toBeGreaterThan(300);
+    expect(mapBox.y).toBeLessThan((await create.boundingBox())!.y);
+    // Nothing wider than the screen.
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+  });
+});

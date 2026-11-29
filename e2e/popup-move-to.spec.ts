@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { suggestGroups } from "./helpers";
 
 test("a pin's popup moves it to another route", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /generate routes/i }).click();
-  await expect(page.getByText(/generated \d+ routes/i)).toBeVisible();
+  await suggestGroups(page);
 
   // A stop pin (numbered), not the pantry.
   await page
@@ -16,9 +16,9 @@ test("a pin's popup moves it to another route", async ({ page }) => {
     await popup.locator(".text-sm > div").first().innerText()
   ).trim();
 
-  await popup.getByLabel("Move to").selectOption("Unassigned");
+  await popup.getByLabel("Move to").selectOption("Not in a group");
   await expect(
-    page.getByText(`Moved ${recipient} to Unassigned.`),
+    page.getByText(`Moved ${recipient} to Not in a group.`),
   ).toBeVisible();
 
   // It's now an unassigned (unnumbered) pin; its popup offers the routes.

@@ -10,9 +10,9 @@ interface RoutePanelProps {
   selectedRouteId: string | null;
   assignRouteId: string | null;
   selectedIds: Set<string>;
-  /** A pin just clicked on the map, highlighted in its route. */
+  /** A pin just clicked on the map, highlighted in its group. */
   focusedDeliveryId?: string | null;
-  /** Routes left off the map. */
+  /** Groups left off the map. */
   hiddenRouteIds: Set<string>;
   onToggleSelect: (deliveryId: string) => void;
   onToggleAssign: (routeId: string) => void;
@@ -21,7 +21,6 @@ interface RoutePanelProps {
   onSelectRoute: (routeId: string | null) => void;
   onRenameRoute: (routeId: string, name: string) => void;
   onChangeRouteType: (routeId: string, type: RouteType) => void;
-  onAddRoute: (type: RouteType) => void;
   onMoveDelivery: (
     payload: DragPayload,
     toRouteId: string,
@@ -32,6 +31,7 @@ interface RoutePanelProps {
   onToggleRouteLock: (routeId: string) => void;
 }
 
+/** The organizer's groups: one short card each, opened one at a time. */
 export function RoutePanel({
   routes,
   selectedRouteId,
@@ -46,26 +46,51 @@ export function RoutePanel({
   onSelectRoute,
   onRenameRoute,
   onChangeRouteType,
-  onAddRoute,
   onMoveDelivery,
   onReorderStop,
   onAutoOrderRoute,
   onToggleRouteLock,
 }: RoutePanelProps) {
-  const walkRoutes = routes.filter((r) => r.type === "walk");
-  const bikeRoutes = routes.filter((r) => r.type === "bike");
   const shownCount = routes.filter((r) => !hiddenRouteIds.has(r.id)).length;
-  // Once any route is hidden, the toggle offers to bring them all back.
+  // Once any group is hidden, the toggle offers to bring them all back.
   const someHidden = shownCount < routes.length;
 
-  function renderSection(title: string, sectionRoutes: Route[]) {
-    if (sectionRoutes.length === 0) return null;
-    return (
-      <div className="space-y-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
-          {title}
-        </h3>
-        {sectionRoutes.map((route) => (
+  return (
+    <section aria-label="Groups" className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-zinc-700">
+          Groups ({routes.length})
+          {someHidden && (
+            <span className="ml-1 font-normal text-zinc-400">
+              · {shownCount} on map
+            </span>
+          )}
+        </h2>
+        {routes.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onSetAllVisible(someHidden)}
+            aria-pressed={!someHidden}
+            title={
+              someHidden
+                ? "Show every group on the map"
+                : "Hide every group, then pick the ones to show"
+            }
+            className="flex items-center gap-1 text-xs text-zinc-600 hover:text-zinc-900"
+          >
+            <VisibilityIcon visible={!someHidden} />
+            {someHidden ? "Show all" : "Hide all"}
+          </button>
+        )}
+      </div>
+
+      {routes.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-zinc-300 px-4 py-6 text-center text-sm text-zinc-500">
+          No groups yet. Press <strong>Create group</strong>, then tap pins on
+          the map to put them in it.
+        </p>
+      ) : (
+        routes.map((route) => (
           <RouteCard
             key={route.id}
             route={route}
@@ -91,75 +116,7 @@ export function RoutePanel({
             onAutoOrder={() => onAutoOrderRoute(route.id)}
             onToggleLock={() => onToggleRouteLock(route.id)}
           />
-        ))}
-      </div>
-    );
-  }
-
-  return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
-          Routes ({routes.length})
-          {someHidden && (
-            <span className="ml-1 font-normal normal-case tracking-normal text-zinc-400">
-              · {shownCount} on map
-            </span>
-          )}
-        </h2>
-        <div className="flex items-center gap-2">
-          {routes.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onSetAllVisible(someHidden)}
-              aria-pressed={!someHidden}
-              title={
-                someHidden
-                  ? "Show every route on the map"
-                  : "Hide every route, then pick the ones to show"
-              }
-              className="flex items-center gap-1 text-xs text-zinc-600 hover:text-zinc-900"
-            >
-              <VisibilityIcon visible={!someHidden} />
-              {someHidden ? "Show all" : "Hide all"}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onAddRoute("walk")}
-            className="text-xs text-zinc-600 hover:text-zinc-900"
-          >
-            + Walk
-          </button>
-          <button
-            type="button"
-            onClick={() => onAddRoute("bike")}
-            className="text-xs text-zinc-600 hover:text-zinc-900"
-          >
-            + Bike
-          </button>
-          {selectedRouteId && (
-            <button
-              type="button"
-              onClick={() => onSelectRoute(null)}
-              className="text-xs text-zinc-500 hover:text-zinc-800"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-      </div>
-
-      {routes.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-zinc-300 px-4 py-8 text-center text-sm text-zinc-500">
-          Generate routes, or add a walk/bike group and click pins on the map to
-          fill it.
-        </p>
-      ) : (
-        <>
-          {renderSection("Walking", walkRoutes)}
-          {renderSection("Biking", bikeRoutes)}
-        </>
+        ))
       )}
     </section>
   );

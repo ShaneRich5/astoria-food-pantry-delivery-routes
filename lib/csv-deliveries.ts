@@ -97,6 +97,8 @@ export function parseDeliveriesCsv(csvText: string): CsvParseResult {
     if (instructions) delivery.deliveryInstructions = instructions;
     const notes = readField(row, "notes");
     if (notes) delivery.notes = notes;
+    const bags = Number(readField(row, "bags", "bagcount", "numberofbags"));
+    if (Number.isInteger(bags) && bags > 0) delivery.bags = bags;
 
     deliveries.push(delivery);
   });
@@ -117,6 +119,7 @@ export function buildDeliveriesCsvTemplate(): string {
       Unit: "Apt 2B",
       Latitude: 40.7682,
       Longitude: -73.9145,
+      Bags: 1,
       Phone: "718-555-0100",
       "Phone 2": "",
       "Call or Text?": "Text",

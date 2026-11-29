@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { openMoreTools, suggestGroups } from "./helpers";
 
 test("a delivery is edited in its panel and shown in the table", async ({
   page,
 }) => {
   await page.goto("/");
+  await openMoreTools(page);
   const table = page.locator("table");
   const firstRow = table.locator("tbody tr").first();
   await firstRow.getByRole("button", { name: "Edit" }).click();
@@ -24,9 +26,9 @@ test("a delivery is edited in its panel and shown in the table", async ({
   await expect(editor).toBeHidden();
 });
 
-test("+ Add opens the new delivery in the panel", async ({ page }) => {
+test("Add delivery opens the new delivery in the panel", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add delivery" }).click();
 
   const editor = page.getByRole("complementary", { name: "Edit delivery" });
   await expect(editor.getByLabel("Name")).toBeFocused();
@@ -37,8 +39,7 @@ test("+ Add opens the new delivery in the panel", async ({ page }) => {
 
 test("a pin's popup opens its delivery in the panel", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /generate routes/i }).click();
-  await expect(page.getByText(/generated \d+ routes/i)).toBeVisible();
+  await suggestGroups(page);
 
   await page
     .locator(".leaflet-marker-icon")

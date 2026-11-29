@@ -59,17 +59,17 @@ export function UnassignedPanel({
       className="rounded-lg border border-amber-200 bg-amber-50"
     >
       <div className="border-b border-amber-200 px-3 py-2">
-        <h3 className="text-xs font-semibold uppercase text-amber-800">
-          Unassigned ({deliveries.length})
-        </h3>
-        <p className="mt-0.5 text-xs text-amber-700">
-          Tick deliveries to move them together, or drag them into a route.
+        <h2 className="text-sm font-semibold text-amber-900">
+          Not in a group ({deliveries.length})
+        </h2>
+        <p className="mt-0.5 text-xs text-amber-800">
+          Tick deliveries to move them together, or drag one onto a group.
         </p>
       </div>
 
       {deliveries.length === 0 ? (
         <div className="px-3 py-4 text-center text-xs text-amber-700">
-          Drop deliveries here to unassign
+          Everyone is in a group. Drag a delivery here to take it out.
         </div>
       ) : (
         <ul className="divide-y divide-amber-100">
@@ -113,7 +113,7 @@ export function UnassignedPanel({
             </li>
           ))}
           <li className="px-3 py-2 text-xs text-amber-700">
-            Drop here to unassign
+            Drag a delivery here to take it out of its group
           </li>
         </ul>
       )}

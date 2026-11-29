@@ -1,50 +1,33 @@
 import { getRouteColor, ROUTE_COLOR_COUNT } from "./colors";
 import { haversineMiles, type Coordinates } from "./distance";
 import { uniqueId } from "./ids";
-import { BIKE_MAX_STOPS } from "./grouping";
 import { isAutoRouteName, nextRouteName } from "./routeNames";
 import { normalizeRouteStops, shortStopOrder } from "./routing";
 import type { Delivery, Route, RouteStop, RouteType } from "./types";
 
 export const UNASSIGNED_ROUTE_ID = "unassigned";
 
+/** The first group color no group is using yet (cycling once all are). */
+export function nextFreeColor(routes: Route[]): string {
+  const used = new Set(routes.map((r) => r.color));
+  for (let i = 0; i < ROUTE_COLOR_COUNT; i++) {
+    if (!used.has(getRouteColor(i))) return getRouteColor(i);
+  }
+  return getRouteColor(routes.length);
+}
+
 export function createRoute(routes: Route[], type: RouteType): Route {
   return {
-    id: `${type}-manual-${Date.now()}`,
+    id: uniqueId(`${type}-manual`),
     name: nextRouteName(routes, type),
     type,
-    color: getRouteColor(routes.length),
+    color: nextFreeColor(routes),
     stops: [],
   };
 }
 
-function splitIntoBikeRoutes(
-  stops: RouteStop[],
-  otherRoutes: Route[],
-  originalName: string,
-): Route[] {
-  const chunks: RouteStop[][] = [];
-  for (let i = 0; i < stops.length; i += BIKE_MAX_STOPS) {
-    chunks.push(stops.slice(i, i + BIKE_MAX_STOPS));
-  }
-
-  const result: Route[] = [];
-  for (let index = 0; index < chunks.length; index++) {
-    result.push({
-      id: `bike-split-${Date.now()}-${index}`,
-      name:
-        index === 0 && chunks.length === 1
-          ? originalName
-          : nextRouteName([...otherRoutes, ...result], "bike"),
-      type: "bike",
-      color: getRouteColor(otherRoutes.length + index),
-      stops: normalizeRouteStops(chunks[index]),
-    });
-  }
-  return result;
-}
-
-/** Change a route between walk and bike. Splits into multiple bike routes if needed. */
+/** Changes how a group travels. Its stops stay exactly as they are: there
+ * is no limit on how many stops or bags a group of any kind can take. */
 export function changeRouteType(
   routes: Route[],
   routeId: string,
@@ -54,11 +37,6 @@ export function changeRouteType(
   if (!route || route.type === newType) return routes;
 
   const others = routes.filter((r) => r.id !== routeId);
-
-  if (newType === "bike" && route.stops.length > BIKE_MAX_STOPS) {
-    return [...others, ...splitIntoBikeRoutes(route.stops, others, route.name)];
-  }
-
   // "Walker 3" turned into a bike route becomes the next "Biker N"; names
   // someone typed in stay as they are.
   const name = isAutoRouteName(route.name, route.type)

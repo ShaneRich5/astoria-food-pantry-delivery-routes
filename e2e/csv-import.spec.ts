@@ -1,10 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import { openMoreTools } from "./helpers";
 
 test("the downloaded template imports back as one delivery", async ({
   page,
 }) => {
   await page.goto("/");
+  await openMoreTools(page);
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download template" }).click();
@@ -30,6 +32,7 @@ test("the downloaded template imports back as one delivery", async ({
 
 test("Google Sheets controls are hidden", async ({ page }) => {
   await page.goto("/");
+  await openMoreTools(page);
   await expect(
     page.getByRole("heading", { name: "Import deliveries" }),
   ).toBeVisible();

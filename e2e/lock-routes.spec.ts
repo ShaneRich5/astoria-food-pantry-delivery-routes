@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openFirstGroup, suggestGroups } from "./helpers";
 import { withLockedRoutes } from "../lib/routeEdits";
 import type { Route } from "../lib/types";
 
@@ -26,33 +27,34 @@ test("generated routes don't reuse a locked route's id, name or color", () => {
 
 test("Recompute keeps a locked route's stops in place", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /generate routes/i }).click();
-  await expect(page.getByText(/generated \d+ routes/i)).toBeVisible();
+  await suggestGroups(page);
 
-  // The first route card, its name and its stops.
-  const firstCard = page
-    .locator("aside div.rounded-lg")
-    .filter({ has: page.getByRole("button", { name: "Lock", exact: true }) })
-    .first();
+  // The first group, its name and its stops.
+  const firstCard = await openFirstGroup(page);
+  const id = await firstCard.getAttribute("data-route-id");
   const name = await firstCard.locator("input[type=text]").inputValue();
   const stops = await firstCard.locator("li[data-delivery-id]").allInnerTexts();
   await firstCard.getByRole("button", { name: "Lock", exact: true }).click();
 
-  const lockedCard = page
-    .locator("aside div.rounded-lg")
-    .filter({ has: page.getByRole("button", { name: "Locked", exact: true }) });
-  await expect(lockedCard).toHaveCount(1);
+  const lockedCard = page.locator(`[data-route-id="${id}"]`);
+  await expect(
+    lockedCard.getByRole("button", { name: "Locked", exact: true }),
+  ).toBeVisible();
 
   // Switch grouping so an unlocked plan would likely come out differently.
+  await page.getByText("How it groups (optional)").click();
   await page.getByRole("radio", { name: "Pie slices from the pantry" }).check();
   page.once("dialog", (dialog) => {
-    expect(dialog.message()).toContain("1 locked route stay");
+    expect(dialog.message()).toContain("1 locked group stay");
     void dialog.accept();
   });
-  await page.getByRole("button", { name: /recompute routes/i }).click();
+  await page.getByRole("button", { name: "Suggest groups" }).click();
   await expect(page.getByText(/kept 1 locked/)).toBeVisible();
 
   await expect(lockedCard).toHaveCount(1);
+  if (!(await lockedCard.locator("li[data-delivery-id]").count())) {
+    await lockedCard.locator("div").first().click();
+  }
   await expect(lockedCard.locator("input[type=text]")).toHaveValue(name);
   expect(
     await lockedCard.locator("li[data-delivery-id]").allInnerTexts(),

@@ -133,14 +133,29 @@ export function DeliveryEditor({
             Look up
           </button>
         </div>
-        <Field label="Apt / floor / unit">
-          <input
-            type="text"
-            value={delivery.unit ?? ""}
-            onChange={text("unit")}
-            className={INPUT_CLASS}
-          />
-        </Field>
+        <div className="grid grid-cols-[1fr_6rem] gap-2">
+          <Field label="Apt / floor / unit">
+            <input
+              type="text"
+              value={delivery.unit ?? ""}
+              onChange={text("unit")}
+              className={INPUT_CLASS}
+            />
+          </Field>
+          <Field label="Bags">
+            <input
+              type="number"
+              min={1}
+              step={1}
+              value={delivery.bags ?? 1}
+              onChange={(e) => {
+                const bags = parseInt(e.target.value, 10);
+                updateField("bags", bags > 1 ? bags : undefined);
+              }}
+              className={INPUT_CLASS}
+            />
+          </Field>
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Latitude">
             <input

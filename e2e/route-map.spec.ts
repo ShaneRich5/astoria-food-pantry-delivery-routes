@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { suggestGroups } from "./helpers";
 
 /**
  * Covers two things that are easy to silently break and hard to notice by
@@ -11,10 +12,7 @@ import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /generate routes/i }).click();
-  // Wait for the route list to reflect the generated plan before poking
-  // at the map, rather than an arbitrary sleep.
-  await expect(page.getByText(/generated \d+ routes/i)).toBeVisible();
+  await suggestGroups(page);
 });
 
 test("delivery markers show their stop number, pantry gets its own pin", async ({
@@ -60,7 +58,7 @@ test("clicking a route's name focuses it and dims the others", async ({
   expect(opacities.some((o) => o === "0.25")).toBe(true);
 
   // The card itself should also show its "selected" styling, not just the map.
-  const card = firstNameInput.locator("xpath=ancestor::div[2]");
+  const card = page.locator("[data-route-id]").first();
   await expect(card).toHaveClass(/ring-zinc-300/);
 });
 

@@ -17,6 +17,9 @@ interface DraggableDeliveryMarkerProps {
   opacity: number;
   draggable: boolean;
   highlighted?: boolean;
+  /** Drawn as a white ring in `color` rather than filled: a delivery that
+   * isn't in a group yet. */
+  hollow?: boolean;
   /** Stop order shown inside the pin, e.g. "3" — omit for unassigned. */
   label?: number;
   popupTitle: string;
@@ -45,18 +48,22 @@ function createCircleIcon(
   draggable: boolean,
   highlighted: boolean,
   label: number | undefined,
+  hollow: boolean,
 ): DivIcon {
   const fontSize = Math.max(9, Math.round(size * 0.55));
+  const ring = hollow
+    ? `inset 0 0 0 ${Math.max(3, Math.round(size / 5))}px ${color}, `
+    : "";
   return new DivIcon({
     className: "",
     html: `<div style="
       width: ${size}px;
       height: ${size}px;
       border-radius: 50%;
-      background: ${color};
+      background: ${hollow ? "white" : color};
       opacity: ${highlighted ? 1 : opacity};
       border: ${highlighted ? "3px solid #111827" : "2px solid white"};
-      box-shadow: ${highlighted ? "0 0 0 3px #fde047" : "0 1px 3px rgba(0,0,0,0.35)"};
+      box-shadow: ${ring}${highlighted ? "0 0 0 3px #fde047" : "0 1px 3px rgba(0,0,0,0.35)"};
       cursor: ${draggable ? "grab" : "pointer"};
       display: flex;
       align-items: center;
@@ -104,6 +111,7 @@ export function DraggableDeliveryMarker({
   opacity,
   draggable,
   highlighted = false,
+  hollow = false,
   label,
   popupTitle,
   onMove,
@@ -114,8 +122,17 @@ export function DraggableDeliveryMarker({
   moveTo,
 }: DraggableDeliveryMarkerProps) {
   const icon = useMemo(
-    () => createCircleIcon(color, size, opacity, draggable, highlighted, label),
-    [color, size, opacity, draggable, highlighted, label],
+    () =>
+      createCircleIcon(
+        color,
+        size,
+        opacity,
+        draggable,
+        highlighted,
+        label,
+        hollow,
+      ),
+    [color, size, opacity, draggable, highlighted, label, hollow],
   );
 
   function handleDragEnd(event: LeafletEvent) {
