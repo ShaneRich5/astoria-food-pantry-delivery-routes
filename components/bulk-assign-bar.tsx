@@ -1,36 +1,29 @@
 "use client";
 
 import { useState } from "react";
+import { plural } from "@/lib/planTotals";
 import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
-import type { Route, RouteType } from "@/lib/types";
+import type { Route } from "@/lib/types";
 
+/** Where picked deliveries go: a group (or "unassigned", the
+ * UNASSIGNED_ROUTE_ID), or a new group named in the Create group dialog. */
 export type BulkTarget =
-  { kind: "existing"; routeId: string } | { kind: "new"; type: RouteType };
+  { kind: "existing"; routeId: string } | { kind: "new" };
 
-interface BulkAssignBarProps {
-  count: number;
-  routes: Route[];
-  onMove: (target: BulkTarget) => void;
-  onClear: () => void;
-}
-
-const NEW_WALK = "__new-walk";
-const NEW_BIKE = "__new-bike";
+const NEW_GROUP = "__new-group";
 
 /** Reads a value from <RouteTargetOptions>. */
 export function routeTargetFromValue(value: string): BulkTarget {
-  if (value === NEW_WALK) return { kind: "new", type: "walk" };
-  if (value === NEW_BIKE) return { kind: "new", type: "bike" };
+  if (value === NEW_GROUP) return { kind: "new" };
   return { kind: "existing", routeId: value };
 }
 
-/** Everywhere a delivery can be moved to: a new group, a route, or
- * unassigned. Route options' values are route ids. */
+/** Everywhere a delivery can be moved to: a new group, a group, or out of
+ * every group. Group options' values are group ids. */
 export function RouteTargetOptions({ routes }: { routes: Route[] }) {
   return (
     <>
-      <option value={NEW_WALK}>New walking group</option>
-      <option value={NEW_BIKE}>New bicycle group</option>
+      <option value={NEW_GROUP}>New group…</option>
       {routes.map((r) => (
         <option key={r.id} value={r.id}>
           {r.name} ({r.stops.length})
@@ -41,43 +34,73 @@ export function RouteTargetOptions({ routes }: { routes: Route[] }) {
   );
 }
 
+interface BulkAssignBarProps {
+  count: number;
+  bags: number;
+  routes: Route[];
+  onMove: (target: BulkTarget) => void;
+  onClear: () => void;
+}
+
+/** What to do with the deliveries picked on the map or in the lists. */
 export function BulkAssignBar({
   count,
+  bags,
   routes,
   onMove,
   onClear,
 }: BulkAssignBarProps) {
-  const [target, setTarget] = useState(NEW_WALK);
-
-  function handleMove() {
-    onMove(routeTargetFromValue(target));
-  }
+  const [target, setTarget] = useState(routes[0]?.id ?? UNASSIGNED_ROUTE_ID);
+  // A group deleted since it was picked falls back to the first one.
+  const value =
+    target === UNASSIGNED_ROUTE_ID || routes.some((r) => r.id === target)
+      ? target
+      : (routes[0]?.id ?? UNASSIGNED_ROUTE_ID);
 
   return (
-    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-zinc-900 bg-zinc-900 px-3 py-2 text-sm text-white shadow-lg">
-      <span className="font-medium">{count} selected</span>
-      <span className="text-zinc-400">Move to</span>
-      <select
-        value={target}
-        onChange={(e) => setTarget(e.target.value)}
-        className="min-w-0 flex-1 rounded bg-white px-2 py-1 text-sm text-zinc-900"
-      >
-        <RouteTargetOptions routes={routes} />
-      </select>
+    <section
+      aria-label="Picked deliveries"
+      className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-lg bg-zinc-900 px-3 py-2 text-sm text-white shadow-lg"
+    >
+      <span className="font-medium">
+        {plural(count, "delivery", "deliveries")} picked · {plural(bags, "bag")}
+      </span>
       <button
         type="button"
-        onClick={handleMove}
+        onClick={() => onMove({ kind: "new" })}
         className="rounded bg-white px-3 py-1 font-medium text-zinc-900 hover:bg-zinc-200"
       >
-        Move
+        Create group
       </button>
+      <span className="flex min-w-0 items-center gap-1">
+        <select
+          value={value}
+          onChange={(e) => setTarget(e.target.value)}
+          aria-label="Group to move them to"
+          className="min-w-0 max-w-40 rounded bg-white px-2 py-1 text-sm text-zinc-900"
+        >
+          {routes.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name} ({r.stops.length})
+            </option>
+          ))}
+          <option value={UNASSIGNED_ROUTE_ID}>Not in a group</option>
+        </select>
+        <button
+          type="button"
+          onClick={() => onMove({ kind: "existing", routeId: value })}
+          className="rounded border border-white/40 px-3 py-1 font-medium hover:bg-white/10"
+        >
+          Move
+        </button>
+      </span>
       <button
         type="button"
         onClick={onClear}
-        className="text-zinc-300 hover:text-white"
+        className="ml-auto text-zinc-300 hover:text-white"
       >
         Clear
       </button>
-    </div>
+    </section>
   );
 }

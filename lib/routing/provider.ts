@@ -3,7 +3,7 @@ export interface RoutePoint {
   longitude: number;
 }
 
-export type RoutingProfile = "foot-walking" | "cycling-regular";
+export type RoutingProfile = "foot-walking" | "cycling-regular" | "driving-car";
 
 export interface RouteGeometryResult {
   /** Ordered [lat, lng] pairs following real streets. */

@@ -40,7 +40,14 @@ export interface RouteStop {
   order: number;
 }
 
-export type RouteType = "walk" | "bike";
+/**
+ * How a group travels. "walk" and "bike" are what plans saved before cart
+ * and car groups existed carry, so those values must not change.
+ */
+export type RouteType = "walk" | "cart" | "bike" | "car";
+
+/** Every travel mode, in the order the planner offers them. */
+export const ROUTE_TYPES: RouteType[] = ["walk", "cart", "bike", "car"];
 
 export interface RouteGeometry {
   /** Ordered [lat, lng] pairs following real streets. */
