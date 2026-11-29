@@ -267,3 +267,66 @@ export function moveDeliveryBetweenGroups(
 
   return { routes: nextRoutes, unassigned: nextUnassigned };
 }
+
+/** Which locked group, if any, each locked delivery is on. */
+export function lockedGroupOf(routes: Route[]): Map<string, Route> {
+  const byDelivery = new Map<string, Route>();
+  for (const route of routes) {
+    if (!route.locked) continue;
+    for (const stop of route.stops) byDelivery.set(stop.delivery.id, route);
+  }
+  return byDelivery;
+}
+
+export interface GuardedMove {
+  routes: Route[];
+  unassigned: Delivery[];
+  /** Deliveries that moved. */
+  moved: string[];
+  /** Deliveries left where they were because their group is locked. */
+  keptLocked: { deliveryId: string; route: Route }[];
+  /** Set when the destination itself is locked, so nothing moved. */
+  lockedTarget: Route | null;
+}
+
+/**
+ * moveManyDeliveriesToGroup, except that a locked group is never changed:
+ * deliveries on one stay put, and a locked destination takes nothing.
+ */
+export function moveRespectingLocks(
+  routes: Route[],
+  unassigned: Delivery[],
+  deliveryIds: string[],
+  toRouteId: string,
+  start: Coordinates,
+): GuardedMove {
+  const target = routes.find((r) => r.id === toRouteId) ?? null;
+  if (target?.locked) {
+    return {
+      routes,
+      unassigned,
+      moved: [],
+      keptLocked: [],
+      lockedTarget: target,
+    };
+  }
+  const locked = lockedGroupOf(routes);
+  const keptLocked: GuardedMove["keptLocked"] = [];
+  const moved: string[] = [];
+  for (const id of deliveryIds) {
+    const lockedRoute = locked.get(id);
+    if (lockedRoute && lockedRoute.id !== toRouteId) {
+      keptLocked.push({ deliveryId: id, route: lockedRoute });
+    } else {
+      moved.push(id);
+    }
+  }
+  const result = moveManyDeliveriesToGroup(
+    routes,
+    unassigned,
+    moved,
+    toRouteId,
+    start,
+  );
+  return { ...result, moved, keptLocked, lockedTarget: null };
+}

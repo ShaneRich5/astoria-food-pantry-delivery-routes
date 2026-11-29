@@ -177,7 +177,13 @@ export function RouteCard({
                 e.stopPropagation();
                 onToggleAssign();
               }}
-              className={`rounded px-3 py-1.5 text-xs font-medium ${
+              disabled={route.locked && !assigning}
+              title={
+                route.locked
+                  ? "Locked: unlock this group to change who's in it"
+                  : "Tap pins on the map to add them to this group or take them out"
+              }
+              className={`rounded px-3 py-1.5 text-xs font-medium disabled:opacity-40 ${
                 assigning
                   ? "bg-zinc-900 text-white"
                   : "border border-zinc-300 text-zinc-800 hover:bg-zinc-50"
@@ -219,8 +225,8 @@ export function RouteCard({
               aria-pressed={route.locked ?? false}
               title={
                 route.locked
-                  ? "Locked: suggested groups leave this group alone. Click to unlock."
-                  : "Lock this group so suggested groups leave it alone"
+                  ? "Locked: nobody can be added or taken out, and suggested groups leave it alone. Click to unlock."
+                  : "Lock this group so nobody is added or taken out by mistake"
               }
               className={`rounded px-2 py-1.5 text-xs font-medium ${
                 route.locked
@@ -236,7 +242,11 @@ export function RouteCard({
                 e.stopPropagation();
                 onDelete();
               }}
-              className="rounded px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+              disabled={route.locked}
+              title={
+                route.locked ? "Unlock this group to delete it" : undefined
+              }
+              className="rounded px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-transparent"
             >
               Delete group
             </button>

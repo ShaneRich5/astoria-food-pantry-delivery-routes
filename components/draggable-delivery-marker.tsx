@@ -42,6 +42,7 @@ interface DraggableDeliveryMarkerProps {
 }
 
 function createCircleIcon(
+  deliveryId: string,
   color: string,
   size: number,
   opacity: number,
@@ -56,7 +57,7 @@ function createCircleIcon(
     : "";
   return new DivIcon({
     className: "",
-    html: `<div style="
+    html: `<div data-delivery-id="${deliveryId.replace(/"/g, "")}" style="
       width: ${size}px;
       height: ${size}px;
       border-radius: 50%;
@@ -124,6 +125,7 @@ export function DraggableDeliveryMarker({
   const icon = useMemo(
     () =>
       createCircleIcon(
+        delivery.id,
         color,
         size,
         opacity,
@@ -132,7 +134,7 @@ export function DraggableDeliveryMarker({
         label,
         hollow,
       ),
-    [color, size, opacity, draggable, highlighted, label, hollow],
+    [delivery.id, color, size, opacity, draggable, highlighted, label, hollow],
   );
 
   function handleDragEnd(event: LeafletEvent) {
