@@ -968,7 +968,7 @@ export function Home() {
             Share
           </button>
           {hasRoutes ? (
-            <Link href="/print" className={headerButton}>
+            <Link href="/print/routes" className={headerButton}>
               Print
             </Link>
           ) : (

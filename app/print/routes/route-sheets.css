@@ -1,0 +1,54 @@
+/* Route sheets print on US Letter portrait. A named page keeps this from
+   changing the landscape map sheets at /print, which use the default
+   @page in globals.css. */
+@page route-sheet {
+  size: letter portrait;
+  margin: 0.5in;
+}
+
+.route-sheet {
+  width: 8.5in;
+  max-width: 100%;
+  padding: 0.5in;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+}
+
+@media print {
+  /* Flex layout around the sheets can stop the browser from breaking
+     pages where it should, so print them as plain blocks. */
+  body:has(.route-sheets),
+  .route-sheets,
+  .route-sheets-preview {
+    display: block;
+  }
+
+  .route-sheets-preview {
+    padding: 0;
+    background: #ffffff;
+  }
+
+  .route-sheet {
+    page: route-sheet;
+    width: auto;
+    max-width: none;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  /* Each group starts on a fresh page; no break after the last one, so
+     there's no trailing blank page. */
+  .route-sheet + .route-sheet {
+    break-before: page;
+  }
+
+  /* A stop is never split across two pages. */
+  .route-sheet-row {
+    break-inside: avoid;
+  }
+
+  .route-sheet header {
+    break-after: avoid;
+  }
+}
