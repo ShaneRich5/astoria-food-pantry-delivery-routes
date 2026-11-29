@@ -1,5 +1,5 @@
 import { getRouteColor } from "./colors";
-import { haversineMiles } from "./distance";
+import { haversineMiles, type Coordinates } from "./distance";
 import { groupBiking, groupWalking } from "./grouping";
 import { nameGeneratedRoutes, routeName } from "./routeNames";
 import type {
@@ -64,13 +64,13 @@ export function buildTypeOverridesFromRoutes(
   return overrides;
 }
 
-function orderNearestNeighbor(
-  pantry: Pantry,
-  deliveries: Delivery[],
-): Delivery[] {
-  const remaining = [...deliveries];
-  const ordered: Delivery[] = [];
-  let current: { latitude: number; longitude: number } = pantry;
+function orderNearestNeighbor<T extends Coordinates>(
+  start: Coordinates,
+  points: T[],
+): T[] {
+  const remaining = [...points];
+  const ordered: T[] = [];
+  let current: Coordinates = start;
 
   while (remaining.length > 0) {
     let nearestIndex = 0;
@@ -90,6 +90,90 @@ function orderNearestNeighbor(
   }
 
   return ordered;
+}
+
+/** Straight-line miles from `start` through each point in turn. */
+export function tripMiles(start: Coordinates, points: Coordinates[]): number {
+  let total = 0;
+  let previous = start;
+  for (const point of points) {
+    total += haversineMiles(previous, point);
+    previous = point;
+  }
+  return total;
+}
+
+/** Routes up to this long get the best order by trying every one: at most
+ * 8! orders, and pruning skips most of them. */
+const EXACT_ORDER_MAX_STOPS = 8;
+
+function bestOrderExhaustive<T extends Coordinates>(
+  start: Coordinates,
+  points: T[],
+): T[] {
+  let best = points;
+  let bestMiles = tripMiles(start, points);
+  const used = points.map(() => false);
+  const path: T[] = [];
+
+  function visit(from: Coordinates, miles: number) {
+    if (miles >= bestMiles) return;
+    if (path.length === points.length) {
+      best = [...path];
+      bestMiles = miles;
+      return;
+    }
+    points.forEach((point, i) => {
+      if (used[i]) return;
+      used[i] = true;
+      path.push(point);
+      visit(point, miles + haversineMiles(from, point));
+      path.pop();
+      used[i] = false;
+    });
+  }
+
+  visit(start, 0);
+  return best;
+}
+
+/**
+ * A short order to visit `points` in, setting out from `start`. Small
+ * routes get the shortest order outright; longer ones get nearest neighbor
+ * followed by 2-opt — reverse any run of stops that shortens the trip,
+ * until none does — which undoes the crossings nearest neighbor leaves.
+ */
+export function shortStopOrder<T extends Coordinates>(
+  start: Coordinates,
+  points: T[],
+): T[] {
+  if (points.length <= EXACT_ORDER_MAX_STOPS) {
+    return bestOrderExhaustive(start, points);
+  }
+  const order = orderNearestNeighbor(start, points);
+  const at = (i: number): Coordinates => (i === 0 ? start : order[i - 1]);
+  const n = order.length;
+  let improved = true;
+  while (improved) {
+    improved = false;
+    // Positions 1..n in the trip; 0 is the start, which stays put.
+    for (let i = 1; i < n; i++) {
+      for (let k = i + 1; k <= n; k++) {
+        const before =
+          haversineMiles(at(i - 1), at(i)) +
+          (k < n ? haversineMiles(at(k), at(k + 1)) : 0);
+        const after =
+          haversineMiles(at(i - 1), at(k)) +
+          (k < n ? haversineMiles(at(i), at(k + 1)) : 0);
+        if (after < before - 1e-9) {
+          const reversed = order.slice(i - 1, k).reverse();
+          order.splice(i - 1, k - i + 1, ...reversed);
+          improved = true;
+        }
+      }
+    }
+  }
+  return order;
 }
 
 function stripMeta(delivery: DeliveryWithMeta): Delivery {

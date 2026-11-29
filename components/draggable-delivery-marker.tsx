@@ -3,7 +3,12 @@
 import { DivIcon, type LeafletEvent } from "leaflet";
 import { useMemo } from "react";
 import { Marker, Popup, Tooltip } from "react-leaflet";
-import type { Delivery } from "@/lib/types";
+import {
+  RouteTargetOptions,
+  routeTargetFromValue,
+  type BulkTarget,
+} from "@/components/bulk-assign-bar";
+import type { Delivery, Route } from "@/lib/types";
 
 interface DraggableDeliveryMarkerProps {
   delivery: Delivery;
@@ -22,6 +27,15 @@ interface DraggableDeliveryMarkerProps {
   onSelect?: () => void;
   /** Shows a "Delete delivery" button in the popup. */
   onDelete?: () => void;
+  /** Shows an "Edit details" button in the popup. */
+  onEdit?: () => void;
+  /** Shows a "Move to" picker in the popup, starting at the pin's own
+   * route (or "unassigned"). */
+  moveTo?: {
+    routes: Route[];
+    currentRouteId: string;
+    onMove: (target: BulkTarget) => void;
+  };
 }
 
 function createCircleIcon(
@@ -96,6 +110,8 @@ export function DraggableDeliveryMarker({
   onClick,
   onSelect,
   onDelete,
+  onEdit,
+  moveTo,
 }: DraggableDeliveryMarkerProps) {
   const icon = useMemo(
     () => createCircleIcon(color, size, opacity, draggable, highlighted, label),
@@ -135,6 +151,29 @@ export function DraggableDeliveryMarker({
             title={popupTitle}
             showDragHint={draggable}
           />
+          {moveTo && (
+            <label className="mt-2 block text-xs text-zinc-600">
+              Move to
+              <select
+                value={moveTo.currentRouteId}
+                onChange={(e) =>
+                  moveTo.onMove(routeTargetFromValue(e.target.value))
+                }
+                className="mt-0.5 block w-full rounded border border-zinc-300 bg-white px-1 py-0.5 text-xs text-zinc-900"
+              >
+                <RouteTargetOptions routes={moveTo.routes} />
+              </select>
+            </label>
+          )}
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="mr-2 mt-2 rounded border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+            >
+              Edit details
+            </button>
+          )}
           {onDelete && (
             <button
               type="button"

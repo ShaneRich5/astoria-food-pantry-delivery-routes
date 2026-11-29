@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BulkAssignBar, type BulkTarget } from "@/components/bulk-assign-bar";
 import { CsvImportPanel } from "@/components/csv-import-panel";
-import { DeliveryTable } from "@/components/delivery-table";
+import { DeliveryEditor } from "@/components/delivery-editor";
+import { DeliveryTable, findRouteName } from "@/components/delivery-table";
 import type { DragPayload } from "@/components/route-card";
 import { RoutePanel } from "@/components/route-panel";
 import { SaveToSheetDialog } from "@/components/save-to-sheet-dialog";
@@ -34,7 +35,11 @@ import {
 } from "@/lib/google/googleAuth";
 import { BIKE_MAX_STOPS } from "@/lib/grouping";
 import { generateRandomDeliveries } from "@/lib/random-deliveries";
-import { generateRoutes, buildTypeOverridesFromRoutes } from "@/lib/routing";
+import {
+  generateRoutes,
+  buildTypeOverridesFromRoutes,
+  tripMiles,
+} from "@/lib/routing";
 import type { SaveMode } from "@/lib/sheets/saveRoutesToSheet";
 import {
   plannerQuery,
@@ -54,6 +59,7 @@ import {
   createRoute,
   moveDeliveryBetweenGroups,
   moveManyDeliveriesToGroup,
+  reorderRouteStops,
   UNASSIGNED_ROUTE_ID,
   withLockedRoutes,
 } from "@/lib/routeEdits";
@@ -119,6 +125,8 @@ export function Home() {
     nonce: number;
   } | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // The delivery open in the edit panel.
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [hiddenRouteIds, setHiddenRouteIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -506,6 +514,31 @@ export function Home() {
     );
   }
 
+  function handleAutoOrderRoute(routeId: string) {
+    const route = routes.find((r) => r.id === routeId);
+    if (!route) return;
+    const nextRoutes = reorderRouteStops(routes, routeId, PANTRY);
+    const reordered = nextRoutes.find((r) => r.id === routeId) ?? route;
+    const miles = (r: Route) =>
+      tripMiles(
+        PANTRY,
+        r.stops.map((s) => s.delivery),
+      ).toFixed(2);
+    const unchanged = reordered.stops.every(
+      (s, i) => s.delivery.id === route.stops[i].delivery.id,
+    );
+    if (unchanged) {
+      setStatus(`${route.name} is already in the shortest order found.`);
+      return;
+    }
+    history.record();
+    setRoutes(nextRoutes);
+    persist({ routes: nextRoutes });
+    setStatus(
+      `Reordered ${route.name}: ${miles(route)} → ${miles(reordered)} mi as the crow flies.`,
+    );
+  }
+
   function handleToggleRouteLock(routeId: string) {
     const nextRoutes = routes.map((r) =>
       r.id === routeId ? { ...r, locked: !r.locked } : r,
@@ -557,6 +590,7 @@ export function Home() {
       unassigned,
       deliveryIds,
       toRouteId,
+      PANTRY,
     );
     setRoutes(result.routes);
     setUnassigned(result.unassigned);
@@ -597,6 +631,24 @@ export function Home() {
   }
 
   function handleBulkMove(target: BulkTarget) {
+    moveDeliveriesTo([...selectedIds], target);
+    setSelectedIds(new Set());
+  }
+
+  function handleMoveDeliveryTo(deliveryId: string, target: BulkTarget) {
+    const name =
+      deliveries.find((d) => d.id === deliveryId)?.recipientName ||
+      "The delivery";
+    const where =
+      target.kind === "new"
+        ? `a new ${target.type} group`
+        : (routes.find((r) => r.id === target.routeId)?.name ?? "Unassigned");
+    // Set first, so a bike-route overflow warning from the move wins.
+    setStatus(`Moved ${name} to ${where}.`);
+    moveDeliveriesTo([deliveryId], target);
+  }
+
+  function moveDeliveriesTo(deliveryIds: string[], target: BulkTarget) {
     let baseRoutes = routes;
     let toRouteId: string;
     if (target.kind === "new") {
@@ -607,8 +659,7 @@ export function Home() {
     } else {
       toRouteId = target.routeId;
     }
-    applyGroupMove(baseRoutes, [...selectedIds], toRouteId);
-    setSelectedIds(new Set());
+    applyGroupMove(baseRoutes, deliveryIds, toRouteId);
   }
 
   function handleAssignClick(deliveryId: string) {
@@ -667,12 +718,14 @@ export function Home() {
   function handleAddDelivery() {
     const delivery = createEmptyDelivery();
     addDelivery(delivery);
+    setEditingId(delivery.id);
   }
 
   function handleAddDeliveryAt(latitude: number, longitude: number) {
     const delivery = createDeliveryAt(latitude, longitude);
     addDelivery(delivery);
-    setStatus("Added delivery — fill in details in the table below.");
+    setEditingId(delivery.id);
+    setStatus("Added a delivery where you clicked.");
   }
 
   function addDelivery(delivery: Delivery) {
@@ -771,6 +824,7 @@ export function Home() {
   }
 
   function handleRemoveDelivery(deliveryId: string) {
+    if (editingId === deliveryId) setEditingId(null);
     const removed = deliveries.find((d) => d.id === deliveryId);
     history.record();
     const next = removeDelivery(deliveries, routes, unassigned, deliveryId);
@@ -843,6 +897,7 @@ export function Home() {
   }
 
   const showUnassigned = unassigned.length > 0 || routes.length > 0;
+  const editingDelivery = deliveries.find((d) => d.id === editingId);
 
   const hasRoutes = routes.length > 0;
   const generateLabel = generating
@@ -1026,6 +1081,7 @@ export function Home() {
             onAddRoute={handleAddRoute}
             onMoveDelivery={handleMoveDelivery}
             onReorderStop={handleReorderStop}
+            onAutoOrderRoute={handleAutoOrderRoute}
             onToggleRouteLock={handleToggleRouteLock}
           />
 
@@ -1033,10 +1089,9 @@ export function Home() {
             deliveries={deliveries}
             routes={routes}
             unassigned={unassigned}
-            onUpdate={handleUpdateDelivery}
+            onEdit={setEditingId}
             onAdd={handleAddDelivery}
             onRemove={handleRemoveDelivery}
-            onLookUpAddress={(delivery) => void handleLookUpAddress(delivery)}
           />
         </aside>
 
@@ -1065,10 +1120,24 @@ export function Home() {
               }
               onDeliverySelect={handleDeliverySelect}
               onDeliveryRemove={handleRemoveDelivery}
+              onDeliveryEdit={setEditingId}
+              editingDelivery={editingDelivery ?? null}
+              onDeliveryMoveTo={handleMoveDeliveryTo}
               onSettingsChange={handleSettingsChange}
             />
           </div>
         </main>
+
+        {editingDelivery && (
+          <DeliveryEditor
+            delivery={editingDelivery}
+            routeName={findRouteName(editingDelivery.id, routes, unassigned)}
+            onUpdate={handleUpdateDelivery}
+            onRemove={() => handleRemoveDelivery(editingDelivery.id)}
+            onClose={() => setEditingId(null)}
+            onLookUpAddress={() => void handleLookUpAddress(editingDelivery)}
+          />
+        )}
       </div>
     </div>
   );

@@ -17,6 +17,30 @@ interface BulkAssignBarProps {
 const NEW_WALK = "__new-walk";
 const NEW_BIKE = "__new-bike";
 
+/** Reads a value from <RouteTargetOptions>. */
+export function routeTargetFromValue(value: string): BulkTarget {
+  if (value === NEW_WALK) return { kind: "new", type: "walk" };
+  if (value === NEW_BIKE) return { kind: "new", type: "bike" };
+  return { kind: "existing", routeId: value };
+}
+
+/** Everywhere a delivery can be moved to: a new group, a route, or
+ * unassigned. Route options' values are route ids. */
+export function RouteTargetOptions({ routes }: { routes: Route[] }) {
+  return (
+    <>
+      <option value={NEW_WALK}>New walk group</option>
+      <option value={NEW_BIKE}>New bike group</option>
+      {routes.map((r) => (
+        <option key={r.id} value={r.id}>
+          {r.name} ({r.stops.length})
+        </option>
+      ))}
+      <option value={UNASSIGNED_ROUTE_ID}>Unassigned</option>
+    </>
+  );
+}
+
 export function BulkAssignBar({
   count,
   routes,
@@ -26,9 +50,7 @@ export function BulkAssignBar({
   const [target, setTarget] = useState(NEW_WALK);
 
   function handleMove() {
-    if (target === NEW_WALK) onMove({ kind: "new", type: "walk" });
-    else if (target === NEW_BIKE) onMove({ kind: "new", type: "bike" });
-    else onMove({ kind: "existing", routeId: target });
+    onMove(routeTargetFromValue(target));
   }
 
   return (
@@ -40,14 +62,7 @@ export function BulkAssignBar({
         onChange={(e) => setTarget(e.target.value)}
         className="min-w-0 flex-1 rounded bg-white px-2 py-1 text-sm text-zinc-900"
       >
-        <option value={NEW_WALK}>New walk group</option>
-        <option value={NEW_BIKE}>New bike group</option>
-        {routes.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.name} ({r.stops.length})
-          </option>
-        ))}
-        <option value={UNASSIGNED_ROUTE_ID}>Unassigned</option>
+        <RouteTargetOptions routes={routes} />
       </select>
       <button
         type="button"
