@@ -30,6 +30,9 @@ interface RoutePanelProps {
   onAutoOrderRoute: (routeId: string) => void;
   onToggleRouteLock: (routeId: string) => void;
   onDeleteRoute: (routeId: string) => void;
+  /** Groups whose street directions didn't load, and why. */
+  directionsTrouble: Record<string, { reason: string; detail?: string }>;
+  onRetryDirections: (routeId: string) => void;
 }
 
 /** The organizer's groups: one short card each, opened one at a time. */
@@ -52,6 +55,8 @@ export function RoutePanel({
   onAutoOrderRoute,
   onToggleRouteLock,
   onDeleteRoute,
+  directionsTrouble,
+  onRetryDirections,
 }: RoutePanelProps) {
   const shownCount = routes.filter((r) => !hiddenRouteIds.has(r.id)).length;
   // Once any group is hidden, the toggle offers to bring them all back.
@@ -118,6 +123,8 @@ export function RoutePanel({
             onAutoOrder={() => onAutoOrderRoute(route.id)}
             onToggleLock={() => onToggleRouteLock(route.id)}
             onDelete={() => onDeleteRoute(route.id)}
+            directionsTrouble={directionsTrouble[route.id]}
+            onRetryDirections={() => onRetryDirections(route.id)}
           />
         ))
       )}

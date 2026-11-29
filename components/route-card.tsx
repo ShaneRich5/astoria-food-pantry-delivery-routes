@@ -38,6 +38,9 @@ interface RouteCardProps {
   onToggleLock: () => void;
   /** Deletes the group; its deliveries go back to not being in one. */
   onDelete: () => void;
+  /** Set when the group's street directions didn't load. */
+  directionsTrouble?: { reason: string; detail?: string };
+  onRetryDirections: () => void;
 }
 
 export function RouteCard({
@@ -58,6 +61,8 @@ export function RouteCard({
   onAutoOrder,
   onToggleLock,
   onDelete,
+  directionsTrouble,
+  onRetryDirections,
 }: RouteCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -211,10 +216,10 @@ export function RouteCard({
                 onAutoOrder();
               }}
               disabled={route.stops.length < 2}
-              title="Put the stops in a short order, starting from the pantry. Which stops are in the group doesn't change."
+              title="Put the stops in a short order, starting from the pantry. Only the order changes: nobody joins or leaves the group."
               className="rounded px-2 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent"
             >
-              Reorder stops
+              Suggest stop order
             </button>
             <button
               type="button"
@@ -264,6 +269,30 @@ export function RouteCard({
             )}
           </div>
 
+          {directionsTrouble && (
+            <div
+              role="note"
+              title={directionsTrouble.detail}
+              className="flex items-start gap-2 border-t border-amber-100 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            >
+              <span className="flex-1">
+                Street directions didn&apos;t load: {directionsTrouble.reason}.
+                The distance shown is a straight-line estimate. The group and
+                its stop order are unchanged.
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRetryDirections();
+                }}
+                className="shrink-0 rounded border border-amber-300 px-2 py-0.5 font-medium hover:bg-amber-100"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
           <ul className="divide-y divide-zinc-50 border-t border-zinc-100">
             {route.stops.map((stop, index) => (
               <li
@@ -310,6 +339,34 @@ export function RouteCard({
                       ` · ${bagsFor(stop.delivery)} bags`}
                   </div>
                 </div>
+                <span className="ml-auto flex shrink-0 flex-col">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onReorder(index, index - 1);
+                    }}
+                    disabled={index === 0}
+                    aria-label={`Move ${stop.delivery.recipientName || "stop"} earlier`}
+                    title="Earlier in the order"
+                    className="rounded px-1 leading-4 text-zinc-500 hover:bg-zinc-100 disabled:opacity-25"
+                  >
+                    ▲
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onReorder(index, index + 2);
+                    }}
+                    disabled={index === route.stops.length - 1}
+                    aria-label={`Move ${stop.delivery.recipientName || "stop"} later`}
+                    title="Later in the order"
+                    className="rounded px-1 leading-4 text-zinc-500 hover:bg-zinc-100 disabled:opacity-25"
+                  >
+                    ▼
+                  </button>
+                </span>
                 {stop.delivery.pantryRoute && (
                   <span
                     title="Route on the pantry's current printed sheets"

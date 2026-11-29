@@ -18,7 +18,7 @@ export async function suggestGroups(page: Page) {
   const accept = (dialog: Dialog) => void dialog.accept();
   page.on("dialog", accept);
   await page.getByRole("button", { name: "Suggest groups" }).click();
-  await expect(page.getByText(/^Suggested \d+ groups/)).toBeVisible();
+  await expect(page.getByText(/^Suggested \d+ new groups?/)).toBeVisible();
   page.off("dialog", accept);
 }
 
