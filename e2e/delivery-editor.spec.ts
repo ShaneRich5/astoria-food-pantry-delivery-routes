@@ -19,7 +19,7 @@ test("a delivery is edited in its panel and shown in the table", async ({
 
   // Docked beside the map, not over it: the map's buttons still take clicks.
   await page
-    .getByRole("button", { name: "Select area" })
+    .getByRole("button", { name: "Select", exact: true })
     .click({ trial: true });
 
   await page.keyboard.press("Escape");

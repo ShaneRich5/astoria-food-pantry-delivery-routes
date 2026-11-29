@@ -1,3 +1,4 @@
+import { ROUTE_TYPE_LABEL } from "@/lib/routeNames";
 import type { Pantry, Route } from "@/lib/types";
 
 export type MapImageState =
@@ -26,7 +27,7 @@ function formatDuration(seconds: number): string {
 }
 
 export function RouteMapPage({ route, pantry, mapImage }: RouteMapPageProps) {
-  const mode = route.type === "bike" ? "Bicycle" : "Walk";
+  const mode = ROUTE_TYPE_LABEL[route.type];
   const lastStop = route.stops.at(-1);
   const destination =
     lastStop?.delivery.address || `stop ${route.stops.length}`;

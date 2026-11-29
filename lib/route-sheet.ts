@@ -11,7 +11,7 @@ export interface RouteSheet {
   id: string;
   name: string;
   type: RouteType;
-  /** "Walk" or "Bike". */
+  /** "Walk", "Cart", "Bike" or "Car". */
   modeLabel: string;
   color: string;
   stopCount: number;
@@ -47,7 +47,9 @@ export const BAGS_PER_DELIVERY = 1;
 
 export const MODE_LABELS: Record<RouteType, string> = {
   walk: "Walk",
+  cart: "Cart",
   bike: "Bike",
+  car: "Car",
 };
 
 export const CONTACT_LABELS: Record<ContactMethod, string> = {

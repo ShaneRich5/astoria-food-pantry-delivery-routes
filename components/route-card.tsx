@@ -7,6 +7,7 @@ import { bagsFor, plural, routeBags } from "@/lib/planTotals";
 import { formatRouteStats, routeStats } from "@/lib/routeStats";
 import { ROUTE_TYPE_LABEL } from "@/lib/routeNames";
 import { PANTRY } from "@/lib/types";
+import { ROUTE_TYPES } from "@/lib/types";
 import type { Route, RouteStop, RouteType } from "@/lib/types";
 
 export interface DragPayload {
@@ -35,6 +36,8 @@ interface RouteCardProps {
   /** Re-sequences every stop into a short trip from the pantry. */
   onAutoOrder: () => void;
   onToggleLock: () => void;
+  /** Deletes the group; its deliveries go back to not being in one. */
+  onDelete: () => void;
 }
 
 export function RouteCard({
@@ -54,6 +57,7 @@ export function RouteCard({
   onReorder,
   onAutoOrder,
   onToggleLock,
+  onDelete,
 }: RouteCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -188,8 +192,11 @@ export function RouteCard({
               aria-label="How this group travels"
               className="rounded border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-700"
             >
-              <option value="walk">Walking</option>
-              <option value="bike">Bicycle</option>
+              {ROUTE_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {ROUTE_TYPE_LABEL[type]}
+                </option>
+              ))}
             </select>
             <button
               type="button"
@@ -223,12 +230,22 @@ export function RouteCard({
             >
               {route.locked ? "Locked" : "Lock"}
             </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              className="rounded px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+            >
+              Delete group
+            </button>
             {stats && (
               <span
                 title={
                   stats.minutes === null
                     ? "Straight-line distance from the pantry through each stop; the street distance shows once directions load"
-                    : `Along the streets from the pantry, ${route.type === "bike" ? "by bicycle" : "on foot"}`
+                    : `Along the streets from the pantry, ${ROUTE_TYPE_LABEL[route.type].toLowerCase()} directions`
                 }
                 className="ml-auto text-xs text-zinc-500"
               >

@@ -1,6 +1,19 @@
-import type { Pantry, Route, RouteGeometry } from "@/lib/types";
+import type { Pantry, Route, RouteGeometry, RouteType } from "@/lib/types";
 import { stopSignature } from "./geometryCache";
 import type { RoutingProfile } from "./provider";
+
+/** Street directions for each way a group travels. A cart goes where
+ * people walk. */
+export function routingProfile(type: RouteType): RoutingProfile {
+  switch (type) {
+    case "bike":
+      return "cycling-regular";
+    case "car":
+      return "driving-car";
+    default:
+      return "foot-walking";
+  }
+}
 
 /** Client-side call to the /api/route-geometry proxy. Returns null on failure. */
 export async function fetchRouteGeometry(
@@ -9,8 +22,7 @@ export async function fetchRouteGeometry(
 ): Promise<RouteGeometry | null> {
   if (route.stops.length === 0) return null;
 
-  const profile: RoutingProfile =
-    route.type === "bike" ? "cycling-regular" : "foot-walking";
+  const profile = routingProfile(route.type);
   const points = [
     { latitude: pantry.latitude, longitude: pantry.longitude },
     ...route.stops.map((s) => ({

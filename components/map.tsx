@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { DomEvent } from "leaflet";
 import {
   Circle,
@@ -13,14 +13,24 @@ import type { BulkTarget } from "@/components/bulk-assign-bar";
 import { DraggableDeliveryMarker } from "@/components/draggable-delivery-marker";
 import { MapAutoResize } from "@/components/map-auto-resize";
 import { MapClickHandler } from "@/components/map-click-handler";
-import { MapLassoSelect } from "@/components/map-lasso-select";
+import {
+  MapSelectionTools,
+  type SelectionTool,
+} from "@/components/map-selection-tools";
 import { PantryMarker } from "@/components/pantry-marker";
 import { RadiusGuidesControl } from "@/components/radius-guides-control";
-import { milesToMeters } from "@/lib/distance";
-import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
-import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
+import { StackMarker } from "@/components/stack-marker";
 import { UNASSIGNED_COLOR } from "@/lib/colors";
+import { milesToMeters } from "@/lib/distance";
 import { shownGuides } from "@/lib/radiusGuides";
+import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
+import {
+  idsInPolygon,
+  stackPins,
+  type LatLngTuple,
+  type PinStack,
+} from "@/lib/selection";
+import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
 import "leaflet/dist/leaflet.css";
 
 interface MapProps {
@@ -28,32 +38,55 @@ interface MapProps {
   routes: Route[];
   unassigned: Delivery[];
   selectedRouteId: string | null;
-  /** Routes left off the map. */
+  /** Groups left off the map. */
   hiddenRouteIds: Set<string>;
   settings: Settings;
   selectedIds: Set<string>;
-  /** Route in "add from map" mode; clicking pins moves them into it. */
+  /** The group in Edit pins mode; tapping pins moves them in or out. */
   assignRoute: Route | null;
-  onDeliveryMove: (delivery: Delivery) => void;
+  /** Pins dragged to a new spot (several when a shared pin moves). */
+  onDeliveriesMove: (deliveries: Delivery[]) => void;
   onDeliveryAdd: (latitude: number, longitude: number) => void;
-  onAssignClick: (deliveryId: string) => void;
+  /** A tap in Edit pins mode, on one pin or a shared one. */
+  onAssignClick: (deliveryIds: string[]) => void;
   onExitAssign: () => void;
-  onLassoSelect: (deliveryIds: string[]) => void;
-  /** Clicking a route's line selects it, like clicking its card. */
+  /** Adds deliveries to the picked ones (a drawn shape). */
+  onPick: (deliveryIds: string[]) => void;
+  /** Picks deliveries, or un-picks them if they all already are (a tap). */
+  onTogglePick: (deliveryIds: string[]) => void;
+  onClearPicked: () => void;
+  /** Clicking a group's line opens it, like clicking its card. */
   onRouteClick: (routeId: string) => void;
-  /** Clicking a pin brings its row in the sidebar into view. */
+  /** Clicking a pin brings its row in the side panel into view. */
   onDeliverySelect: (deliveryId: string) => void;
   onDeliveryRemove: (deliveryId: string) => void;
-  /** Opens the delivery's edit panel from its pin's popup. */
+  /** Opens a delivery's edit panel from its pin's popup. */
   onDeliveryEdit: (deliveryId: string) => void;
   /** The delivery open in the edit panel, kept in view. */
   editingDelivery: Delivery | null;
-  /** The pin popup's "Move to" picker. */
+  /** A pin popup's "Move to" picker. */
   onDeliveryMoveTo: (deliveryId: string, target: BulkTarget) => void;
   /** The map's own toggles (moving and adding pins, distance rings)
    * change settings. */
   onSettingsChange: (settings: Settings) => void;
+  /** Shown over the top of the map while deliveries are picked. */
+  selectionBar?: ReactNode;
 }
+
+const TOOL_HELP: Record<SelectionTool, string> = {
+  tap: "Tap pins to pick them. Tap again to un-pick.",
+  lasso: "Draw around deliveries with your finger or mouse.",
+  box: "Drag a box around deliveries.",
+  shape:
+    "Tap the map to drop corners. Tap the first corner, or Finish, to pick what's inside.",
+};
+
+const TOOL_LABEL: Record<SelectionTool, string> = {
+  tap: "Tap pins",
+  lasso: "Draw around",
+  box: "Box",
+  shape: "Corners (shape)",
+};
 
 function toolbarButtonClass(active: boolean): string {
   return `rounded px-3 py-1.5 text-xs font-medium shadow ${
@@ -77,11 +110,13 @@ export function Map({
   settings,
   selectedIds,
   assignRoute,
-  onDeliveryMove,
+  onDeliveriesMove,
   onDeliveryAdd,
   onAssignClick,
   onExitAssign,
-  onLassoSelect,
+  onPick,
+  onTogglePick,
+  onClearPicked,
   onRouteClick,
   onDeliverySelect,
   onDeliveryRemove,
@@ -89,8 +124,11 @@ export function Map({
   editingDelivery,
   onDeliveryMoveTo,
   onSettingsChange,
+  selectionBar,
 }: MapProps) {
-  const [lassoMode, setLassoMode] = useState(false);
+  const [tool, setTool] = useState<SelectionTool | null>(null);
+  const [toolMenuOpen, setToolMenuOpen] = useState(false);
+  const [shapeCorners, setShapeCorners] = useState<LatLngTuple[]>([]);
 
   useEffect(() => {
     const container = document.querySelector(".leaflet-container");
@@ -99,30 +137,134 @@ export function Map({
     }
   }, []);
 
+  function chooseTool(next: SelectionTool | null) {
+    setTool(next);
+    setShapeCorners([]);
+    setToolMenuOpen(false);
+    if (next) {
+      onExitAssign();
+      onSettingsChange({
+        ...settings,
+        dragDeliveriesOnMap: false,
+        clickMapToAddDelivery: false,
+      });
+    }
+  }
+
+  // Escape puts the tool down and drops a half-drawn shape.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      setToolMenuOpen(false);
+      setShapeCorners((corners) => {
+        if (corners.length === 0) setTool(null);
+        return [];
+      });
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const assigning = assignRoute !== null;
+  // Starting Edit pins puts the selection tool down.
+  const activeTool = assigning ? null : tool;
   // Adding from the map needs every pin clickable, so it overrides solo view.
   const soloRouteId =
     settings.showSelectedRouteOnly && !assigning ? selectedRouteId : null;
-  // Routes hidden by hand stay hidden while adding from the map, apart from
-  // the route being filled.
+  // Groups hidden by hand stay hidden while editing pins, apart from the
+  // group being edited.
   const visibleRoutes = soloRouteId
     ? routes.filter((r) => r.id === soloRouteId)
     : routes.filter(
         (r) => !hiddenRouteIds.has(r.id) || r.id === assignRoute?.id,
       );
-  const allDeliveries = [
-    ...visibleRoutes.flatMap((r) => r.stops.map((s) => s.delivery)),
-    ...unassigned,
-  ];
+  const stacks = stackPins(visibleRoutes, unassigned);
+  const pickable = stacks.flatMap((s) => s.members.map((m) => m.delivery));
 
-  const dragEnabled = settings.dragDeliveriesOnMap && !assigning && !lassoMode;
-  const addEnabled = settings.clickMapToAddDelivery && !assigning && !lassoMode;
-  // While adding deliveries, a click on a route places a pin there instead.
-  const routeClickEnabled = !assigning && !lassoMode && !addEnabled;
+  const dragEnabled =
+    settings.dragDeliveriesOnMap && !assigning && activeTool === null;
+  const addEnabled =
+    settings.clickMapToAddDelivery && !assigning && activeTool === null;
+  // While adding deliveries, a click on a line places a pin there instead.
+  const routeClickEnabled = !assigning && activeTool === null && !addEnabled;
+  const focusId = assignRoute?.id ?? selectedRouteId;
+
+  function finishShape() {
+    const ids = idsInPolygon(pickable, shapeCorners);
+    if (ids.length > 0) onPick(ids);
+    setShapeCorners([]);
+  }
+
+  /** What a tap on a pin does, given the mode the map is in. */
+  function tapHandler(ids: string[]): (() => void) | undefined {
+    if (assigning) return () => onAssignClick(ids);
+    if (activeTool) return () => onTogglePick(ids);
+    return undefined;
+  }
+
+  function stackOpacity(stack: PinStack): number {
+    return Math.max(
+      ...stack.members.map((m) =>
+        m.route ? routeOpacity(m.route.id, focusId) : 1,
+      ),
+    );
+  }
+
+  function renderPin(stack: PinStack) {
+    const ids = stack.members.map((m) => m.delivery.id);
+    const picked = ids.every((id) => selectedIds.has(id));
+    const inFocus = stack.members.some((m) => m.route?.id === focusId);
+    const opacity = stackOpacity(stack);
+
+    if (stack.members.length > 1) {
+      return (
+        <StackMarker
+          key={stack.key}
+          stack={stack}
+          routes={routes}
+          size={inFocus ? 26 : 22}
+          opacity={assigning ? Math.max(opacity, 0.6) : opacity}
+          draggable={dragEnabled}
+          highlighted={picked}
+          onClick={tapHandler(ids)}
+          onMove={onDeliveriesMove}
+          onEdit={onDeliveryEdit}
+          onMoveTo={onDeliveryMoveTo}
+        />
+      );
+    }
+
+    const [{ delivery, route, order }] = stack.members;
+    return (
+      <DraggableDeliveryMarker
+        key={stack.key}
+        delivery={delivery}
+        color={route?.color ?? UNASSIGNED_COLOR}
+        hollow={!route}
+        size={inFocus ? 22 : route ? 18 : assigning ? 20 : 18}
+        opacity={route && assigning ? Math.max(opacity, 0.6) : opacity}
+        draggable={dragEnabled}
+        highlighted={picked}
+        label={order ?? undefined}
+        popupTitle={route ? `${route.name}, stop ${order}` : "Not in a group"}
+        onMove={(moved) => onDeliveriesMove([moved])}
+        onDelete={() => onDeliveryRemove(delivery.id)}
+        onEdit={() => onDeliveryEdit(delivery.id)}
+        moveTo={{
+          routes,
+          currentRouteId: route?.id ?? UNASSIGNED_ROUTE_ID,
+          onMove: (target) => onDeliveryMoveTo(delivery.id, target),
+        }}
+        onClick={tapHandler(ids)}
+        onSelect={() => onDeliverySelect(delivery.id)}
+      />
+    );
+  }
 
   return (
     <div className="relative h-full w-full">
-      <div className="pointer-events-none absolute left-14 top-3 z-[1000] flex max-w-[70%] flex-col gap-1">
+      <div className="pointer-events-none absolute left-14 right-28 top-3 z-[1000] flex flex-col items-start gap-1">
+        {selectionBar}
         {assignRoute && (
           <div className="pointer-events-auto flex items-center gap-2 rounded bg-zinc-900 px-3 py-2 text-xs text-white shadow">
             <span
@@ -140,6 +282,35 @@ export function Map({
             >
               Done
             </button>
+          </div>
+        )}
+        {activeTool && (
+          <div
+            role="status"
+            className="pointer-events-auto flex flex-wrap items-center gap-2 rounded bg-white px-3 py-2 text-xs text-zinc-700 shadow"
+          >
+            <span>{TOOL_HELP[activeTool]}</span>
+            {activeTool === "shape" && (
+              <>
+                <button
+                  type="button"
+                  onClick={finishShape}
+                  disabled={shapeCorners.length < 3}
+                  className="rounded bg-zinc-900 px-2 py-0.5 font-medium text-white disabled:opacity-40"
+                >
+                  Finish
+                </button>
+                {shapeCorners.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShapeCorners([])}
+                    className="rounded border border-zinc-300 px-2 py-0.5 font-medium"
+                  >
+                    Start over
+                  </button>
+                )}
+              </>
+            )}
           </div>
         )}
         {dragEnabled && (
@@ -162,16 +333,11 @@ export function Map({
             All groups are hidden. Pick the ones to show in the group list.
           </div>
         )}
-        {lassoMode && (
-          <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
-            Drag a box around deliveries to select them
-          </div>
-        )}
       </div>
 
       <div
         aria-label="Map key"
-        className="pointer-events-none absolute bottom-6 right-3 z-[1000] hidden space-y-1 sm:block rounded bg-white/90 px-2 py-1.5 text-xs text-zinc-600 shadow"
+        className="pointer-events-none absolute bottom-6 right-3 z-[1000] hidden space-y-1 rounded bg-white/90 px-2 py-1.5 text-xs text-zinc-600 shadow sm:block"
       >
         <div className="flex items-center gap-2">
           <span
@@ -189,6 +355,19 @@ export function Map({
           />
           Not in a group yet
         </div>
+        <div className="flex items-center gap-2">
+          <span
+            className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold"
+            style={{
+              background: `conic-gradient(#2563eb 0 50%, ${UNASSIGNED_COLOR} 50% 100%)`,
+            }}
+          >
+            <span className="flex h-2.5 w-2.5 items-center justify-center rounded-full bg-white text-[7px]">
+              2
+            </span>
+          </span>
+          Several deliveries at one address
+        </div>
       </div>
 
       <div className="absolute bottom-6 left-3 z-[1000]">
@@ -196,21 +375,54 @@ export function Map({
       </div>
 
       <div className="absolute right-3 top-3 z-[1000] flex flex-col items-end gap-1">
-        <button
-          type="button"
-          onClick={() => setLassoMode((v) => !v)}
-          aria-pressed={lassoMode}
-          title="Or hold Shift and drag"
-          className={toolbarButtonClass(lassoMode)}
-        >
-          {lassoMode ? "Done selecting" : "Select area"}
-        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() =>
+              activeTool ? chooseTool(null) : setToolMenuOpen((v) => !v)
+            }
+            aria-expanded={activeTool ? undefined : toolMenuOpen}
+            aria-pressed={activeTool !== null}
+            className={toolbarButtonClass(activeTool !== null)}
+          >
+            {activeTool ? "Done selecting" : "Select"}
+          </button>
+          {toolMenuOpen && !activeTool && (
+            <div
+              role="menu"
+              aria-label="Ways to select"
+              className="absolute right-0 top-full mt-1 w-40 overflow-hidden rounded bg-white text-xs shadow-lg"
+            >
+              {(Object.keys(TOOL_LABEL) as SelectionTool[]).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => chooseTool(option)}
+                  className="block w-full px-3 py-2 text-left hover:bg-zinc-100"
+                >
+                  {TOOL_LABEL[option]}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {selectedIds.size > 0 && !activeTool && (
+          <button
+            type="button"
+            onClick={onClearPicked}
+            className={toolbarButtonClass(false)}
+          >
+            Clear picked
+          </button>
+        )}
         <button
           type="button"
           onClick={() => {
-            setLassoMode(false);
+            chooseTool(null);
             onSettingsChange({
               ...settings,
+              clickMapToAddDelivery: false,
               dragDeliveriesOnMap: !settings.dragDeliveriesOnMap,
             });
           }}
@@ -223,9 +435,10 @@ export function Map({
         <button
           type="button"
           onClick={() => {
-            setLassoMode(false);
+            chooseTool(null);
             onSettingsChange({
               ...settings,
+              dragDeliveriesOnMap: false,
               clickMapToAddDelivery: !settings.clickMapToAddDelivery,
             });
           }}
@@ -238,15 +451,15 @@ export function Map({
       </div>
 
       <MapContainer
-        // Every route starts and ends at the pantry, so open there rather
-        // than at the average of all the stops.
+        // Every group starts at the pantry, so open there rather than at
+        // the average of all the stops.
         center={[pantry.latitude, pantry.longitude]}
         zoom={14}
         boxZoom={false}
         className={`h-full w-full rounded-lg ${addEnabled ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
         scrollWheelZoom
       >
-        {/* Grayscale tiles so the colored routes don't blend into the
+        {/* Grayscale tiles so the colored groups don't blend into the
             red/orange/yellow road styling of the standard OSM tiles. */}
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -256,16 +469,19 @@ export function Map({
 
         <MapAutoResize keepInView={editingDelivery} />
         <MapClickHandler enabled={addEnabled} onAdd={onDeliveryAdd} />
-        <MapLassoSelect
-          active={lassoMode}
-          points={allDeliveries}
-          onSelect={onLassoSelect}
+        <MapSelectionTools
+          tool={activeTool}
+          points={pickable}
+          onSelect={onPick}
+          shapeCorners={shapeCorners}
+          onShapeCornersChange={setShapeCorners}
+          onFinishShape={finishShape}
         />
 
-        {/* The radius circles are guides only: not interactive, so they
+        {/* The distance rings are guides only: not interactive, so they
             don't show a pointer cursor over most of the map or hide the
-            crosshair when adding deliveries. */}
-        {/* Largest first, so smaller rings draw on top. */}
+            crosshair when adding deliveries. Largest first, so smaller
+            rings draw on top. */}
         {shownGuides(settings)
           .sort((x, y) => settings[y.milesKey] - settings[x.milesKey])
           .map((guide) => (
@@ -287,7 +503,6 @@ export function Map({
         <PantryMarker pantry={pantry} />
 
         {visibleRoutes.map((route) => {
-          const focusId = assignRoute?.id ?? selectedRouteId;
           const opacity = routeOpacity(route.id, focusId);
           const positions: [number, number][] = route.geometry?.path ?? [
             [pantry.latitude, pantry.longitude],
@@ -300,7 +515,7 @@ export function Map({
           return (
             <Fragment key={route.id}>
               {/* White casing keeps each line readable over streets and
-                  where routes cross. It's also the click target: wider
+                  where lines cross. It's also the click target: wider
                   than the line, which lets clicks through to it. */}
               <Polyline
                 positions={positions}
@@ -334,61 +549,11 @@ export function Map({
                   opacity,
                 }}
               />
-              {route.stops.map((stop) => (
-                <DraggableDeliveryMarker
-                  key={stop.delivery.id}
-                  delivery={stop.delivery}
-                  color={route.color}
-                  size={focusId === route.id ? 22 : 18}
-                  opacity={assigning ? Math.max(opacity, 0.6) : opacity}
-                  draggable={dragEnabled}
-                  highlighted={selectedIds.has(stop.delivery.id)}
-                  label={stop.order}
-                  popupTitle={`${route.name}, stop ${stop.order}`}
-                  onMove={onDeliveryMove}
-                  onDelete={() => onDeliveryRemove(stop.delivery.id)}
-                  onEdit={() => onDeliveryEdit(stop.delivery.id)}
-                  moveTo={{
-                    routes,
-                    currentRouteId: route.id,
-                    onMove: (target) =>
-                      onDeliveryMoveTo(stop.delivery.id, target),
-                  }}
-                  onClick={
-                    assigning
-                      ? () => onAssignClick(stop.delivery.id)
-                      : undefined
-                  }
-                  onSelect={() => onDeliverySelect(stop.delivery.id)}
-                />
-              ))}
             </Fragment>
           );
         })}
 
-        {unassigned.map((delivery) => (
-          <DraggableDeliveryMarker
-            key={delivery.id}
-            delivery={delivery}
-            color={UNASSIGNED_COLOR}
-            hollow
-            size={assigning ? 20 : 18}
-            opacity={1}
-            draggable={dragEnabled}
-            highlighted={selectedIds.has(delivery.id)}
-            popupTitle="Not in a group"
-            onMove={onDeliveryMove}
-            onDelete={() => onDeliveryRemove(delivery.id)}
-            onEdit={() => onDeliveryEdit(delivery.id)}
-            moveTo={{
-              routes,
-              currentRouteId: UNASSIGNED_ROUTE_ID,
-              onMove: (target) => onDeliveryMoveTo(delivery.id, target),
-            }}
-            onClick={assigning ? () => onAssignClick(delivery.id) : undefined}
-            onSelect={() => onDeliverySelect(delivery.id)}
-          />
-        ))}
+        {stacks.map(renderPin)}
       </MapContainer>
     </div>
   );

@@ -4,6 +4,10 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BulkAssignBar, type BulkTarget } from "@/components/bulk-assign-bar";
+import {
+  CreateGroupDialog,
+  type NewGroup,
+} from "@/components/create-group-dialog";
 import { CsvImportPanel } from "@/components/csv-import-panel";
 import { DeliveryEditor } from "@/components/delivery-editor";
 import { DeliveryTable, findRouteName } from "@/components/delivery-table";
@@ -66,7 +70,7 @@ import {
 } from "@/lib/routeEdits";
 import { getDefaultPlannerState, getStorageAdapter } from "@/lib/storage";
 import { placeEveryDelivery } from "@/lib/storage/migrate";
-import { ROUTE_TYPE_LABEL } from "@/lib/routeNames";
+import { bagsFor, plural } from "@/lib/planTotals";
 import { PANTRY } from "@/lib/types";
 import type { Delivery, Route, RouteType, Settings } from "@/lib/types";
 import {
@@ -128,6 +132,9 @@ export function Home() {
     nonce: number;
   } | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // Deliveries going into a new group while the Create group dialog is
+  // open; null while it's closed.
+  const [creatingFor, setCreatingFor] = useState<string[] | null>(null);
   // The delivery open in the edit panel.
   const [editingId, setEditingId] = useState<string | null>(null);
   const [hiddenRouteIds, setHiddenRouteIds] = useState<Set<string>>(new Set());
@@ -583,28 +590,81 @@ export function Home() {
     persist({ routes: nextRoutes });
   }
 
-  /** A new, empty group, opened with Edit pins on so taps fill it. */
-  function handleCreateGroup(type: RouteType = "walk") {
+  /** Opens the Create group dialog for these deliveries (none for an
+   * empty group to fill by tapping pins). */
+  function handleCreateGroup(deliveryIds: string[] = [...selectedIds]) {
+    setCreatingFor(deliveryIds);
+  }
+
+  /** Makes the group named in the dialog and moves its deliveries in, as
+   * one step for Undo. */
+  function handleConfirmCreateGroup(group: NewGroup) {
+    const deliveryIds = creatingFor ?? [];
+    setCreatingFor(null);
+    const route: Route = { ...createRoute(routes, group.type), ...group };
     history.record();
-    const route = createRoute(routes, type);
-    const nextRoutes = [...routes, route];
-    setRoutes(nextRoutes);
+    const result = moveManyDeliveriesToGroup(
+      [...routes, route],
+      unassigned,
+      deliveryIds,
+      route.id,
+      PANTRY,
+    );
+    setRoutes(result.routes);
+    setUnassigned(result.unassigned);
+    persist({ routes: result.routes, unassigned: result.unassigned });
     setSelectedRouteId(route.id);
-    setAssignRouteId(route.id);
-    persist({ routes: nextRoutes });
+    setSelectedIds(new Set());
+    if (deliveryIds.length === 0) {
+      setAssignRouteId(route.id);
+      setStatus(
+        `Created ${route.name}. Tap pins on the map to add them, then press Done.`,
+      );
+    } else {
+      setAssignRouteId(null);
+      setStatus(
+        `Created ${route.name} with ${plural(deliveryIds.length, "delivery", "deliveries")}. Undo takes it back.`,
+      );
+    }
+  }
+
+  /** Deletes a group; its deliveries go back to not being in a group. */
+  function handleDeleteGroup(routeId: string) {
+    const route = routes.find((r) => r.id === routeId);
+    if (!route) return;
+    const count = route.stops.length;
+    if (
+      count > 0 &&
+      !window.confirm(
+        `Delete ${route.name}? Its ${plural(count, "delivery", "deliveries")} will go back to Not in a group.`,
+      )
+    ) {
+      return;
+    }
+    history.record();
+    const nextRoutes = routes.filter((r) => r.id !== routeId);
+    const nextUnassigned = [
+      ...unassigned,
+      ...route.stops.map((s) => s.delivery),
+    ];
+    setRoutes(nextRoutes);
+    setUnassigned(nextUnassigned);
+    persist({ routes: nextRoutes, unassigned: nextUnassigned });
+    if (selectedRouteId === routeId) setSelectedRouteId(null);
+    if (assignRouteId === routeId) setAssignRouteId(null);
     setStatus(
-      `Created ${route.name}. Tap pins on the map to add them, then press Done.`,
+      `Deleted ${route.name}.` +
+        (count > 0
+          ? ` ${plural(count, "delivery", "deliveries")} went back to Not in a group.`
+          : "") +
+        " Undo brings it back.",
     );
   }
 
-  function applyGroupMove(
-    baseRoutes: Route[],
-    deliveryIds: string[],
-    toRouteId: string,
-  ) {
+  function applyGroupMove(deliveryIds: string[], toRouteId: string) {
     history.record();
     const result = moveManyDeliveriesToGroup(
-      baseRoutes,
+      routes,
       unassigned,
       deliveryIds,
       toRouteId,
@@ -616,15 +676,23 @@ export function Home() {
   }
 
   function handleToggleSelect(deliveryId: string) {
+    handleTogglePick([deliveryId]);
+  }
+
+  /** Picks deliveries, or un-picks them when all of them already are. */
+  function handleTogglePick(deliveryIds: string[]) {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(deliveryId)) next.delete(deliveryId);
-      else next.add(deliveryId);
+      const allPicked = deliveryIds.every((id) => prev.has(id));
+      for (const id of deliveryIds) {
+        if (allPicked) next.delete(id);
+        else next.add(id);
+      }
       return next;
     });
   }
 
-  function handleLassoSelect(deliveryIds: string[]) {
+  function handlePick(deliveryIds: string[]) {
     setSelectedIds((prev) => new Set([...prev, ...deliveryIds]));
   }
 
@@ -642,48 +710,42 @@ export function Home() {
   }
 
   function handleBulkMove(target: BulkTarget) {
-    moveDeliveriesTo([...selectedIds], target);
+    const ids = [...selectedIds];
+    if (target.kind === "new") {
+      handleCreateGroup(ids);
+      return;
+    }
+    applyGroupMove(ids, target.routeId);
     setSelectedIds(new Set());
+    const where =
+      routes.find((r) => r.id === target.routeId)?.name ?? "Not in a group";
+    setStatus(
+      `Moved ${plural(ids.length, "delivery", "deliveries")} to ${where}. Undo puts them back.`,
+    );
   }
 
   function handleMoveDeliveryTo(deliveryId: string, target: BulkTarget) {
+    if (target.kind === "new") {
+      handleCreateGroup([deliveryId]);
+      return;
+    }
     const name =
       deliveries.find((d) => d.id === deliveryId)?.recipientName ||
       "The delivery";
     const where =
-      target.kind === "new"
-        ? `a new ${ROUTE_TYPE_LABEL[target.type].toLowerCase()} group`
-        : (routes.find((r) => r.id === target.routeId)?.name ??
-          "Not in a group");
+      routes.find((r) => r.id === target.routeId)?.name ?? "Not in a group";
     setStatus(`Moved ${name} to ${where}.`);
-    moveDeliveriesTo([deliveryId], target);
+    applyGroupMove([deliveryId], target.routeId);
   }
 
-  function moveDeliveriesTo(deliveryIds: string[], target: BulkTarget) {
-    let baseRoutes = routes;
-    let toRouteId: string;
-    if (target.kind === "new") {
-      const route = createRoute(routes, target.type);
-      baseRoutes = [...routes, route];
-      toRouteId = route.id;
-      setSelectedRouteId(route.id);
-    } else {
-      toRouteId = target.routeId;
-    }
-    applyGroupMove(baseRoutes, deliveryIds, toRouteId);
-  }
-
-  function handleAssignClick(deliveryId: string) {
+  /** A tap in Edit pins mode: in if any of them aren't in the group yet,
+   * otherwise out. A shared pin moves all its deliveries together. */
+  function handleAssignClick(deliveryIds: string[]) {
     const route = routes.find((r) => r.id === assignRouteId);
     if (!route) return;
-    const alreadyInRoute = route.stops.some(
-      (s) => s.delivery.id === deliveryId,
-    );
-    applyGroupMove(
-      routes,
-      [deliveryId],
-      alreadyInRoute ? UNASSIGNED_ROUTE_ID : route.id,
-    );
+    const inRoute = new Set(route.stops.map((s) => s.delivery.id));
+    const allIn = deliveryIds.every((id) => inRoute.has(id));
+    applyGroupMove(deliveryIds, allIn ? UNASSIGNED_ROUTE_ID : route.id);
   }
 
   function handleToggleAssign(routeId: string) {
@@ -694,6 +756,25 @@ export function Home() {
   function handleUpdateDelivery(updated: Delivery) {
     history.record(`edit:${updated.id}`);
     const next = applyDeliveryUpdate(deliveries, routes, unassigned, updated);
+    setDeliveries(next.deliveries);
+    setRoutes(next.routes);
+    setUnassigned(next.unassigned);
+    persist(next);
+  }
+
+  /** Pins dragged on the map: one, or every delivery on a shared pin, as
+   * one step for Undo. */
+  function handleDeliveriesMove(updated: Delivery[]) {
+    history.record();
+    let next = { deliveries, routes, unassigned };
+    for (const delivery of updated) {
+      next = applyDeliveryUpdate(
+        next.deliveries,
+        next.routes,
+        next.unassigned,
+        delivery,
+      );
+    }
     setDeliveries(next.deliveries);
     setRoutes(next.routes);
     setUnassigned(next.unassigned);
@@ -902,12 +983,27 @@ export function Home() {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  // Escape drops whatever is picked (the map also puts its tool down).
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select")) return;
+      setSelectedIds(new Set());
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   function handleSettingsChange(next: Settings) {
     setSettings(next);
     persist({ settings: next });
   }
 
   const editingDelivery = deliveries.find((d) => d.id === editingId);
+  const pickedBags = deliveries
+    .filter((d) => selectedIds.has(d.id))
+    .reduce((sum, d) => sum + bagsFor(d), 0);
   const hasRoutes = routes.length > 0;
   const headerButton =
     "rounded border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50";
@@ -1006,6 +1102,18 @@ export function Home() {
         </nav>
       </header>
 
+      {creatingFor && (
+        <CreateGroupDialog
+          routes={routes}
+          deliveryCount={creatingFor.length}
+          bagCount={deliveries
+            .filter((d) => creatingFor.includes(d.id))
+            .reduce((sum, d) => sum + bagsFor(d), 0)}
+          onCreate={handleConfirmCreateGroup}
+          onCancel={() => setCreatingFor(null)}
+        />
+      )}
+
       {saveDialogOpen && sheet && (
         <SaveToSheetDialog
           sheet={sheet}
@@ -1030,11 +1138,24 @@ export function Home() {
             settings={settings}
             selectedIds={selectedIds}
             assignRoute={routes.find((r) => r.id === assignRouteId) ?? null}
-            onDeliveryMove={handleUpdateDelivery}
+            onDeliveriesMove={handleDeliveriesMove}
             onDeliveryAdd={handleAddDeliveryAt}
             onAssignClick={handleAssignClick}
             onExitAssign={() => setAssignRouteId(null)}
-            onLassoSelect={handleLassoSelect}
+            onPick={handlePick}
+            onTogglePick={handleTogglePick}
+            onClearPicked={() => setSelectedIds(new Set())}
+            selectionBar={
+              selectedIds.size > 0 ? (
+                <BulkAssignBar
+                  count={selectedIds.size}
+                  bags={pickedBags}
+                  routes={routes}
+                  onMove={handleBulkMove}
+                  onClear={() => setSelectedIds(new Set())}
+                />
+              ) : null
+            }
             onRouteClick={(routeId) =>
               setSelectedRouteId((current) =>
                 current === routeId ? null : routeId,
@@ -1069,7 +1190,9 @@ export function Home() {
               onClick={() => handleCreateGroup()}
               className="rounded bg-zinc-900 px-3 py-2.5 text-sm font-medium text-white hover:bg-zinc-800"
             >
-              Create group
+              {selectedIds.size > 0
+                ? `Create group (${selectedIds.size})`
+                : "Create group"}
             </button>
           </div>
 
@@ -1080,15 +1203,6 @@ export function Home() {
             >
               {status}
             </p>
-          )}
-
-          {selectedIds.size > 0 && (
-            <BulkAssignBar
-              count={selectedIds.size}
-              routes={routes}
-              onMove={handleBulkMove}
-              onClear={() => setSelectedIds(new Set())}
-            />
           )}
 
           {GOOGLE_SHEETS_ENABLED && sheetIssues.length > 0 && (
@@ -1116,6 +1230,7 @@ export function Home() {
             onReorderStop={handleReorderStop}
             onAutoOrderRoute={handleAutoOrderRoute}
             onToggleRouteLock={handleToggleRouteLock}
+            onDeleteRoute={handleDeleteGroup}
           />
 
           {(unassigned.length > 0 || hasRoutes) && (

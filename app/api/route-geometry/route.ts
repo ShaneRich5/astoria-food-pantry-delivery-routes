@@ -1,7 +1,11 @@
 import { openRouteServiceProvider } from "@/lib/routing/providers/openRouteService";
 import type { RoutePoint, RoutingProfile } from "@/lib/routing/provider";
 
-const VALID_PROFILES: RoutingProfile[] = ["foot-walking", "cycling-regular"];
+const VALID_PROFILES: RoutingProfile[] = [
+  "foot-walking",
+  "cycling-regular",
+  "driving-car",
+];
 
 function isValidPoint(value: unknown): value is RoutePoint {
   if (typeof value !== "object" || value === null) return false;
