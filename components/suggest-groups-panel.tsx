@@ -31,7 +31,10 @@ export function SuggestGroupsPanel({
       </h2>
       <p className="text-xs text-zinc-500">
         Optional. Puts nearby deliveries into groups for you, which you can then
-        change by hand. It only runs when you press the button.
+        change by hand. It only runs when you press the button. It walks
+        deliveries inside the walking ring ({settings.walkRadiusMiles} mi) and
+        bikes the rest; on a first suggestion, deliveries outside the bicycle
+        ring ({settings.bikeRadiusMiles} mi) are left out of groups.
         {hasGroups &&
           " It replaces your unlocked groups, so lock any you want to keep."}
       </p>

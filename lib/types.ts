@@ -66,10 +66,17 @@ export interface Route {
 export type GroupingMethod = "proximity" | "balanced" | "sweep";
 
 export interface Settings {
+  /**
+   * Radius guides: straight-line circles around the pantry, drawn only when
+   * their show… setting is on. They never change a group. Suggest groups
+   * also reads the walking and bicycle distances.
+   */
   walkRadiusMiles: number;
   bikeRadiusMiles: number;
+  driveRadiusMiles: number;
   showWalkRadius: boolean;
   showBikeRadius: boolean;
+  showDriveRadius: boolean;
   dragDeliveriesOnMap: boolean;
   clickMapToAddDelivery: boolean;
   showSelectedRouteOnly: boolean;
@@ -90,13 +97,19 @@ export const PANTRY: Pantry = {
   longitude: -73.9160872,
 };
 
+/**
+ * Defaults for a browser that has never saved a plan. Saved settings win
+ * (see migratePlannerState), so anyone who already set a distance keeps it.
+ */
 export const DEFAULT_SETTINGS: Settings = {
-  walkRadiusMiles: 0.75,
+  walkRadiusMiles: 0.5,
   // The pantry's own bike routes reach about 1.7 mi; much past 2 mi the
   // circle takes in Manhattan, the islands and LaGuardia.
   bikeRadiusMiles: 2,
+  driveRadiusMiles: 3,
   showWalkRadius: true,
   showBikeRadius: false,
+  showDriveRadius: false,
   dragDeliveriesOnMap: false,
   clickMapToAddDelivery: false,
   showSelectedRouteOnly: false,

@@ -24,3 +24,4 @@ export const PANTRY_COLOR = "#1f2937";
 export const UNASSIGNED_COLOR = "#9ca3af";
 export const WALK_RADIUS_COLOR = "#374151";
 export const BIKE_RADIUS_COLOR = "#6b7280";
+export const DRIVE_RADIUS_COLOR = "#78716c";
