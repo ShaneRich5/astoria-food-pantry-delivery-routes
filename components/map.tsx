@@ -15,14 +15,12 @@ import { MapAutoResize } from "@/components/map-auto-resize";
 import { MapClickHandler } from "@/components/map-click-handler";
 import { MapLassoSelect } from "@/components/map-lasso-select";
 import { PantryMarker } from "@/components/pantry-marker";
+import { RadiusGuidesControl } from "@/components/radius-guides-control";
 import { milesToMeters } from "@/lib/distance";
 import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
 import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
-import {
-  BIKE_RADIUS_COLOR,
-  UNASSIGNED_COLOR,
-  WALK_RADIUS_COLOR,
-} from "@/lib/colors";
+import { UNASSIGNED_COLOR } from "@/lib/colors";
+import { shownGuides } from "@/lib/radiusGuides";
 import "leaflet/dist/leaflet.css";
 
 interface MapProps {
@@ -52,7 +50,8 @@ interface MapProps {
   editingDelivery: Delivery | null;
   /** The pin popup's "Move to" picker. */
   onDeliveryMoveTo: (deliveryId: string, target: BulkTarget) => void;
-  /** The map's own "Move pins" and "Add pins" toggles change settings. */
+  /** The map's own toggles (moving and adding pins, distance rings)
+   * change settings. */
   onSettingsChange: (settings: Settings) => void;
 }
 
@@ -192,41 +191,9 @@ export function Map({
         </div>
       </div>
 
-      {(settings.showWalkRadius || settings.showBikeRadius) && (
-        <div className="pointer-events-none absolute bottom-3 left-3 z-[1000] space-y-1 rounded bg-white/90 px-2 py-1.5 text-xs text-zinc-600 shadow">
-          {settings.showWalkRadius && (
-            <div className="flex items-center gap-2">
-              <svg width="20" height="4" aria-hidden="true">
-                <line
-                  x1="0"
-                  y1="2"
-                  x2="20"
-                  y2="2"
-                  stroke={WALK_RADIUS_COLOR}
-                  strokeWidth="2"
-                />
-              </svg>
-              Walk radius · {settings.walkRadiusMiles} mi
-            </div>
-          )}
-          {settings.showBikeRadius && (
-            <div className="flex items-center gap-2">
-              <svg width="20" height="4" aria-hidden="true">
-                <line
-                  x1="0"
-                  y1="2"
-                  x2="20"
-                  y2="2"
-                  stroke={BIKE_RADIUS_COLOR}
-                  strokeWidth="2"
-                  strokeDasharray="5 3"
-                />
-              </svg>
-              Bike radius · {settings.bikeRadiusMiles} mi
-            </div>
-          )}
-        </div>
-      )}
+      <div className="absolute bottom-6 left-3 z-[1000]">
+        <RadiusGuidesControl settings={settings} onChange={onSettingsChange} />
+      </div>
 
       <div className="absolute right-3 top-3 z-[1000] flex flex-col items-end gap-1">
         <button
@@ -298,33 +265,24 @@ export function Map({
         {/* The radius circles are guides only: not interactive, so they
             don't show a pointer cursor over most of the map or hide the
             crosshair when adding deliveries. */}
-        {settings.showBikeRadius && (
-          <Circle
-            center={[pantry.latitude, pantry.longitude]}
-            radius={milesToMeters(settings.bikeRadiusMiles)}
-            interactive={false}
-            pathOptions={{
-              color: BIKE_RADIUS_COLOR,
-              fillColor: BIKE_RADIUS_COLOR,
-              fillOpacity: 0.06,
-              weight: 2,
-              dashArray: "8 6",
-            }}
-          />
-        )}
-        {settings.showWalkRadius && (
-          <Circle
-            center={[pantry.latitude, pantry.longitude]}
-            radius={milesToMeters(settings.walkRadiusMiles)}
-            interactive={false}
-            pathOptions={{
-              color: WALK_RADIUS_COLOR,
-              fillColor: WALK_RADIUS_COLOR,
-              fillOpacity: 0.05,
-              weight: 2,
-            }}
-          />
-        )}
+        {/* Largest first, so smaller rings draw on top. */}
+        {shownGuides(settings)
+          .sort((x, y) => settings[y.milesKey] - settings[x.milesKey])
+          .map((guide) => (
+            <Circle
+              key={guide.id}
+              center={[pantry.latitude, pantry.longitude]}
+              radius={milesToMeters(settings[guide.milesKey])}
+              interactive={false}
+              pathOptions={{
+                color: guide.color,
+                fillColor: guide.color,
+                fillOpacity: 0.04,
+                weight: 2,
+                dashArray: guide.dashArray,
+              }}
+            />
+          ))}
 
         <PantryMarker pantry={pantry} />
 
