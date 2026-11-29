@@ -22,6 +22,7 @@ import { RadiusGuidesControl } from "@/components/radius-guides-control";
 import { StackMarker } from "@/components/stack-marker";
 import { UNASSIGNED_COLOR } from "@/lib/colors";
 import { milesToMeters } from "@/lib/distance";
+import { plural, routeBags } from "@/lib/planTotals";
 import { shownGuides } from "@/lib/radiusGuides";
 import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
 import {
@@ -71,6 +72,9 @@ interface MapProps {
   onSettingsChange: (settings: Settings) => void;
   /** Shown over the top of the map while deliveries are picked. */
   selectionBar?: ReactNode;
+  /** Undo, offered right in the Edit pins banner for a mis-tap. */
+  onUndo: () => void;
+  canUndo: boolean;
 }
 
 const TOOL_HELP: Record<SelectionTool, string> = {
@@ -125,6 +129,8 @@ export function Map({
   onDeliveryMoveTo,
   onSettingsChange,
   selectionBar,
+  onUndo,
+  canUndo,
 }: MapProps) {
   const [tool, setTool] = useState<SelectionTool | null>(null);
   const [toolMenuOpen, setToolMenuOpen] = useState(false);
@@ -204,9 +210,14 @@ export function Map({
 
   function stackOpacity(stack: PinStack): number {
     return Math.max(
-      ...stack.members.map((m) =>
-        m.route ? routeOpacity(m.route.id, focusId) : 1,
-      ),
+      ...stack.members.map((m) => {
+        if (!m.route) return 1;
+        // While editing pins, locked groups' pins fade further: tapping
+        // them does nothing.
+        if (assigning && m.route.locked && m.route.id !== focusId) return 0.3;
+        if (assigning) return Math.max(routeOpacity(m.route.id, focusId), 0.6);
+        return routeOpacity(m.route.id, focusId);
+      }),
     );
   }
 
@@ -223,7 +234,7 @@ export function Map({
           stack={stack}
           routes={routes}
           size={inFocus ? 26 : 22}
-          opacity={assigning ? Math.max(opacity, 0.6) : opacity}
+          opacity={opacity}
           draggable={dragEnabled}
           highlighted={picked}
           onClick={tapHandler(ids)}
@@ -242,7 +253,7 @@ export function Map({
         color={route?.color ?? UNASSIGNED_COLOR}
         hollow={!route}
         size={inFocus ? 22 : route ? 18 : assigning ? 20 : 18}
-        opacity={route && assigning ? Math.max(opacity, 0.6) : opacity}
+        opacity={opacity}
         draggable={dragEnabled}
         highlighted={picked}
         label={order ?? undefined}
@@ -266,15 +277,32 @@ export function Map({
       <div className="pointer-events-none absolute left-14 right-28 top-3 z-[1000] flex flex-col items-start gap-1">
         {selectionBar}
         {assignRoute && (
-          <div className="pointer-events-auto flex items-center gap-2 rounded bg-zinc-900 px-3 py-2 text-xs text-white shadow">
+          <div
+            role="region"
+            aria-label={`Editing ${assignRoute.name}`}
+            className="pointer-events-auto flex items-center gap-2 rounded bg-zinc-900 px-3 py-2 text-xs text-white shadow"
+          >
             <span
               className="h-3 w-3 shrink-0 rounded-full"
               style={{ backgroundColor: assignRoute.color }}
             />
             <span>
-              Tap pins to add them to <strong>{assignRoute.name}</strong>. Tap
-              one of its own pins to take it out.
+              <strong>Editing {assignRoute.name}</strong> ·{" "}
+              {plural(assignRoute.stops.length, "stop")} ·{" "}
+              {plural(routeBags(assignRoute), "bag")}
+              <span className="block text-zinc-300">
+                Tap a pin to add it. Tap one of its own pins to take it out. A
+                pin in another group moves over; locked groups stay put.
+              </span>
             </span>
+            <button
+              type="button"
+              onClick={onUndo}
+              disabled={!canUndo}
+              className="rounded border border-white/40 px-2 py-0.5 font-medium disabled:opacity-40"
+            >
+              Undo
+            </button>
             <button
               type="button"
               onClick={onExitAssign}

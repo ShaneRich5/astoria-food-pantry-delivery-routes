@@ -64,6 +64,7 @@ import {
   createRoute,
   moveDeliveryBetweenGroups,
   moveManyDeliveriesToGroup,
+  moveRespectingLocks,
   reorderRouteStops,
   UNASSIGNED_ROUTE_ID,
   withLockedRoutes,
@@ -514,6 +515,16 @@ export function Home() {
     toRouteId: string,
     toIndex: number,
   ) {
+    // Locked groups keep their members; reordering inside one is fine.
+    if (payload.fromRouteId !== toRouteId) {
+      const locked = [payload.fromRouteId, toRouteId]
+        .map((id) => routes.find((r) => r.id === id))
+        .find((r) => r?.locked);
+      if (locked) {
+        setStatus(lockedMessage(locked));
+        return;
+      }
+    }
     history.record();
     const result = moveDeliveryBetweenGroups(
       routes,
@@ -566,6 +577,7 @@ export function Home() {
   }
 
   function handleToggleRouteLock(routeId: string) {
+    if (assignRouteId === routeId) setAssignRouteId(null);
     history.record();
     const nextRoutes = routes.map((r) =>
       r.id === routeId ? { ...r, locked: !r.locked } : r,
@@ -632,6 +644,10 @@ export function Home() {
   function handleDeleteGroup(routeId: string) {
     const route = routes.find((r) => r.id === routeId);
     if (!route) return;
+    if (route.locked) {
+      setStatus(lockedMessage(route));
+      return;
+    }
     const count = route.stops.length;
     if (
       count > 0 &&
@@ -661,18 +677,43 @@ export function Home() {
     );
   }
 
+  /**
+   * Moves deliveries into a group (or out of every group), leaving locked
+   * groups exactly as they are. Says why when a lock stopped anything.
+   * Returns what moved, or null when nothing did.
+   */
   function applyGroupMove(deliveryIds: string[], toRouteId: string) {
-    history.record();
-    const result = moveManyDeliveriesToGroup(
+    const result = moveRespectingLocks(
       routes,
       unassigned,
       deliveryIds,
       toRouteId,
       PANTRY,
     );
-    setRoutes(result.routes);
-    setUnassigned(result.unassigned);
-    persist({ routes: result.routes, unassigned: result.unassigned });
+    if (result.lockedTarget) {
+      setStatus(lockedMessage(result.lockedTarget));
+      return null;
+    }
+    if (result.moved.length > 0) {
+      history.record();
+      setRoutes(result.routes);
+      setUnassigned(result.unassigned);
+      persist({ routes: result.routes, unassigned: result.unassigned });
+    }
+    if (result.keptLocked.length > 0) {
+      const names = [...new Set(result.keptLocked.map((k) => k.route.name))];
+      setStatus(
+        `${plural(result.keptLocked.length, "delivery", "deliveries")} stayed in ${names.join(", ")}, which ${names.length === 1 ? "is" : "are"} locked.` +
+          (result.moved.length > 0
+            ? ` Moved the other ${result.moved.length}.`
+            : " Unlock a group to change who's in it."),
+      );
+    }
+    return result.moved.length > 0 ? result : null;
+  }
+
+  function lockedMessage(route: Route): string {
+    return `${route.name} is locked, so who's in it can't change. Open it and press Locked to unlock it.`;
   }
 
   function handleToggleSelect(deliveryId: string) {
@@ -715,8 +756,10 @@ export function Home() {
       handleCreateGroup(ids);
       return;
     }
-    applyGroupMove(ids, target.routeId);
+    const result = applyGroupMove(ids, target.routeId);
+    if (!result) return;
     setSelectedIds(new Set());
+    if (result.keptLocked.length > 0) return;
     const where =
       routes.find((r) => r.id === target.routeId)?.name ?? "Not in a group";
     setStatus(
@@ -734,21 +777,57 @@ export function Home() {
       "The delivery";
     const where =
       routes.find((r) => r.id === target.routeId)?.name ?? "Not in a group";
-    setStatus(`Moved ${name} to ${where}.`);
-    applyGroupMove([deliveryId], target.routeId);
+    if (applyGroupMove([deliveryId], target.routeId)) {
+      setStatus(`Moved ${name} to ${where}.`);
+    }
   }
 
-  /** A tap in Edit pins mode: in if any of them aren't in the group yet,
-   * otherwise out. A shared pin moves all its deliveries together. */
+  /**
+   * A tap in Edit pins mode. A delivery not in the group comes in, from
+   * Not in a group or from another (unlocked) group; one already in it
+   * goes out. A shared pin moves all its deliveries together.
+   */
   function handleAssignClick(deliveryIds: string[]) {
     const route = routes.find((r) => r.id === assignRouteId);
     if (!route) return;
     const inRoute = new Set(route.stops.map((s) => s.delivery.id));
     const allIn = deliveryIds.every((id) => inRoute.has(id));
-    applyGroupMove(deliveryIds, allIn ? UNASSIGNED_ROUTE_ID : route.id);
+    const from = new globalThis.Map(
+      deliveryIds.map((id) => [
+        id,
+        routes.find((r) => r.stops.some((s) => s.delivery.id === id)) ?? null,
+      ]),
+    );
+    const result = applyGroupMove(
+      deliveryIds,
+      allIn ? UNASSIGNED_ROUTE_ID : route.id,
+    );
+    if (!result || result.keptLocked.length > 0) return;
+
+    const who =
+      result.moved.length === 1
+        ? deliveries.find((d) => d.id === result.moved[0])?.recipientName ||
+          "The delivery"
+        : plural(result.moved.length, "delivery", "deliveries");
+    const sources = [
+      ...new Set(result.moved.map((id) => from.get(id)?.name ?? null)),
+    ];
+    if (allIn) {
+      setStatus(`Took ${who} out of ${route.name}.`);
+    } else if (sources.length === 1 && sources[0] === null) {
+      setStatus(`Added ${who} to ${route.name}.`);
+    } else {
+      const was = sources.map((name) => name ?? "Not in a group").join(", ");
+      setStatus(`Moved ${who} from ${was} to ${route.name}.`);
+    }
   }
 
   function handleToggleAssign(routeId: string) {
+    const route = routes.find((r) => r.id === routeId);
+    if (route?.locked && assignRouteId !== routeId) {
+      setStatus(lockedMessage(route));
+      return;
+    }
     setAssignRouteId((prev) => (prev === routeId ? null : routeId));
     setSelectedRouteId(routeId);
   }
@@ -934,12 +1013,20 @@ export function Home() {
     );
   }
 
+  /** Shows an earlier (or later) plan. Edit pins stays on, and picked
+   * deliveries stay picked, as long as they still exist in it. */
   function restoreSnapshot(snapshot: PlanSnapshot, message: string) {
     setDeliveries(snapshot.deliveries);
     setRoutes(snapshot.routes);
     setUnassigned(snapshot.unassigned);
-    setSelectedIds(new Set());
-    setAssignRouteId(null);
+    const ids = new Set(snapshot.deliveries.map((d) => d.id));
+    setSelectedIds((prev) => new Set([...prev].filter((id) => ids.has(id))));
+    const exists = (id: string | null) =>
+      id !== null && snapshot.routes.some((r) => r.id === id && !r.locked);
+    setAssignRouteId((id) => (exists(id) ? id : null));
+    setSelectedRouteId((id) =>
+      id !== null && snapshot.routes.some((r) => r.id === id) ? id : null,
+    );
     persist(snapshot);
     setStatus(message);
   }
@@ -989,7 +1076,13 @@ export function Home() {
       if (e.key !== "Escape") return;
       const target = e.target as HTMLElement | null;
       if (target?.closest("input, textarea, select")) return;
+      // A dialog or the edit panel closes first, on its own.
+      if (
+        document.querySelector("[role='dialog'], [aria-label='Edit delivery']")
+      )
+        return;
       setSelectedIds(new Set());
+      setAssignRouteId(null);
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -1145,6 +1238,8 @@ export function Home() {
             onPick={handlePick}
             onTogglePick={handleTogglePick}
             onClearPicked={() => setSelectedIds(new Set())}
+            onUndo={handleUndo}
+            canUndo={history.canUndo}
             selectionBar={
               selectedIds.size > 0 ? (
                 <BulkAssignBar
