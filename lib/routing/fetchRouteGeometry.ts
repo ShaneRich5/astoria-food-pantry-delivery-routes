@@ -15,12 +15,49 @@ export function routingProfile(type: RouteType): RoutingProfile {
   }
 }
 
-/** Client-side call to the /api/route-geometry proxy. Returns null on failure. */
-export async function fetchRouteGeometry(
+/** The most stops the directions service takes in one request (plus the
+ * pantry); see app/api/route-geometry. Groups can be any size; only their
+ * street directions stop at this. */
+export const MAX_DIRECTIONS_STOPS = 19;
+
+export type GeometryResult =
+  | { ok: true; geometry: RouteGeometry }
+  | {
+      ok: false;
+      /** Why, in words a volunteer can act on. */
+      reason: string;
+      /** What the server said, for whoever looks into it. */
+      detail?: string;
+    };
+
+function plainReason(status: number, detail: string | undefined): string {
+  if (detail?.includes("ORS_API_KEY")) {
+    return "street directions aren't set up on this server yet";
+  }
+  if (status === 400) {
+    return "the directions service couldn't use this group's stops";
+  }
+  return "the directions service didn't answer";
+}
+
+/**
+ * Street directions for a group, through the /api/route-geometry proxy,
+ * using the group's travel mode. A failure says why and changes nothing:
+ * the group keeps its stops and order, and shows straight-line distances.
+ */
+export async function loadRouteGeometry(
   pantry: Pantry,
   route: Route,
-): Promise<RouteGeometry | null> {
-  if (route.stops.length === 0) return null;
+): Promise<GeometryResult> {
+  if (route.stops.length === 0) {
+    return { ok: false, reason: "the group has no stops yet" };
+  }
+  if (route.stops.length > MAX_DIRECTIONS_STOPS) {
+    return {
+      ok: false,
+      reason: `street directions can only cover ${MAX_DIRECTIONS_STOPS} stops at a time, and this group has ${route.stops.length}`,
+    };
+  }
 
   const profile = routingProfile(route.type);
   const points = [
@@ -37,15 +74,40 @@ export async function fetchRouteGeometry(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ points, profile }),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+      return {
+        ok: false,
+        reason: plainReason(response.status, body?.error),
+        detail: body?.error,
+      };
+    }
 
     const data = (await response.json()) as {
       path: [number, number][];
       distanceMeters: number;
       durationSeconds: number;
     };
-    return { ...data, stopIdsSignature: stopSignature(route) };
-  } catch {
-    return null;
+    return {
+      ok: true,
+      geometry: { ...data, stopIdsSignature: stopSignature(route) },
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: "the planner couldn't reach the directions service",
+      detail: error instanceof Error ? error.message : undefined,
+    };
   }
+}
+
+/** Client-side call to the /api/route-geometry proxy. Returns null on failure. */
+export async function fetchRouteGeometry(
+  pantry: Pantry,
+  route: Route,
+): Promise<RouteGeometry | null> {
+  const result = await loadRouteGeometry(pantry, route);
+  return result.ok ? result.geometry : null;
 }

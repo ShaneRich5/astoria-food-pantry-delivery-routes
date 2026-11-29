@@ -23,9 +23,11 @@ test("each grouping method is explained and can suggest groups", async ({
   // The description sits under the label, not behind a tooltip.
   await expect(page.getByText(/like slicing a pie/i)).toBeVisible();
 
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Suggest groups" }).click();
-  await expect(page.getByText(/^Suggested \d+ groups/)).toBeVisible();
+  // Everyone already has a group, so there's nothing left to suggest.
+  await expect(page.getByRole("status")).toHaveText(
+    /^Everyone is already in a group/,
+  );
 });
 
 test("dragging a stop below its neighbor reorders the route", async ({

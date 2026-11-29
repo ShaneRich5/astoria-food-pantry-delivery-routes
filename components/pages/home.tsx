@@ -40,11 +40,7 @@ import {
   preloadGoogleSignIn,
 } from "@/lib/google/googleAuth";
 import { generateRandomDeliveries } from "@/lib/random-deliveries";
-import {
-  generateRoutes,
-  buildTypeOverridesFromRoutes,
-  tripMiles,
-} from "@/lib/routing";
+import { generateRoutes, tripMiles } from "@/lib/routing";
 import type { SaveMode } from "@/lib/sheets/saveRoutesToSheet";
 import {
   plannerQuery,
@@ -57,8 +53,8 @@ import type {
   SheetIssue,
   SheetSnapshot,
 } from "@/lib/sheets/types";
-import { fetchRouteGeometry } from "@/lib/routing/fetchRouteGeometry";
-import { isGeometryStale } from "@/lib/routing/geometryCache";
+import { loadRouteGeometry } from "@/lib/routing/fetchRouteGeometry";
+import { isGeometryStale, stopSignature } from "@/lib/routing/geometryCache";
 import {
   changeRouteType,
   createRoute,
@@ -267,13 +263,19 @@ export function Home() {
   }, [focusedDelivery]);
 
   const geometryFetchInFlight = useRef<Set<string>>(new Set());
+  // Groups whose street directions didn't load, by the stops they had at
+  // the time: not asked again until those change or someone retries.
+  const [directionsTrouble, setDirectionsTrouble] = useState<
+    Record<string, { signature: string; reason: string; detail?: string }>
+  >({});
 
   useEffect(() => {
     const staleRoutes = routes.filter(
       (r) =>
         r.stops.length > 0 &&
         isGeometryStale(r) &&
-        !geometryFetchInFlight.current.has(r.id),
+        !geometryFetchInFlight.current.has(r.id) &&
+        directionsTrouble[r.id]?.signature !== stopSignature(r),
     );
     if (staleRoutes.length === 0) return;
 
@@ -286,8 +288,8 @@ export function Home() {
 
       const results = await Promise.all(
         staleRoutes.map(async (route) => ({
-          id: route.id,
-          geometry: await fetchRouteGeometry(PANTRY, route),
+          route,
+          result: await loadRouteGeometry(PANTRY, route),
         })),
       );
 
@@ -297,8 +299,27 @@ export function Home() {
 
       if (cancelled) return;
 
+      // A failure leaves the group exactly as it is; its card says why and
+      // shows straight-line distances meanwhile.
+      setDirectionsTrouble((prev) => {
+        const next = { ...prev };
+        for (const { route, result } of results) {
+          if (result.ok) delete next[route.id];
+          else {
+            next[route.id] = {
+              signature: stopSignature(route),
+              reason: result.reason,
+              detail: result.detail,
+            };
+          }
+        }
+        return next;
+      });
+
       const resultById = Object.fromEntries(
-        results.filter((r) => r.geometry).map((r) => [r.id, r.geometry]),
+        results.flatMap(({ route, result }) =>
+          result.ok ? [[route.id, result.geometry]] : [],
+        ),
       );
       // Bail out if every fetch failed — setRoutes would otherwise produce a
       // new array reference with no real change, re-triggering this effect
@@ -317,55 +338,44 @@ export function Home() {
     return () => {
       cancelled = true;
     };
-  }, [routes, persist]);
+  }, [routes, persist, directionsTrouble]);
 
-  /** The optional automatic grouping. Only this button runs it: loading,
-   * importing and editing never regroup anything. */
+  /**
+   * The optional automatic grouping, for deliveries not in a group only.
+   * Only this button runs it, and it never changes a group that already
+   * exists: who's in a group is always someone's choice.
+   */
   function handleSuggestGroups() {
-    const isRecompute = routes.length > 0;
-    const locked = routes.filter((r) => r.locked);
-    if (isRecompute) {
-      const confirmed = window.confirm(
-        locked.length > 0
-          ? `Suggest new groups in place of your unlocked groups? Changes you made to them will be replaced; the ${locked.length} locked group${locked.length === 1 ? "" : "s"} stay as they are.`
-          : "Suggest new groups in place of your current groups? Changes you made to them will be replaced. Undo brings them back.",
+    if (unassigned.length === 0) {
+      setStatus(
+        "Everyone is already in a group. Suggest groups only looks at deliveries that aren't in one.",
       );
-      if (!confirmed) return;
+      return;
     }
-
-    history.record();
     setGenerating(true);
-    setStatus(null);
-    const lockedIds = new Set(
-      locked.flatMap((r) => r.stops.map((s) => s.delivery.id)),
-    );
-    const plan = generateRoutes(
-      deliveries.filter((d) => !lockedIds.has(d.id)),
-      settings,
-      PANTRY,
-      {
-        includeAllDeliveries: isRecompute,
-        typeOverrides: isRecompute
-          ? buildTypeOverridesFromRoutes(routes)
-          : undefined,
-      },
-    );
-    const nextRoutes = withLockedRoutes(locked, plan.routes);
+    const plan = generateRoutes(unassigned, settings, PANTRY);
+    setGenerating(false);
+    if (plan.routes.length === 0) {
+      setStatus(
+        `No groups to suggest: the ${plural(unassigned.length, "delivery", "deliveries")} not in a group are all outside the bicycle ring.`,
+      );
+      return;
+    }
+    history.record();
+    // Existing groups come through untouched; new ones get names and
+    // colors that don't clash with them.
+    const nextRoutes = withLockedRoutes(routes, plan.routes);
     setRoutes(nextRoutes);
     setUnassigned(plan.unassigned);
-    setSelectedRouteId(null);
     setAssignRouteId(null);
     persist({ routes: nextRoutes, unassigned: plan.unassigned });
-    setGenerating(false);
-    const assignedCount = deliveries.length - plan.unassigned.length;
-    const keptLocked =
-      locked.length > 0 ? `, kept ${locked.length} locked` : "";
+    const grouped = unassigned.length - plan.unassigned.length;
     setStatus(
-      `Suggested ${plan.routes.length} groups${keptLocked} for ${assignedCount} deliveries` +
+      `Suggested ${plural(plan.routes.length, "new group")} for ${plural(grouped, "delivery", "deliveries")}` +
         (plan.unassigned.length > 0
-          ? ` (${plan.unassigned.length} not in a group).`
-          : ".") +
-        " Undo puts things back.",
+          ? ` (${plan.unassigned.length} outside the bicycle ring left as they are)`
+          : "") +
+        ". Groups you already had weren't changed. Undo takes the suggestion back.",
     );
   }
 
@@ -551,6 +561,8 @@ export function Home() {
     );
   }
 
+  /** Puts one group's stops in a short order from the pantry. Only that
+   * group's order changes; nobody joins or leaves any group. */
   function handleAutoOrderRoute(routeId: string) {
     const route = routes.find((r) => r.id === routeId);
     if (!route) return;
@@ -565,14 +577,16 @@ export function Home() {
       (s, i) => s.delivery.id === route.stops[i].delivery.id,
     );
     if (unchanged) {
-      setStatus(`${route.name} is already in the shortest order found.`);
+      setStatus(
+        `${route.name}'s stops are already in the shortest order found.`,
+      );
       return;
     }
     history.record();
     setRoutes(nextRoutes);
     persist({ routes: nextRoutes });
     setStatus(
-      `Reordered ${route.name}: ${miles(route)} → ${miles(reordered)} mi as the crow flies.`,
+      `Put ${route.name}'s stops in a shorter order: ${miles(route)} → ${miles(reordered)} mi in straight lines. Who's in it didn't change; Undo puts the old order back.`,
     );
   }
 
@@ -1326,6 +1340,21 @@ export function Home() {
             onAutoOrderRoute={handleAutoOrderRoute}
             onToggleRouteLock={handleToggleRouteLock}
             onDeleteRoute={handleDeleteGroup}
+            directionsTrouble={Object.fromEntries(
+              routes.flatMap((r) => {
+                const trouble = directionsTrouble[r.id];
+                return trouble && trouble.signature === stopSignature(r)
+                  ? [[r.id, trouble]]
+                  : [];
+              }),
+            )}
+            onRetryDirections={(routeId) =>
+              setDirectionsTrouble((prev) => {
+                const next = { ...prev };
+                delete next[routeId];
+                return next;
+              })
+            }
           />
 
           {(unassigned.length > 0 || hasRoutes) && (
@@ -1375,7 +1404,7 @@ export function Home() {
                 settings={settings}
                 onChange={handleSettingsChange}
                 onSuggest={handleSuggestGroups}
-                disabled={generating || deliveries.length === 0}
+                disabled={generating}
                 busy={generating}
                 hasGroups={hasRoutes}
               />

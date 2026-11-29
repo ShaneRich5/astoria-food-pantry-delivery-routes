@@ -62,15 +62,18 @@ test("long routes are ordered without losing or repeating stops", () => {
   );
 });
 
-test("Reorder stops reports the result", async ({ page }) => {
+test("Suggest stop order reports the result", async ({ page }) => {
   await page.goto("/");
   await suggestGroups(page);
   await openFirstGroup(page);
 
-  await page.getByRole("button", { name: "Reorder stops" }).first().click();
+  await page
+    .getByRole("button", { name: "Suggest stop order" })
+    .first()
+    .click();
   await expect(
     page.getByText(
-      /^(Reordered .+ mi as the crow flies\.|.+ is already in the shortest order found\.)$/,
+      /^(Put .+'s stops in a shorter order: .+ mi in straight lines\. Who's in it didn't change; Undo puts the old order back\.|.+'s stops are already in the shortest order found\.)$/,
     ),
   ).toBeVisible();
 });

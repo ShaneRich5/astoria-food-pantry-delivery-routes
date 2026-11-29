@@ -25,38 +25,44 @@ test("generated routes don't reuse a locked route's id, name or color", () => {
   expect(result.slice(1).map((r) => r.color)).not.toContain("#2563eb");
 });
 
-test("Recompute keeps a locked route's stops in place", async ({ page }) => {
+test("Suggest groups never changes a group that already exists", async ({
+  page,
+}) => {
   await page.goto("/");
   await suggestGroups(page);
+  const cards = page.locator("[data-route-id]");
+  const before = await cards.count();
 
-  // The first group, its name and its stops.
+  // Take one stop out of the first group…
   const firstCard = await openFirstGroup(page);
   const id = await firstCard.getAttribute("data-route-id");
-  const name = await firstCard.locator("input[type=text]").inputValue();
-  const stops = await firstCard.locator("li[data-delivery-id]").allInnerTexts();
-  await firstCard.getByRole("button", { name: "Lock", exact: true }).click();
+  const stops = await firstCard.locator("li[data-delivery-id]").count();
+  const taken = await firstCard
+    .locator("li[data-delivery-id]")
+    .first()
+    .getAttribute("data-delivery-id");
+  await page
+    .locator(".leaflet-marker-icon", {
+      has: page.locator(`[data-delivery-id="${taken}"]`),
+    })
+    .dispatchEvent("click");
+  await page
+    .locator(".leaflet-popup")
+    .getByLabel("Move to")
+    .selectOption("Not in a group");
+  await expect(page.getByTestId("unassigned-count")).toHaveText("1");
+  const names = await cards.allInnerTexts();
 
-  const lockedCard = page.locator(`[data-route-id="${id}"]`);
-  await expect(
-    lockedCard.getByRole("button", { name: "Locked", exact: true }),
-  ).toBeVisible();
-
-  // Switch grouping so an unlocked plan would likely come out differently.
-  await page.getByText("How it groups (optional)").click();
-  await page.getByRole("radio", { name: "Pie slices from the pantry" }).check();
-  page.once("dialog", (dialog) => {
-    expect(dialog.message()).toContain("1 locked group stay");
-    void dialog.accept();
-  });
+  // …then ask for suggestions again: only that delivery is regrouped, into
+  // a new group, and every existing group stays exactly as it was.
   await page.getByRole("button", { name: "Suggest groups" }).click();
-  await expect(page.getByText(/kept 1 locked/)).toBeVisible();
-
-  await expect(lockedCard).toHaveCount(1);
-  if (!(await lockedCard.locator("li[data-delivery-id]").count())) {
-    await lockedCard.locator("div").first().click();
-  }
-  await expect(lockedCard.locator("input[type=text]")).toHaveValue(name);
-  expect(
-    await lockedCard.locator("li[data-delivery-id]").allInnerTexts(),
-  ).toEqual(stops);
+  await expect(page.getByRole("status")).toContainText(
+    "Groups you already had weren't changed",
+  );
+  await expect(cards).toHaveCount(before + 1);
+  expect((await cards.allInnerTexts()).slice(0, before)).toEqual(names);
+  await expect(
+    page.locator(`[data-route-id="${id}"] li[data-delivery-id]`),
+  ).toHaveCount(stops - 1);
+  await expect(page.getByTestId("unassigned-count")).toHaveText("0");
 });
