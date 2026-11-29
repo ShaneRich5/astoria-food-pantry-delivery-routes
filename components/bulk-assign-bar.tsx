@@ -29,14 +29,14 @@ export function routeTargetFromValue(value: string): BulkTarget {
 export function RouteTargetOptions({ routes }: { routes: Route[] }) {
   return (
     <>
-      <option value={NEW_WALK}>New walk group</option>
-      <option value={NEW_BIKE}>New bike group</option>
+      <option value={NEW_WALK}>New walking group</option>
+      <option value={NEW_BIKE}>New bicycle group</option>
       {routes.map((r) => (
         <option key={r.id} value={r.id}>
           {r.name} ({r.stops.length})
         </option>
       ))}
-      <option value={UNASSIGNED_ROUTE_ID}>Unassigned</option>
+      <option value={UNASSIGNED_ROUTE_ID}>Not in a group</option>
     </>
   );
 }

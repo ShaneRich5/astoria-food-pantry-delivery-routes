@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openMoreTools } from "./helpers";
 
 test("Look up moves a delivery's pin to its address", async ({ page }) => {
   // Stand in for Geoapify, so the test needs no key and no network.
@@ -14,6 +15,7 @@ test("Look up moves a delivery's pin to its address", async ({ page }) => {
     }),
   );
   await page.goto("/");
+  await openMoreTools(page);
   await page.getByRole("button", { name: "Edit", exact: true }).first().click();
   const editor = page.getByRole("complementary", { name: "Edit delivery" });
 
@@ -30,6 +32,7 @@ test("an address that isn't found leaves the pin alone", async ({ page }) => {
     route.fulfill({ json: { status: "not_found" } }),
   );
   await page.goto("/");
+  await openMoreTools(page);
   await page.getByRole("button", { name: "Edit", exact: true }).first().click();
   const editor = page.getByRole("complementary", { name: "Edit delivery" });
   const latitude = editor.getByLabel("Latitude");

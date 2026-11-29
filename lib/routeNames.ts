@@ -1,5 +1,11 @@
 import type { Delivery, Route, RouteType } from "./types";
 
+/** How each kind of group travels, in plain words. */
+export const ROUTE_TYPE_LABEL: Record<RouteType, string> = {
+  walk: "Walking",
+  bike: "Bicycle",
+};
+
 /** Matches the pantry's printed sheets: "Walker 1", "Biker 2", … */
 const NAME_PREFIX: Record<RouteType, string> = {
   walk: "Walker",

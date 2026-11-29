@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { dropLineClass, useListDrop } from "@/components/use-list-drop";
 import { VisibilityIcon } from "@/components/visibility-icon";
-import { BIKE_MAX_STOPS } from "@/lib/grouping";
+import { bagsFor, plural, routeBags } from "@/lib/planTotals";
 import { formatRouteStats, routeStats } from "@/lib/routeStats";
+import { ROUTE_TYPE_LABEL } from "@/lib/routeNames";
 import { PANTRY } from "@/lib/types";
 import type { Route, RouteStop, RouteType } from "@/lib/types";
 
@@ -99,10 +100,13 @@ export function RouteCard({
     handleDropAt,
   );
 
+  const bags = routeBags(route);
+
   return (
     <div
       ref={cardRef}
       {...listProps}
+      data-route-id={route.id}
       className={`rounded-lg border bg-white transition-shadow ${
         assigning
           ? "border-zinc-900 shadow-md ring-2 ring-zinc-900"
@@ -113,10 +117,36 @@ export function RouteCard({
       onClick={onSelect}
     >
       <div
-        className="flex cursor-pointer items-center gap-2 border-b border-zinc-100 px-3 py-2 hover:bg-zinc-50"
-        style={{ borderLeftWidth: 4, borderLeftColor: route.color }}
-        title="Click to focus this route on the map"
+        className="flex cursor-pointer items-center gap-2 px-3 py-2 hover:bg-zinc-50"
+        style={{ borderLeftWidth: 6, borderLeftColor: route.color }}
+        title={selected ? "Click to close" : "Click to open this group"}
       >
+        <span
+          className="h-4 w-4 shrink-0 rounded-full"
+          style={{
+            backgroundColor: visible ? route.color : "transparent",
+            boxShadow: `inset 0 0 0 2px ${route.color}`,
+          }}
+        />
+        <div className="min-w-0 flex-1">
+          <input
+            type="text"
+            value={route.name}
+            onChange={(e) => onRename(e.target.value)}
+            // Once the card is open, clicking the name is for renaming,
+            // not for closing the card.
+            onClick={(e) => {
+              if (selected) e.stopPropagation();
+            }}
+            aria-label="Group name"
+            className="w-full min-w-0 cursor-pointer bg-transparent text-sm font-semibold outline-none focus:cursor-text"
+          />
+          <div className="text-xs text-zinc-500">
+            {ROUTE_TYPE_LABEL[route.type]} ·{" "}
+            {plural(route.stops.length, "stop")} · {plural(bags, "bag")}
+            {route.locked && " · Locked"}
+          </div>
+        </div>
         <button
           type="button"
           onClick={(e) => {
@@ -126,170 +156,161 @@ export function RouteCard({
           aria-pressed={visible}
           aria-label={`${visible ? "Hide" : "Show"} ${route.name} on the map`}
           title={visible ? "Hide on map" : "Show on map"}
-          className={`shrink-0 rounded p-0.5 hover:bg-zinc-100 ${
+          className={`shrink-0 rounded p-1 hover:bg-zinc-100 ${
             visible ? "text-zinc-600" : "text-zinc-300"
           }`}
         >
           <VisibilityIcon visible={visible} />
         </button>
-        <span
-          className="h-3 w-3 shrink-0 rounded-full"
-          style={{
-            backgroundColor: visible ? route.color : "transparent",
-            boxShadow: `inset 0 0 0 2px ${route.color}`,
-          }}
-        />
-        <input
-          type="text"
-          value={route.name}
-          onChange={(e) => onRename(e.target.value)}
-          className="min-w-0 flex-1 cursor-pointer bg-transparent text-sm font-semibold outline-none focus:cursor-text"
-        />
-        <select
-          value={route.type}
-          onChange={(e) => onChangeType(e.target.value as RouteType)}
-          onClick={(e) => e.stopPropagation()}
-          className="rounded border border-zinc-200 bg-white px-1 py-0.5 text-xs uppercase text-zinc-600"
-        >
-          <option value="walk">Walk</option>
-          <option value="bike">Bike</option>
-        </select>
-        <span className="text-xs text-zinc-400">
-          {route.stops.length} stop{route.stops.length === 1 ? "" : "s"}
-          {route.type === "bike" && route.stops.length > BIKE_MAX_STOPS
-            ? ` (max ${BIKE_MAX_STOPS})`
-            : ""}
-        </span>
-      </div>
-      <div className="flex items-center justify-end gap-1 border-b border-zinc-100 px-3 py-1">
-        {stats && (
-          <span
-            title={
-              stats.minutes === null
-                ? "Straight-line distance from the pantry through each stop; the street distance shows once the route's path loads"
-                : `Along the streets from the pantry, ${route.type === "bike" ? "by bike" : "on foot"}`
-            }
-            className="mr-auto text-xs text-zinc-500"
-          >
-            {formatRouteStats(stats)}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleLock();
-          }}
-          aria-pressed={route.locked ?? false}
-          title={
-            route.locked
-              ? "Recompute leaves this route alone. Click to unlock."
-              : "Lock this route so Recompute leaves it alone"
-          }
-          className={`rounded px-2 py-0.5 text-xs font-medium ${
-            route.locked
-              ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
-              : "text-zinc-600 hover:bg-zinc-100"
-          }`}
-        >
-          {route.locked ? "Locked" : "Lock"}
-        </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onAutoOrder();
-          }}
-          disabled={route.stops.length < 2}
-          title="Put the stops in a short order, starting from the pantry"
-          className="rounded px-2 py-0.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent"
-        >
-          Reorder stops
-        </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleAssign();
-          }}
-          className={`rounded px-2 py-0.5 text-xs font-medium ${
-            assigning
-              ? "bg-zinc-900 text-white"
-              : "text-zinc-600 hover:bg-zinc-100"
-          }`}
-        >
-          {assigning ? "Done adding" : "+ Add from map"}
-        </button>
       </div>
 
-      <ul className="divide-y divide-zinc-50">
-        {route.stops.map((stop, index) => (
-          <li
-            key={stop.delivery.id}
-            data-delivery-id={stop.delivery.id}
-            draggable
-            onDragStart={(e) => handleDragStart(e, stop, index)}
-            onDragEnd={() => {
-              setDraggingId(null);
-              clearDrop();
-            }}
-            {...rowProps(index)}
-            className={`flex cursor-grab items-start gap-2 px-3 py-2 text-sm transition-colors active:cursor-grabbing ${
-              draggingId === stop.delivery.id ? "opacity-40" : ""
-            } ${
-              focusedDeliveryId === stop.delivery.id ? "bg-yellow-100" : ""
-            } ${dropLineClass(dropIndex, index, route.stops.length)}`}
-          >
-            <span
-              aria-hidden
-              title="Drag to reorder, or onto another route"
-              className="mt-0.5 shrink-0 select-none text-zinc-300"
+      {selected && (
+        <>
+          <div className="flex flex-wrap items-center gap-1 border-t border-zinc-100 px-3 py-2">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleAssign();
+              }}
+              className={`rounded px-3 py-1.5 text-xs font-medium ${
+                assigning
+                  ? "bg-zinc-900 text-white"
+                  : "border border-zinc-300 text-zinc-800 hover:bg-zinc-50"
+              }`}
             >
-              ⋮⋮
-            </span>
-            <input
-              type="checkbox"
-              checked={selectedIds.has(stop.delivery.id)}
-              onChange={() => onToggleSelect(stop.delivery.id)}
+              {assigning ? "Done" : "Edit pins"}
+            </button>
+            <select
+              value={route.type}
+              onChange={(e) => onChangeType(e.target.value as RouteType)}
               onClick={(e) => e.stopPropagation()}
-              aria-label={`Select ${stop.delivery.recipientName || "delivery"}`}
-              className="mt-1 h-4 w-4 shrink-0 cursor-pointer"
-            />
-            <span className="mt-0.5 w-4 shrink-0 text-xs font-medium text-zinc-400">
-              {stop.order}
-            </span>
-            <div className="min-w-0">
-              <div className="font-medium">{stop.delivery.recipientName}</div>
-              <div className="truncate text-xs text-zinc-500">
-                {stop.delivery.address}
-              </div>
-            </div>
-            {stop.delivery.pantryRoute && (
+              aria-label="How this group travels"
+              className="rounded border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-700"
+            >
+              <option value="walk">Walking</option>
+              <option value="bike">Bicycle</option>
+            </select>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onAutoOrder();
+              }}
+              disabled={route.stops.length < 2}
+              title="Put the stops in a short order, starting from the pantry. Which stops are in the group doesn't change."
+              className="rounded px-2 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent"
+            >
+              Reorder stops
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleLock();
+              }}
+              aria-pressed={route.locked ?? false}
+              title={
+                route.locked
+                  ? "Locked: suggested groups leave this group alone. Click to unlock."
+                  : "Lock this group so suggested groups leave it alone"
+              }
+              className={`rounded px-2 py-1.5 text-xs font-medium ${
+                route.locked
+                  ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                  : "text-zinc-600 hover:bg-zinc-100"
+              }`}
+            >
+              {route.locked ? "Locked" : "Lock"}
+            </button>
+            {stats && (
               <span
-                title="Route on the pantry's current printed sheets"
-                className={`ml-auto mt-0.5 shrink-0 text-xs ${
-                  stop.delivery.pantryRoute === route.name
-                    ? "text-zinc-400"
-                    : "text-amber-600"
-                }`}
+                title={
+                  stats.minutes === null
+                    ? "Straight-line distance from the pantry through each stop; the street distance shows once directions load"
+                    : `Along the streets from the pantry, ${route.type === "bike" ? "by bicycle" : "on foot"}`
+                }
+                className="ml-auto text-xs text-zinc-500"
               >
-                Sheet: {stop.delivery.pantryRoute}
+                {formatRouteStats(stats)}
               </span>
             )}
-          </li>
-        ))}
-        <li
-          className={`px-3 py-2 text-xs text-zinc-400 ${
-            route.stops.length === 0 && dropIndex === 0
-              ? "bg-zinc-100 text-zinc-600"
-              : ""
-          }`}
-        >
-          {route.stops.length === 0
-            ? "Empty — drag a stop here"
-            : "Drop anywhere on this route to add to the end"}
-        </li>
-      </ul>
+          </div>
+
+          <ul className="divide-y divide-zinc-50 border-t border-zinc-100">
+            {route.stops.map((stop, index) => (
+              <li
+                key={stop.delivery.id}
+                data-delivery-id={stop.delivery.id}
+                draggable
+                onDragStart={(e) => handleDragStart(e, stop, index)}
+                onDragEnd={() => {
+                  setDraggingId(null);
+                  clearDrop();
+                }}
+                {...rowProps(index)}
+                className={`flex cursor-grab items-start gap-2 px-3 py-2 text-sm transition-colors active:cursor-grabbing ${
+                  draggingId === stop.delivery.id ? "opacity-40" : ""
+                } ${
+                  focusedDeliveryId === stop.delivery.id ? "bg-yellow-100" : ""
+                } ${dropLineClass(dropIndex, index, route.stops.length)}`}
+              >
+                <span
+                  aria-hidden
+                  title="Drag to change the order, or onto another group"
+                  className="mt-0.5 shrink-0 select-none text-zinc-300"
+                >
+                  ⋮⋮
+                </span>
+                <input
+                  type="checkbox"
+                  checked={selectedIds.has(stop.delivery.id)}
+                  onChange={() => onToggleSelect(stop.delivery.id)}
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label={`Select ${stop.delivery.recipientName || "delivery"}`}
+                  className="mt-1 h-4 w-4 shrink-0 cursor-pointer"
+                />
+                <span className="mt-0.5 w-4 shrink-0 text-xs font-medium text-zinc-400">
+                  {stop.order}
+                </span>
+                <div className="min-w-0">
+                  <div className="font-medium">
+                    {stop.delivery.recipientName || "Unnamed recipient"}
+                  </div>
+                  <div className="truncate text-xs text-zinc-500">
+                    {stop.delivery.address}
+                    {bagsFor(stop.delivery) > 1 &&
+                      ` · ${bagsFor(stop.delivery)} bags`}
+                  </div>
+                </div>
+                {stop.delivery.pantryRoute && (
+                  <span
+                    title="Route on the pantry's current printed sheets"
+                    className={`ml-auto mt-0.5 shrink-0 text-xs ${
+                      stop.delivery.pantryRoute === route.name
+                        ? "text-zinc-400"
+                        : "text-amber-600"
+                    }`}
+                  >
+                    Sheet: {stop.delivery.pantryRoute}
+                  </span>
+                )}
+              </li>
+            ))}
+            <li
+              className={`px-3 py-2 text-xs text-zinc-400 ${
+                route.stops.length === 0 && dropIndex === 0
+                  ? "bg-zinc-100 text-zinc-600"
+                  : ""
+              }`}
+            >
+              {route.stops.length === 0
+                ? "No stops yet. Use Edit pins and tap pins on the map, or drag a delivery here."
+                : "Drag a delivery here to add it at the end"}
+            </li>
+          </ul>
+        </>
+      )}
     </div>
   );
 }

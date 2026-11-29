@@ -10,7 +10,9 @@ import { DeliveryTable, findRouteName } from "@/components/delivery-table";
 import type { DragPayload } from "@/components/route-card";
 import { RoutePanel } from "@/components/route-panel";
 import { SaveToSheetDialog } from "@/components/save-to-sheet-dialog";
+import { PlanSummary } from "@/components/plan-summary";
 import { SettingsPanel } from "@/components/settings-panel";
+import { SuggestGroupsPanel } from "@/components/suggest-groups-panel";
 import { SheetConnectPanel } from "@/components/sheet-connect-panel";
 import { SheetIssuesPanel } from "@/components/sheet-issues-panel";
 import { TestDataPanel } from "@/components/test-data-panel";
@@ -33,7 +35,6 @@ import {
   isGoogleConfigured,
   preloadGoogleSignIn,
 } from "@/lib/google/googleAuth";
-import { BIKE_MAX_STOPS } from "@/lib/grouping";
 import { generateRandomDeliveries } from "@/lib/random-deliveries";
 import {
   generateRoutes,
@@ -64,6 +65,8 @@ import {
   withLockedRoutes,
 } from "@/lib/routeEdits";
 import { getDefaultPlannerState, getStorageAdapter } from "@/lib/storage";
+import { placeEveryDelivery } from "@/lib/storage/migrate";
+import { ROUTE_TYPE_LABEL } from "@/lib/routeNames";
 import { PANTRY } from "@/lib/types";
 import type { Delivery, Route, RouteType, Settings } from "@/lib/types";
 import {
@@ -189,15 +192,23 @@ export function Home() {
       const savedSource = saved?.deliverySource ?? "mock";
       if (saved && loaded.dataSet === savedSource) {
         setDeliverySource(savedSource);
-        setDeliveries(
+        // Every delivery is either on a group or waiting for one; nothing
+        // is grouped automatically.
+        const plan = placeEveryDelivery(
           saved.deliveries.length > 0 ? saved.deliveries : loaded.deliveries,
+          saved.routes,
+          saved.unassigned,
         );
-        setRoutes(saved.routes);
-        setUnassigned(saved.unassigned);
+        setDeliveries(plan.deliveries);
+        setRoutes(plan.routes);
+        setUnassigned(plan.unassigned);
       } else {
-        // New or changed data set: saved routes point at the old deliveries.
+        // New or changed data set: saved groups point at the old
+        // deliveries. The new ones all start out not in a group.
         setDeliverySource(loaded.dataSet);
         setDeliveries(loaded.deliveries);
+        setRoutes([]);
+        setUnassigned(loaded.deliveries);
       }
       setStatus(describeLoad(loaded));
       setLoading(false);
@@ -300,14 +311,16 @@ export function Home() {
     };
   }, [routes, persist]);
 
-  function handleGenerate() {
+  /** The optional automatic grouping. Only this button runs it: loading,
+   * importing and editing never regroup anything. */
+  function handleSuggestGroups() {
     const isRecompute = routes.length > 0;
     const locked = routes.filter((r) => r.locked);
     if (isRecompute) {
       const confirmed = window.confirm(
         locked.length > 0
-          ? `Recompute the unlocked routes from the current delivery locations? Manual changes to them will be replaced; the ${locked.length} locked route${locked.length === 1 ? "" : "s"} stay as they are.`
-          : "Recompute routes from the current delivery locations? Manual route changes will be replaced.",
+          ? `Suggest new groups in place of your unlocked groups? Changes you made to them will be replaced; the ${locked.length} locked group${locked.length === 1 ? "" : "s"} stay as they are.`
+          : "Suggest new groups in place of your current groups? Changes you made to them will be replaced. Undo brings them back.",
       );
       if (!confirmed) return;
     }
@@ -336,14 +349,15 @@ export function Home() {
     setAssignRouteId(null);
     persist({ routes: nextRoutes, unassigned: plan.unassigned });
     setGenerating(false);
-    const verb = isRecompute ? "Recomputed" : "Generated";
     const assignedCount = deliveries.length - plan.unassigned.length;
     const keptLocked =
       locked.length > 0 ? `, kept ${locked.length} locked` : "";
     setStatus(
-      isRecompute
-        ? `${verb} ${plan.routes.length} routes${keptLocked} — all ${assignedCount} deliveries assigned.`
-        : `${verb} ${plan.routes.length} routes from ${assignedCount} deliveries (${plan.unassigned.length} unassigned).`,
+      `Suggested ${plan.routes.length} groups${keptLocked} for ${assignedCount} deliveries` +
+        (plan.unassigned.length > 0
+          ? ` (${plan.unassigned.length} not in a group).`
+          : ".") +
+        " Undo puts things back.",
     );
   }
 
@@ -477,6 +491,11 @@ export function Home() {
   }
 
   function handleDeliverySelect(deliveryId: string) {
+    // Open the pin's group, so its row is there to show.
+    const route = routes.find((r) =>
+      r.stops.some((s) => s.delivery.id === deliveryId),
+    );
+    if (route) setSelectedRouteId(route.id);
     setFocusedDelivery((current) => ({
       id: deliveryId,
       nonce: (current?.nonce ?? 0) + 1,
@@ -540,6 +559,7 @@ export function Home() {
   }
 
   function handleToggleRouteLock(routeId: string) {
+    history.record();
     const nextRoutes = routes.map((r) =>
       r.id === routeId ? { ...r, locked: !r.locked } : r,
     );
@@ -557,19 +577,14 @@ export function Home() {
   }
 
   function handleChangeRouteType(routeId: string, newType: RouteType) {
-    const route = routes.find((r) => r.id === routeId);
     history.record();
     const nextRoutes = changeRouteType(routes, routeId, newType);
     setRoutes(nextRoutes);
     persist({ routes: nextRoutes });
-    if (newType === "bike" && route && route.stops.length > BIKE_MAX_STOPS) {
-      setStatus(
-        `Created ${Math.ceil(route.stops.length / BIKE_MAX_STOPS)} bike routes (max ${BIKE_MAX_STOPS} bags each).`,
-      );
-    }
   }
 
-  function handleAddRoute(type: RouteType) {
+  /** A new, empty group, opened with Edit pins on so taps fill it. */
+  function handleCreateGroup(type: RouteType = "walk") {
     history.record();
     const route = createRoute(routes, type);
     const nextRoutes = [...routes, route];
@@ -577,6 +592,9 @@ export function Home() {
     setSelectedRouteId(route.id);
     setAssignRouteId(route.id);
     persist({ routes: nextRoutes });
+    setStatus(
+      `Created ${route.name}. Tap pins on the map to add them, then press Done.`,
+    );
   }
 
   function applyGroupMove(
@@ -595,13 +613,6 @@ export function Home() {
     setRoutes(result.routes);
     setUnassigned(result.unassigned);
     persist({ routes: result.routes, unassigned: result.unassigned });
-
-    const target = result.routes.find((r) => r.id === toRouteId);
-    if (target?.type === "bike" && target.stops.length > BIKE_MAX_STOPS) {
-      setStatus(
-        `${target.name} now has ${target.stops.length} stops — bike routes carry at most ${BIKE_MAX_STOPS} bags.`,
-      );
-    }
   }
 
   function handleToggleSelect(deliveryId: string) {
@@ -641,9 +652,9 @@ export function Home() {
       "The delivery";
     const where =
       target.kind === "new"
-        ? `a new ${target.type} group`
-        : (routes.find((r) => r.id === target.routeId)?.name ?? "Unassigned");
-    // Set first, so a bike-route overflow warning from the move wins.
+        ? `a new ${ROUTE_TYPE_LABEL[target.type].toLowerCase()} group`
+        : (routes.find((r) => r.id === target.routeId)?.name ??
+          "Not in a group");
     setStatus(`Moved ${name} to ${where}.`);
     moveDeliveriesTo([deliveryId], target);
   }
@@ -896,17 +907,10 @@ export function Home() {
     persist({ settings: next });
   }
 
-  const showUnassigned = unassigned.length > 0 || routes.length > 0;
   const editingDelivery = deliveries.find((d) => d.id === editingId);
-
   const hasRoutes = routes.length > 0;
-  const generateLabel = generating
-    ? hasRoutes
-      ? "Recomputing…"
-      : "Generating…"
-    : hasRoutes
-      ? "Recompute Routes"
-      : "Generate Routes";
+  const headerButton =
+    "rounded border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50";
 
   if (loading) {
     return (
@@ -917,26 +921,29 @@ export function Home() {
   }
 
   return (
-    // Never taller than the screen on desktop, so the sidebar scrolls inside
-    // it and the map fills only what's visible. (Left to grow, the page took
-    // the sidebar's height and pushed the bottom of the map off-screen, which
-    // put its center — the pantry — well below the middle of the window.) A
-    // max-height, not a height: as a flex: 1 item this div's flex-basis would
-    // override `height`.
+    // Never taller than the screen on desktop, so the side panel scrolls
+    // inside it and the map fills only what's visible. A max-height, not a
+    // height: as a flex: 1 item this div's flex-basis would override
+    // `height`.
     <div className="flex min-h-0 flex-1 flex-col lg:max-h-dvh">
-      <header className="flex shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-6 py-3">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4 py-2 lg:px-6">
         <div>
-          <h1 className="text-lg font-semibold">Astoria Food Pantry</h1>
-          <p className="text-sm text-zinc-500">Delivery Route Planner</p>
+          <h1 className="text-base font-semibold lg:text-lg">
+            Astoria Food Pantry
+          </h1>
+          <p className="text-xs text-zinc-500 lg:text-sm">Delivery groups</p>
         </div>
-        <div className="flex items-center gap-3">
+        <nav
+          aria-label="Plan actions"
+          className="flex flex-wrap items-center gap-2"
+        >
           <div className="flex">
             <button
               type="button"
               onClick={handleUndo}
               disabled={!history.canUndo}
               title="Undo (Ctrl+Z)"
-              className="rounded-l border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+              className="rounded-l border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
             >
               Undo
             </button>
@@ -945,18 +952,34 @@ export function Home() {
               onClick={handleRedo}
               disabled={!history.canRedo}
               title="Redo (Ctrl+Shift+Z)"
-              className="-ml-px rounded-r border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+              className="-ml-px rounded-r border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
             >
               Redo
             </button>
           </div>
-          {routes.length > 0 && (
-            <Link
-              href="/print/routes"
-              className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50"
-            >
-              Print Routes
+          {/* Sharing a group with its volunteer is coming separately; the
+              button holds its place in the workspace until then. */}
+          <button
+            type="button"
+            disabled
+            title="Sharing a group with its volunteer is coming soon"
+            className={headerButton}
+          >
+            Share
+          </button>
+          {hasRoutes ? (
+            <Link href="/print/routes" className={headerButton}>
+              Print
             </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              title="Make a group first"
+              className={headerButton}
+            >
+              Print
+            </button>
           )}
           {GOOGLE_SHEETS_ENABLED && (
             <>
@@ -965,7 +988,7 @@ export function Home() {
                 onClick={handleReloadFromSheet}
                 disabled={!sheet || sheetBusy}
                 title={sheet ? undefined : "Open a Google Sheet first"}
-                className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+                className={headerButton}
               >
                 {sheetBusy ? "Loading…" : "Reload from Sheets"}
               </button>
@@ -974,13 +997,13 @@ export function Home() {
                 onClick={() => setSaveDialogOpen(true)}
                 disabled={!sheet || routes.length === 0 || saving}
                 title={sheet ? undefined : "Open a Google Sheet first"}
-                className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+                className={headerButton}
               >
                 {saving ? "Saving…" : "Save to Sheets"}
               </button>
             </>
           )}
-        </div>
+        </nav>
       </header>
 
       {saveDialogOpen && sheet && (
@@ -993,8 +1016,72 @@ export function Home() {
         />
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-4 lg:flex-row">
-        <aside className="flex w-full shrink-0 flex-col gap-4 overflow-y-auto lg:w-96">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row lg:gap-4 lg:overflow-hidden lg:p-4">
+        {/* The map comes first and takes most of the screen. Below desktop
+            it has a fixed height: a min-height alone gave the map's
+            height: 100% nothing to resolve against, so it collapsed. */}
+        <main className="h-[60dvh] min-h-[320px] shrink-0 overflow-hidden rounded-lg border border-zinc-200 lg:h-auto lg:min-h-0 lg:flex-1">
+          <Map
+            pantry={PANTRY}
+            routes={routes}
+            unassigned={unassigned}
+            selectedRouteId={selectedRouteId}
+            hiddenRouteIds={hiddenRouteIds}
+            settings={settings}
+            selectedIds={selectedIds}
+            assignRoute={routes.find((r) => r.id === assignRouteId) ?? null}
+            onDeliveryMove={handleUpdateDelivery}
+            onDeliveryAdd={handleAddDeliveryAt}
+            onAssignClick={handleAssignClick}
+            onExitAssign={() => setAssignRouteId(null)}
+            onLassoSelect={handleLassoSelect}
+            onRouteClick={(routeId) =>
+              setSelectedRouteId((current) =>
+                current === routeId ? null : routeId,
+              )
+            }
+            onDeliverySelect={handleDeliverySelect}
+            onDeliveryRemove={handleRemoveDelivery}
+            onDeliveryEdit={setEditingId}
+            editingDelivery={editingDelivery ?? null}
+            onDeliveryMoveTo={handleMoveDeliveryTo}
+            onSettingsChange={handleSettingsChange}
+          />
+        </main>
+
+        <aside
+          aria-label="Groups and deliveries"
+          className="flex w-full shrink-0 flex-col gap-3 lg:w-96 lg:overflow-y-auto"
+        >
+          <PlanSummary routes={routes} unassigned={unassigned} />
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleAddDelivery}
+              title="Type in an address, or tap Add on map to place a pin"
+              className="rounded bg-zinc-900 px-3 py-2.5 text-sm font-medium text-white hover:bg-zinc-800"
+            >
+              Add delivery
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCreateGroup()}
+              className="rounded bg-zinc-900 px-3 py-2.5 text-sm font-medium text-white hover:bg-zinc-800"
+            >
+              Create group
+            </button>
+          </div>
+
+          {status && (
+            <p
+              role="status"
+              className="rounded bg-zinc-100 px-3 py-2 text-xs text-zinc-700"
+            >
+              {status}
+            </p>
+          )}
+
           {selectedIds.size > 0 && (
             <BulkAssignBar
               count={selectedIds.size}
@@ -1004,63 +1091,10 @@ export function Home() {
             />
           )}
 
-          {GOOGLE_SHEETS_ENABLED && (
-            <SheetConnectPanel
-              sheet={sheet}
-              pendingRef={pendingSheetRef}
-              configured={googleConfigured}
-              busy={sheetBusy}
-              onOpen={handleOpenSheet}
-              onChoose={handleChooseSheet}
-            />
-          )}
-
-          <CsvImportPanel
-            onImport={(file, mode) => void handleImportCsv(file, mode)}
-          />
-
           {GOOGLE_SHEETS_ENABLED && sheetIssues.length > 0 && (
             <SheetIssuesPanel
               issues={sheetIssues}
               onDismiss={() => setSheetIssues([])}
-            />
-          )}
-
-          <SettingsPanel settings={settings} onChange={handleSettingsChange} />
-
-          <TestDataPanel
-            onGenerate={handleGenerateTestData}
-            onLoadSample={handleLoadSampleCsv}
-          />
-
-          <button
-            type="button"
-            onClick={handleGenerate}
-            disabled={generating || deliveries.length === 0}
-            className="w-full rounded bg-zinc-900 px-4 py-3 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
-          >
-            {generateLabel}
-          </button>
-          {hasRoutes && (
-            <p className="text-center text-xs text-zinc-500">
-              Rebalances all deliveries using current walk/bike assignments.
-              Bike routes are limited to 2 bags.
-            </p>
-          )}
-
-          {status && (
-            <p className="text-center text-xs text-zinc-500">{status}</p>
-          )}
-
-          {showUnassigned && (
-            <UnassignedPanel
-              deliveries={unassigned}
-              selectedIds={selectedIds}
-              focusedDeliveryId={focusedDelivery?.id}
-              onToggleSelect={handleToggleSelect}
-              onDrop={(payload, toIndex) =>
-                handleMoveDelivery(payload, UNASSIGNED_ROUTE_ID, toIndex)
-              }
             />
           )}
 
@@ -1078,55 +1112,74 @@ export function Home() {
             onSelectRoute={setSelectedRouteId}
             onRenameRoute={handleRenameRoute}
             onChangeRouteType={handleChangeRouteType}
-            onAddRoute={handleAddRoute}
             onMoveDelivery={handleMoveDelivery}
             onReorderStop={handleReorderStop}
             onAutoOrderRoute={handleAutoOrderRoute}
             onToggleRouteLock={handleToggleRouteLock}
           />
 
-          <DeliveryTable
-            deliveries={deliveries}
-            routes={routes}
-            unassigned={unassigned}
-            onEdit={setEditingId}
-            onAdd={handleAddDelivery}
-            onRemove={handleRemoveDelivery}
-          />
-        </aside>
-
-        <main className="min-h-[400px] flex-1 overflow-hidden lg:min-h-0">
-          {/* A fixed height below desktop: a min-height alone gave the map's
-              height: 100% nothing to resolve against, so it collapsed to 0px. */}
-          <div className="h-[400px] overflow-hidden rounded-lg border border-zinc-200 lg:h-full">
-            <Map
-              pantry={PANTRY}
-              routes={routes}
-              unassigned={unassigned}
-              selectedRouteId={selectedRouteId}
-              hiddenRouteIds={hiddenRouteIds}
-              settings={settings}
+          {(unassigned.length > 0 || hasRoutes) && (
+            <UnassignedPanel
+              deliveries={unassigned}
               selectedIds={selectedIds}
-              assignRoute={routes.find((r) => r.id === assignRouteId) ?? null}
-              onDeliveryMove={handleUpdateDelivery}
-              onDeliveryAdd={handleAddDeliveryAt}
-              onAssignClick={handleAssignClick}
-              onExitAssign={() => setAssignRouteId(null)}
-              onLassoSelect={handleLassoSelect}
-              onRouteClick={(routeId) =>
-                setSelectedRouteId((current) =>
-                  current === routeId ? null : routeId,
-                )
+              focusedDeliveryId={focusedDelivery?.id}
+              onToggleSelect={handleToggleSelect}
+              onDrop={(payload, toIndex) =>
+                handleMoveDelivery(payload, UNASSIGNED_ROUTE_ID, toIndex)
               }
-              onDeliverySelect={handleDeliverySelect}
-              onDeliveryRemove={handleRemoveDelivery}
-              onDeliveryEdit={setEditingId}
-              editingDelivery={editingDelivery ?? null}
-              onDeliveryMoveTo={handleMoveDeliveryTo}
-              onSettingsChange={handleSettingsChange}
             />
-          </div>
-        </main>
+          )}
+
+          {/* Everything a volunteer doesn't need every time lives down
+                here, folded away. */}
+          <details className="group rounded-lg border border-zinc-200 bg-zinc-50">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-zinc-700">
+              More tools
+              <span className="ml-1 font-normal text-zinc-500">
+                — import, delivery list, settings
+              </span>
+            </summary>
+            <div className="space-y-3 px-3 pb-3">
+              {GOOGLE_SHEETS_ENABLED && (
+                <SheetConnectPanel
+                  sheet={sheet}
+                  pendingRef={pendingSheetRef}
+                  configured={googleConfigured}
+                  busy={sheetBusy}
+                  onOpen={handleOpenSheet}
+                  onChoose={handleChooseSheet}
+                />
+              )}
+              <CsvImportPanel
+                onImport={(file, mode) => void handleImportCsv(file, mode)}
+              />
+              <DeliveryTable
+                deliveries={deliveries}
+                routes={routes}
+                unassigned={unassigned}
+                onEdit={setEditingId}
+                onAdd={handleAddDelivery}
+                onRemove={handleRemoveDelivery}
+              />
+              <SuggestGroupsPanel
+                settings={settings}
+                onChange={handleSettingsChange}
+                onSuggest={handleSuggestGroups}
+                disabled={generating || deliveries.length === 0}
+                busy={generating}
+                hasGroups={hasRoutes}
+              />
+              <SettingsPanel
+                settings={settings}
+                onChange={handleSettingsChange}
+              />
+              <TestDataPanel
+                onGenerate={handleGenerateTestData}
+                onLoadSample={handleLoadSampleCsv}
+              />
+            </div>
+          </details>
+        </aside>
 
         {editingDelivery && (
           <DeliveryEditor

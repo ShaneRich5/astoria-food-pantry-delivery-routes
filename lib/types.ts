@@ -28,6 +28,11 @@ export interface Delivery {
    * survive. Unset for deliveries added in the planner.
    */
   sheetRow?: number;
+  /**
+   * Bags going to this delivery. Unset means one bag, which is what every
+   * delivery saved before this field existed carries.
+   */
+  bags?: number;
 }
 
 export interface RouteStop {

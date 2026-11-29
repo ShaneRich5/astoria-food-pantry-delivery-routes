@@ -1,14 +1,15 @@
 import { expect, test } from "@playwright/test";
+import { suggestGroups } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /generate routes/i }).click();
-  await expect(page.getByText(/generated \d+ routes/i)).toBeVisible();
+  await suggestGroups(page);
 });
 
-test("each grouping method is explained and can generate routes", async ({
+test("each grouping method is explained and can suggest groups", async ({
   page,
 }) => {
+  await page.getByText("How it groups (optional)").click();
   for (const label of [
     "Nearest neighbors",
     "Balanced clusters",
@@ -23,18 +24,19 @@ test("each grouping method is explained and can generate routes", async ({
   await expect(page.getByText(/like slicing a pie/i)).toBeVisible();
 
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: /recompute routes/i }).click();
-  await expect(page.getByText(/recomputed \d+ routes/i)).toBeVisible();
+  await page.getByRole("button", { name: "Suggest groups" }).click();
+  await expect(page.getByText(/^Suggested \d+ groups/)).toBeVisible();
 });
 
 test("dragging a stop below its neighbor reorders the route", async ({
   page,
 }) => {
+  // The first group with two or more stops, opened.
   const card = page
-    .locator("div.rounded-lg.border", {
-      has: page.locator("li[data-delivery-id]:nth-child(2)"),
-    })
+    .locator("[data-route-id]")
+    .filter({ hasText: /Walking · ([2-9]|\d\d) stops/ })
     .first();
+  await card.locator("div").first().click();
   const rows = card.locator("li[data-delivery-id]");
   const names = () =>
     rows.locator("div.min-w-0 > div.font-medium").allTextContents();

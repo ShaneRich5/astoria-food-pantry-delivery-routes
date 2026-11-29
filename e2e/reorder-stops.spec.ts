@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openFirstGroup, suggestGroups } from "./helpers";
 import { shortStopOrder, tripMiles } from "../lib/routing";
 
 const start = { latitude: 40, longitude: -73.9 };
@@ -63,8 +64,8 @@ test("long routes are ordered without losing or repeating stops", () => {
 
 test("Reorder stops reports the result", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /generate routes/i }).click();
-  await expect(page.getByText(/generated \d+ routes/i)).toBeVisible();
+  await suggestGroups(page);
+  await openFirstGroup(page);
 
   await page.getByRole("button", { name: "Reorder stops" }).first().click();
   await expect(

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { suggestGroups } from "./helpers";
 import { buildRouteSheet, buildRouteSheets } from "../lib/route-sheet";
 import { PANTRY } from "../lib/types";
 import {
@@ -134,13 +135,10 @@ test("a long group flows onto more pages without splitting rows", async ({
   expect(pages).toBeLessThanOrEqual(8);
 });
 
-test("the planner's Print Routes button opens the route sheets", async ({
-  page,
-}) => {
+test("the planner's Print button opens the route sheets", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /generate routes/i }).click();
-  await expect(page.getByText(/generated \d+ routes/i)).toBeVisible();
-  await page.getByRole("link", { name: "Print Routes" }).click();
+  await suggestGroups(page);
+  await page.getByRole("link", { name: "Print", exact: true }).click();
   await expect(page).toHaveURL(/\/print\/routes$/);
   await expect(page.locator(".route-sheet").first()).toBeVisible();
 });

@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { suggestGroups } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /generate routes/i }).click();
-  await expect(page.getByText(/generated \d+ routes/i)).toBeVisible();
+  await suggestGroups(page);
 });
 
 test("a delivery can be deleted from its pin's popup", async ({ page }) => {

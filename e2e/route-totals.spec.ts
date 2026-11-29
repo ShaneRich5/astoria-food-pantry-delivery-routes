@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openFirstGroup, suggestGroups } from "./helpers";
 import { formatRouteStats, routeStats } from "../lib/routeStats";
 import { stopSignature } from "../lib/routing/geometryCache";
 import type { Route } from "../lib/types";
@@ -53,8 +54,8 @@ test("street distance and time once the path matches the stops", () => {
 
 test("route cards show their distance", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /generate routes/i }).click();
-  await expect(page.getByText(/generated \d+ routes/i)).toBeVisible();
+  await suggestGroups(page);
+  await openFirstGroup(page);
   await expect(
     page
       .getByText(/^(~\d+\.\d mi straight line|\d+\.\d mi · \d+ min)$/)

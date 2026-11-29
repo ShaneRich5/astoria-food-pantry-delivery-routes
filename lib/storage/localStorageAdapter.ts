@@ -1,5 +1,5 @@
-import { DEFAULT_SETTINGS } from "@/lib/types";
 import type { PlannerState, StorageAdapter } from "./adapter";
+import { migratePlannerState } from "./migrate";
 
 const STORAGE_KEY = "astoria-route-planner";
 
@@ -9,11 +9,7 @@ export const localStorageAdapter: StorageAdapter = {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
-      const state = JSON.parse(raw) as PlannerState;
-      return {
-        ...state,
-        settings: { ...DEFAULT_SETTINGS, ...state.settings },
-      };
+      return migratePlannerState(JSON.parse(raw) as PlannerState);
     } catch {
       return null;
     }

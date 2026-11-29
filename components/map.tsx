@@ -131,8 +131,8 @@ export function Map({
               style={{ backgroundColor: assignRoute.color }}
             />
             <span>
-              Click pins to add them to <strong>{assignRoute.name}</strong>.
-              Click one of its own pins to remove it.
+              Tap pins to add them to <strong>{assignRoute.name}</strong>. Tap
+              one of its own pins to take it out.
             </span>
             <button
               type="button"
@@ -145,22 +145,22 @@ export function Map({
         )}
         {dragEnabled && (
           <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
-            Drag markers to move deliveries
+            Drag pins to where deliveries really are
           </div>
         )}
         {addEnabled && (
           <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
-            Click map to add a delivery
+            Tap the map to add a delivery there
           </div>
         )}
         {settings.showSelectedRouteOnly && !assigning && !selectedRouteId && (
           <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
-            Select a route to show it on its own
+            Open a group to show it on its own
           </div>
         )}
         {routes.length > 0 && visibleRoutes.length === 0 && !soloRouteId && (
           <div className="rounded bg-white/90 px-2 py-1 text-xs text-zinc-600 shadow">
-            All routes are hidden. Pick the ones to show in the route list.
+            All groups are hidden. Pick the ones to show in the group list.
           </div>
         )}
         {lassoMode && (
@@ -168,6 +168,28 @@ export function Map({
             Drag a box around deliveries to select them
           </div>
         )}
+      </div>
+
+      <div
+        aria-label="Map key"
+        className="pointer-events-none absolute bottom-6 right-3 z-[1000] hidden space-y-1 sm:block rounded bg-white/90 px-2 py-1.5 text-xs text-zinc-600 shadow"
+      >
+        <div className="flex items-center gap-2">
+          <span
+            className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
+            style={{ background: "#2563eb" }}
+          >
+            1
+          </span>
+          In a group (number = stop order)
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            className="h-4 w-4 rounded-full bg-white"
+            style={{ boxShadow: `inset 0 0 0 3px ${UNASSIGNED_COLOR}` }}
+          />
+          Not in a group yet
+        </div>
       </div>
 
       {(settings.showWalkRadius || settings.showBikeRadius) && (
@@ -241,10 +263,10 @@ export function Map({
             });
           }}
           aria-pressed={settings.clickMapToAddDelivery}
-          title="Click the map to add a delivery there"
+          title="Tap the map to add a delivery there"
           className={toolbarButtonClass(settings.clickMapToAddDelivery)}
         >
-          {settings.clickMapToAddDelivery ? "Done adding" : "Add pins"}
+          {settings.clickMapToAddDelivery ? "Done adding" : "Add on map"}
         </button>
       </div>
 
@@ -364,7 +386,7 @@ export function Map({
                   draggable={dragEnabled}
                   highlighted={selectedIds.has(stop.delivery.id)}
                   label={stop.order}
-                  popupTitle={`${route.name} — Stop ${stop.order}`}
+                  popupTitle={`${route.name}, stop ${stop.order}`}
                   onMove={onDeliveryMove}
                   onDelete={() => onDeliveryRemove(stop.delivery.id)}
                   onEdit={() => onDeliveryEdit(stop.delivery.id)}
@@ -391,11 +413,12 @@ export function Map({
             key={delivery.id}
             delivery={delivery}
             color={UNASSIGNED_COLOR}
+            hollow
             size={assigning ? 20 : 18}
-            opacity={0.9}
+            opacity={1}
             draggable={dragEnabled}
             highlighted={selectedIds.has(delivery.id)}
-            popupTitle="Unassigned"
+            popupTitle="Not in a group"
             onMove={onDeliveryMove}
             onDelete={() => onDeliveryRemove(delivery.id)}
             onEdit={() => onDeliveryEdit(delivery.id)}

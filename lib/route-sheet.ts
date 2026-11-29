@@ -1,5 +1,6 @@
 import { formatRouteStats, routeStats } from "./routeStats";
 import type { ContactMethod, Pantry, Route, RouteType } from "./types";
+import { bagsFor } from "./planTotals";
 
 /**
  * The read-only "route sheet" for one group: what a volunteer needs to do
@@ -39,8 +40,8 @@ export interface RouteSheetStop {
 }
 
 /**
- * The planner has no per-delivery bag count yet; the pantry packs one bag
- * per household (bike routes "carry at most 2 bags" means 2 stops).
+ * Bags for a delivery that doesn't say (see Delivery.bags and bagsFor):
+ * the pantry packs one bag per household.
  */
 export const BAGS_PER_DELIVERY = 1;
 
@@ -89,7 +90,7 @@ export function buildRouteSheet(route: Route, pantry: Pantry): RouteSheet {
       languages: splitLanguages(d.language),
       deliveryInstructions: clean(d.deliveryInstructions),
       notes: clean(d.notes),
-      bags: BAGS_PER_DELIVERY,
+      bags: bagsFor(d),
     };
   });
   const stats = routeStats(route, pantry);
