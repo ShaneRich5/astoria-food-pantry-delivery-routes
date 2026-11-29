@@ -60,6 +60,21 @@ test("a plan saved by an earlier version loads as it was", async ({ page }) => {
   await expect(card).toContainText("2 stops · 2 bags");
 });
 
+test("a first visit shows every delivery, none of them grouped", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const total = await page.getByTestId("total-count").innerText();
+  expect(Number(total)).toBeGreaterThan(0);
+  await expect(page.getByTestId("unassigned-count")).toHaveText(total);
+  await expect(page.getByTestId("assigned-count")).toHaveText("0");
+  await expect(page.locator("[data-route-id]")).toHaveCount(0);
+  // One pin per delivery, plus the pantry.
+  await expect(page.locator(".leaflet-marker-icon")).toHaveCount(
+    Number(total) + 1,
+  );
+});
+
 test("migrating a damaged save keeps every delivery exactly once", () => {
   const state = migratePlannerState({
     ...OLD_SAVE,

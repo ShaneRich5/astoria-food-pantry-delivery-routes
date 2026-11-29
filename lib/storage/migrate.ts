@@ -10,8 +10,9 @@ import type { PlannerState } from "./adapter";
  * - settings saved before a setting existed take its default;
  * - a delivery on more than one group stays on the first one only, since a
  *   stop belongs to at most one group;
- * - a delivery in the list but on no group and not unassigned (which only a
- *   damaged save can produce) is put back with the unassigned ones;
+ * - a delivery in the list but on no group and not unassigned (how earlier
+ *   versions saved deliveries before routes were generated) joins the
+ *   deliveries not in a group;
  * - stop numbers are renumbered 1, 2, 3… in the saved order.
  *
  * Group membership and stop order are otherwise left exactly as saved:
@@ -19,9 +20,26 @@ import type { PlannerState } from "./adapter";
  */
 export function migratePlannerState(raw: PlannerState): PlannerState {
   const settings = { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) };
+  return {
+    ...raw,
+    ...placeEveryDelivery(raw.deliveries, raw.routes, raw.unassigned),
+    settings,
+  };
+}
+
+/**
+ * Puts every delivery in exactly one place: on the first group it's on, or
+ * else with the deliveries not in a group. Groups keep their stops in
+ * order; nothing is regrouped.
+ */
+export function placeEveryDelivery(
+  rawDeliveries: Delivery[] | undefined,
+  rawRoutes: Route[] | undefined,
+  rawUnassigned: Delivery[] | undefined,
+): { deliveries: Delivery[]; routes: Route[]; unassigned: Delivery[] } {
   const seen = new Set<string>();
 
-  const routes: Route[] = (raw.routes ?? []).map((route, index) => {
+  const routes: Route[] = (rawRoutes ?? []).map((route, index) => {
     const stops = (route.stops ?? [])
       .filter((stop) => {
         if (!stop?.delivery || seen.has(stop.delivery.id)) return false;
@@ -37,18 +55,18 @@ export function migratePlannerState(raw: PlannerState): PlannerState {
   });
 
   const unassigned: Delivery[] = [];
-  for (const delivery of raw.unassigned ?? []) {
+  for (const delivery of rawUnassigned ?? []) {
     if (seen.has(delivery.id)) continue;
     seen.add(delivery.id);
     unassigned.push(delivery);
   }
 
-  const deliveries = raw.deliveries ?? [];
+  const deliveries = rawDeliveries ?? [];
   for (const delivery of deliveries) {
     if (seen.has(delivery.id)) continue;
     seen.add(delivery.id);
     unassigned.push(delivery);
   }
 
-  return { ...raw, deliveries, routes, unassigned, settings };
+  return { deliveries, routes, unassigned };
 }

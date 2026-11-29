@@ -65,6 +65,7 @@ import {
   withLockedRoutes,
 } from "@/lib/routeEdits";
 import { getDefaultPlannerState, getStorageAdapter } from "@/lib/storage";
+import { placeEveryDelivery } from "@/lib/storage/migrate";
 import { ROUTE_TYPE_LABEL } from "@/lib/routeNames";
 import { PANTRY } from "@/lib/types";
 import type { Delivery, Route, RouteType, Settings } from "@/lib/types";
@@ -191,15 +192,23 @@ export function Home() {
       const savedSource = saved?.deliverySource ?? "mock";
       if (saved && loaded.dataSet === savedSource) {
         setDeliverySource(savedSource);
-        setDeliveries(
+        // Every delivery is either on a group or waiting for one; nothing
+        // is grouped automatically.
+        const plan = placeEveryDelivery(
           saved.deliveries.length > 0 ? saved.deliveries : loaded.deliveries,
+          saved.routes,
+          saved.unassigned,
         );
-        setRoutes(saved.routes);
-        setUnassigned(saved.unassigned);
+        setDeliveries(plan.deliveries);
+        setRoutes(plan.routes);
+        setUnassigned(plan.unassigned);
       } else {
-        // New or changed data set: saved routes point at the old deliveries.
+        // New or changed data set: saved groups point at the old
+        // deliveries. The new ones all start out not in a group.
         setDeliverySource(loaded.dataSet);
         setDeliveries(loaded.deliveries);
+        setRoutes([]);
+        setUnassigned(loaded.deliveries);
       }
       setStatus(describeLoad(loaded));
       setLoading(false);
