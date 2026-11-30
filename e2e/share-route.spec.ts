@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import { buildRouteSheet, buildRouteSheets } from "../lib/route-sheet";
 import {
   DEFAULT_SHARE_OPTIONS,
