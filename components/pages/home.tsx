@@ -92,7 +92,7 @@ function describeLoad(result: DeliveryLoadResult): string {
   if (result.source === "sample") {
     return GOOGLE_SHEETS_ENABLED
       ? "Showing sample deliveries — no Google Sheet is connected."
-      : "Showing sample deliveries — import a CSV to use your own.";
+      : "Showing sample deliveries — to use your own, import a CSV under More tools.";
   }
   if (result.source === "local") {
     return `Using ${result.deliveries.length} deliveries from data/deliveries.local.json (development only).`;
