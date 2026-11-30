@@ -20,18 +20,28 @@ test("each ring is shown, hidden and sized on its own", async ({ page }) => {
   await page.getByRole("button", { name: /Distance rings/ }).click();
   await expect(panel).toBeVisible();
 
-  // Walking is on by default at half a mile; the others are off.
+  // Walking and bicycle rings are on at their recommended distances.
+  // Driving has no suggested distance, so it's off until one is entered.
   await expect(ring(page, "walk")).toHaveCount(1);
-  await expect(ring(page, "bike")).toHaveCount(0);
+  await expect(ring(page, "bike")).toHaveCount(1);
   await expect(ring(page, "drive")).toHaveCount(0);
   await expect(panel.getByLabel("Walking distance in miles")).toHaveValue(
     "0.5",
   );
   await expect(panel.getByLabel("Bicycle distance in miles")).toHaveValue("2");
-  await expect(panel.getByLabel("Driving distance in miles")).toHaveValue("3");
+  await expect(panel).toContainText("Recommended: 0.5 mi");
+  await expect(panel).toContainText("Recommended: 2 mi");
+  await expect(panel.getByLabel("Driving distance in miles")).toHaveValue("");
+  await expect(
+    panel.getByRole("checkbox", { name: "Show driving ring" }),
+  ).toBeDisabled();
 
-  await panel.getByRole("checkbox", { name: "Show driving ring" }).check();
+  // Giving driving a distance draws it.
+  await panel.getByLabel("Driving distance in miles").fill("3");
   await expect(ring(page, "drive")).toHaveCount(1);
+  await expect(
+    panel.getByRole("checkbox", { name: "Show driving ring" }),
+  ).toBeChecked();
   await panel.getByRole("checkbox", { name: "Show walking ring" }).uncheck();
   await expect(ring(page, "walk")).toHaveCount(0);
   await expect(ring(page, "drive")).toHaveCount(1);
@@ -47,9 +57,14 @@ test("each ring is shown, hidden and sized on its own", async ({ page }) => {
   );
   await expect.poll(() => ringWidth(page, "drive")).toBeLessThan(before);
 
+  // A ring moved off its recommended distance can go back in one click.
   await panel.getByLabel("Bicycle distance in miles").fill("1.5");
-  await panel.getByRole("checkbox", { name: "Show bicycle ring" }).check();
   await expect(ring(page, "bike")).toHaveCount(1);
+  await panel
+    .getByRole("button", { name: "Use the recommended bicycle distance" })
+    .click();
+  await expect(panel.getByLabel("Bicycle distance in miles")).toHaveValue("2");
+  await panel.getByLabel("Bicycle distance in miles").fill("1.5");
 
   // Closing it leaves a key of what's shown.
   await panel.getByRole("button", { name: "Done" }).click();
@@ -79,8 +94,7 @@ test("rings never change who is in which group", async ({ page }) => {
   const panel = page.getByRole("region", { name: "Distance rings" });
   await panel.getByLabel("Walking distance in miles").fill("0.2");
   await panel.getByLabel("Bicycle distance in miles").fill("0.3");
-  await panel.getByRole("checkbox", { name: "Show bicycle ring" }).check();
-  await panel.getByRole("checkbox", { name: "Show driving ring" }).check();
+  await panel.getByLabel("Driving distance in miles").fill("0.4");
 
   expect(await counts()).toEqual(before);
   // No message or warning about anyone being outside a ring.
@@ -112,8 +126,72 @@ test("a distance someone already saved is kept", async ({ page }) => {
   await expect(panel.getByLabel("Bicycle distance in miles")).toHaveValue(
     "1.7",
   );
-  // Driving is new, so it starts at its default.
-  await expect(panel.getByLabel("Driving distance in miles")).toHaveValue("3");
+  // Plans from before the bicycle ring was shown by default get it once.
+  await expect(ring(page, "bike")).toHaveCount(1);
+  // Driving has no suggested distance, so it starts empty.
+  await expect(panel.getByLabel("Driving distance in miles")).toHaveValue("");
+});
+
+test("older plans drop the driving distance nobody chose", async ({ page }) => {
+  await page.addInitScript(() => {
+    // Seed the old save once, so the reload below reads what was saved.
+    if (window.sessionStorage.getItem("seeded")) return;
+    window.sessionStorage.setItem("seeded", "1");
+    window.localStorage.setItem(
+      "astoria-route-planner",
+      JSON.stringify({
+        deliveries: [],
+        routes: [],
+        unassigned: [],
+        settings: {
+          walkRadiusMiles: 0.5,
+          bikeRadiusMiles: 2,
+          driveRadiusMiles: 3,
+          showWalkRadius: true,
+          showBikeRadius: false,
+          showDriveRadius: false,
+        },
+        deliverySource: "mock",
+      }),
+    );
+  });
+  await page.goto("/");
+  await expect(ring(page, "bike")).toHaveCount(1);
+  await expect(ring(page, "drive")).toHaveCount(0);
+  await page.getByRole("button", { name: /Distance rings/ }).click();
+  const panel = page.getByRole("region", { name: "Distance rings" });
+  await expect(panel.getByLabel("Driving distance in miles")).toHaveValue("");
+
+  // Turning the bicycle ring off now sticks across a reload.
+  await panel.getByRole("checkbox", { name: "Show bicycle ring" }).uncheck();
+  await expect(ring(page, "bike")).toHaveCount(0);
+  await page.reload();
+  await expect(ring(page, "walk")).toHaveCount(1);
+  await expect(ring(page, "bike")).toHaveCount(0);
+});
+
+test("a driving ring someone turned on keeps its distance", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "astoria-route-planner",
+      JSON.stringify({
+        deliveries: [],
+        routes: [],
+        unassigned: [],
+        settings: {
+          walkRadiusMiles: 0.5,
+          bikeRadiusMiles: 2,
+          driveRadiusMiles: 3,
+          showDriveRadius: true,
+        },
+        deliverySource: "mock",
+      }),
+    );
+  });
+  await page.goto("/");
+  await expect(ring(page, "drive")).toHaveCount(1);
 });
 
 test("typed distances are kept to something drawable", () => {

@@ -80,10 +80,16 @@ export interface Settings {
    */
   walkRadiusMiles: number;
   bikeRadiusMiles: number;
-  driveRadiusMiles: number;
+  /** No suggested distance: unset until an organizer types one in. */
+  driveRadiusMiles?: number;
   showWalkRadius: boolean;
   showBikeRadius: boolean;
   showDriveRadius: boolean;
+  /**
+   * Which version of the ring defaults these settings have been brought up
+   * to (see migratePlannerState). Missing on plans saved before it existed.
+   */
+  radiusGuidesVersion?: number;
   dragDeliveriesOnMap: boolean;
   clickMapToAddDelivery: boolean;
   showSelectedRouteOnly: boolean;
@@ -104,19 +110,24 @@ export const PANTRY: Pantry = {
   longitude: -73.9160872,
 };
 
+/** Bump when the ring defaults change in a way saved plans should pick up. */
+export const RADIUS_GUIDES_VERSION = 2;
+
 /**
  * Defaults for a browser that has never saved a plan. Saved settings win
  * (see migratePlannerState), so anyone who already set a distance keeps it.
  */
 export const DEFAULT_SETTINGS: Settings = {
+  // The recommended walking and bicycle distances (see RADIUS_GUIDES) are
+  // on show from the start; driving has no suggested distance.
   walkRadiusMiles: 0.5,
   // The pantry's own bike routes reach about 1.7 mi; much past 2 mi the
   // circle takes in Manhattan, the islands and LaGuardia.
   bikeRadiusMiles: 2,
-  driveRadiusMiles: 3,
   showWalkRadius: true,
-  showBikeRadius: false,
+  showBikeRadius: true,
   showDriveRadius: false,
+  radiusGuidesVersion: RADIUS_GUIDES_VERSION,
   dragDeliveriesOnMap: false,
   clickMapToAddDelivery: false,
   showSelectedRouteOnly: false,

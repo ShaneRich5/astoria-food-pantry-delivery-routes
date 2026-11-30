@@ -511,12 +511,12 @@ export function Map({
             crosshair when adding deliveries. Largest first, so smaller
             rings draw on top. */}
         {shownGuides(settings)
-          .sort((x, y) => settings[y.milesKey] - settings[x.milesKey])
+          .sort((x, y) => y.miles - x.miles)
           .map((guide) => (
             <Circle
               key={guide.id}
               center={[pantry.latitude, pantry.longitude]}
-              radius={milesToMeters(settings[guide.milesKey])}
+              radius={milesToMeters(guide.miles)}
               interactive={false}
               pathOptions={{
                 color: guide.color,

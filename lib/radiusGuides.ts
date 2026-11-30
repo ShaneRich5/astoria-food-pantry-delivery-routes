@@ -17,6 +17,8 @@ export interface RadiusGuide {
   dashArray?: string;
   showKey: "showWalkRadius" | "showBikeRadius" | "showDriveRadius";
   milesKey: "walkRadiusMiles" | "bikeRadiusMiles" | "driveRadiusMiles";
+  /** The suggested distance, shown beside the ring's own. */
+  recommendedMiles?: number;
 }
 
 export const RADIUS_GUIDES: RadiusGuide[] = [
@@ -27,6 +29,7 @@ export const RADIUS_GUIDES: RadiusGuide[] = [
     color: WALK_RADIUS_COLOR,
     showKey: "showWalkRadius",
     milesKey: "walkRadiusMiles",
+    recommendedMiles: 0.5,
   },
   {
     id: "bike",
@@ -36,6 +39,7 @@ export const RADIUS_GUIDES: RadiusGuide[] = [
     dashArray: "8 6",
     showKey: "showBikeRadius",
     milesKey: "bikeRadiusMiles",
+    recommendedMiles: 2,
   },
   {
     id: "drive",
@@ -59,6 +63,17 @@ export function clampRadiusMiles(miles: number): number {
   return Math.round(clamped * 100) / 100;
 }
 
-export function shownGuides(settings: Settings): RadiusGuide[] {
-  return RADIUS_GUIDES.filter((guide) => settings[guide.showKey]);
+/** Where an organizer starts a ring that has no distance yet. */
+export const FIRST_RADIUS_MILES = 1;
+
+/** The rings to draw: switched on and with a distance to draw at. */
+export function shownGuides(
+  settings: Settings,
+): (RadiusGuide & { miles: number })[] {
+  return RADIUS_GUIDES.flatMap((guide) => {
+    const miles = settings[guide.milesKey];
+    return settings[guide.showKey] && miles !== undefined
+      ? [{ ...guide, miles }]
+      : [];
+  });
 }
