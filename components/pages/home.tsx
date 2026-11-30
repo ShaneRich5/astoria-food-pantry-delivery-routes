@@ -1160,16 +1160,20 @@ export function Home() {
               Redo
             </button>
           </div>
-          {/* Sharing a group with its volunteer is coming separately; the
-              button holds its place in the workspace until then. */}
-          <button
-            type="button"
-            disabled
-            title="Sharing a group with its volunteer is coming soon"
-            className={headerButton}
-          >
-            Share
-          </button>
+          {hasRoutes ? (
+            <Link href="/share" className={headerButton}>
+              Share
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              title="Make a group first"
+              className={headerButton}
+            >
+              Share
+            </button>
+          )}
           {hasRoutes ? (
             <Link href="/print/routes" className={headerButton}>
               Print
@@ -1183,14 +1187,6 @@ export function Home() {
             >
               Print
             </button>
-          )}
-          {routes.length > 0 && (
-            <Link
-              href="/share"
-              className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50"
-            >
-              Share Route
-            </Link>
           )}
           {GOOGLE_SHEETS_ENABLED && (
             <>

@@ -40,18 +40,31 @@ export function navigationDestination(stop: RouteSheetStop): string {
     : `${stop.latitude},${stop.longitude}`;
 }
 
+/** Carts go on foot; Google has no cart mode. */
+const GOOGLE_TRAVEL_MODES: Record<RouteType, string> = {
+  walk: "walking",
+  cart: "walking",
+  bike: "bicycling",
+  car: "driving",
+};
+
+/** Apple Maps' URL scheme has no cycling flag; for bikes it picks a mode. */
+const APPLE_DIR_FLAGS: Record<RouteType, string> = {
+  walk: "&dirflg=w",
+  cart: "&dirflg=w",
+  bike: "",
+  car: "&dirflg=d",
+};
+
 /** Turn-by-turn links for one stop, in the route's travel mode. */
 export function navigationLinks(
   stop: RouteSheetStop,
   type: RouteType,
 ): NavigationLinks {
   const destination = encodeURIComponent(navigationDestination(stop));
-  const googleMode = type === "bike" ? "bicycling" : "walking";
-  // Apple Maps has no cycling flag in its URL scheme; it picks a mode.
-  const appleMode = type === "bike" ? "" : "&dirflg=w";
   return {
-    google: `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=${googleMode}`,
-    apple: `https://maps.apple.com/?daddr=${destination}${appleMode}`,
+    google: `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=${GOOGLE_TRAVEL_MODES[type] ?? "walking"}`,
+    apple: `https://maps.apple.com/?daddr=${destination}${APPLE_DIR_FLAGS[type] ?? ""}`,
   };
 }
 

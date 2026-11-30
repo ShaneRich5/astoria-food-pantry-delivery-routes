@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { suggestGroups } from "./helpers";
 import { buildRouteSheet, buildRouteSheets } from "../lib/route-sheet";
 import {
   DEFAULT_SHARE_OPTIONS,
@@ -32,6 +33,11 @@ test.describe("share data", () => {
     expect(navigationLinks(stop, "bike").google).toContain(
       "travelmode=bicycling",
     );
+    expect(navigationLinks(stop, "cart").google).toContain(
+      "travelmode=walking",
+    );
+    expect(navigationLinks(stop, "car").google).toContain("travelmode=driving");
+    expect(navigationLinks(stop, "car").apple).toContain("&dirflg=d");
     const noAddress = buildRouteSheet(
       fakeRoute("r", "R", [fakeDelivery(1, { address: "" })]),
       PANTRY,
@@ -153,13 +159,10 @@ test("save route file downloads a readable phone page", async ({
   expect(overflows).toBe(false);
 });
 
-test("the planner's Share Route button opens the share page", async ({
-  page,
-}) => {
+test("the planner's Share button opens the share page", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /generate routes/i }).click();
-  await expect(page.getByText(/generated \d+ routes/i)).toBeVisible();
-  await page.getByRole("link", { name: "Share Route" }).click();
+  await suggestGroups(page);
+  await page.getByRole("link", { name: "Share", exact: true }).click();
   await expect(page).toHaveURL(/\/share$/);
   await expect(page.getByLabel("Route")).toBeVisible();
 });
