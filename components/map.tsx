@@ -293,7 +293,11 @@ export function Map({
               <strong>Editing {assignRoute.name}</strong> ·{" "}
               {plural(assignRoute.stops.length, "stop")} ·{" "}
               {plural(routeBags(assignRoute), "bag")}
-              <span className="block text-zinc-300">
+              {/* Short on a phone, where the banner sits over the map. */}
+              <span className="block text-zinc-300 sm:hidden">
+                Tap a pin to add it or take it out.
+              </span>
+              <span className="hidden text-zinc-300 sm:block">
                 Tap a pin to add it. Tap one of its own pins to take it out. A
                 pin in another group moves over; locked groups stay put.
               </span>
