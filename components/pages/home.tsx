@@ -1184,6 +1184,14 @@ export function Home() {
               Print
             </button>
           )}
+          {routes.length > 0 && (
+            <Link
+              href="/share"
+              className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50"
+            >
+              Share Route
+            </Link>
+          )}
           {GOOGLE_SHEETS_ENABLED && (
             <>
               <button
