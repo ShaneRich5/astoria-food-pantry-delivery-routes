@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import { openMoreTools, totalDeliveries } from "./helpers";
 
 test("Move pins on the map turns pin dragging on and off", async ({ page }) => {

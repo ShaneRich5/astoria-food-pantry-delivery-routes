@@ -1,0 +1,238 @@
+{
+  "deliveries": [
+    {
+      "id": "n1",
+      "recipientName": "Ada Sample",
+      "address": "11 Example Ave, Astoria, NY 11103",
+      "latitude": 40.7688,
+      "longitude": -73.9188,
+      "phone": "555-010-0001",
+      "deliveryInstructions": "Ring twice"
+    },
+    {
+      "id": "n2",
+      "recipientName": "Ben Placeholder",
+      "address": "15 Example Ave, Astoria, NY 11103",
+      "latitude": 40.7695,
+      "longitude": -73.918,
+      "phone": "555-010-0002"
+    },
+    {
+      "id": "n3",
+      "recipientName": "Cora Fictional",
+      "address": "21 Example Ave, Astoria, NY 11103",
+      "latitude": 40.7702,
+      "longitude": -73.9172,
+      "phone": "555-010-0003",
+      "unit": "Apt 2F"
+    },
+    {
+      "id": "n4",
+      "recipientName": "Dev Madeup",
+      "address": "27 Example Ave, Astoria, NY 11103",
+      "latitude": 40.7709,
+      "longitude": -73.9164,
+      "phone": "555-010-0004",
+      "notes": "Leave with neighbor in 2R"
+    },
+    {
+      "id": "s1",
+      "recipientName": "Eli Testcase",
+      "address": "40 Sample Blvd, Astoria, NY 11103",
+      "latitude": 40.7684,
+      "longitude": -73.9122,
+      "unit": "Apt 1A",
+      "phone": "555-010-0005"
+    },
+    {
+      "id": "s2",
+      "recipientName": "Fay Testcase",
+      "address": "40 Sample Blvd, Astoria, NY 11103",
+      "latitude": 40.7684,
+      "longitude": -73.9122,
+      "unit": "Apt 3C",
+      "phone": "555-010-0006"
+    },
+    {
+      "id": "e1",
+      "recipientName": "Gus Example",
+      "address": "8 Demo St, Astoria, NY 11103",
+      "latitude": 40.7632,
+      "longitude": -73.9128
+    },
+    {
+      "id": "e2",
+      "recipientName": "Hana Example",
+      "address": "14 Demo St, Astoria, NY 11103",
+      "latitude": 40.7625,
+      "longitude": -73.912
+    },
+    {
+      "id": "e3",
+      "recipientName": "Ivo Example",
+      "address": "20 Demo St, Astoria, NY 11103",
+      "latitude": 40.7618,
+      "longitude": -73.9112
+    },
+    {
+      "id": "f1",
+      "recipientName": "Jo Faraway",
+      "address": "90 Distant Rd, Astoria, NY 11105",
+      "latitude": 40.7748,
+      "longitude": -73.9046,
+      "bags": 2
+    },
+    {
+      "id": "f2",
+      "recipientName": "Kit Faraway",
+      "address": "96 Distant Rd, Astoria, NY 11105",
+      "latitude": 40.7756,
+      "longitude": -73.9035
+    }
+  ],
+  "routes": [
+    {
+      "id": "walk-manual-1796073944077",
+      "name": "Walker 1",
+      "type": "walk",
+      "color": "#2563eb",
+      "stops": [
+        {
+          "delivery": {
+            "id": "n3",
+            "recipientName": "Cora Fictional",
+            "address": "21 Example Ave, Astoria, NY 11103",
+            "latitude": 40.7702,
+            "longitude": -73.9172,
+            "phone": "555-010-0003",
+            "unit": "Apt 2F"
+          },
+          "order": 1
+        },
+        {
+          "delivery": {
+            "id": "n1",
+            "recipientName": "Ada Sample",
+            "address": "11 Example Ave, Astoria, NY 11103",
+            "latitude": 40.7688,
+            "longitude": -73.9188,
+            "phone": "555-010-0001",
+            "deliveryInstructions": "Ring twice"
+          },
+          "order": 2
+        },
+        {
+          "delivery": {
+            "id": "n4",
+            "recipientName": "Dev Madeup",
+            "address": "27 Example Ave, Astoria, NY 11103",
+            "latitude": 40.7709,
+            "longitude": -73.9164,
+            "phone": "555-010-0004",
+            "notes": "Leave with neighbor in 2R"
+          },
+          "order": 3
+        },
+        {
+          "delivery": {
+            "id": "n2",
+            "recipientName": "Ben Placeholder",
+            "address": "15 Example Ave, Astoria, NY 11103",
+            "latitude": 40.7695,
+            "longitude": -73.918,
+            "phone": "555-010-0002"
+          },
+          "order": 4
+        }
+      ]
+    },
+    {
+      "id": "bike-manual-1796073944976",
+      "name": "Biker 1",
+      "type": "bike",
+      "color": "#16a34a",
+      "stops": [
+        {
+          "delivery": {
+            "id": "f1",
+            "recipientName": "Jo Faraway",
+            "address": "90 Distant Rd, Astoria, NY 11105",
+            "latitude": 40.7748,
+            "longitude": -73.9046,
+            "bags": 2
+          },
+          "order": 1
+        },
+        {
+          "delivery": {
+            "id": "f2",
+            "recipientName": "Kit Faraway",
+            "address": "96 Distant Rd, Astoria, NY 11105",
+            "latitude": 40.7756,
+            "longitude": -73.9035
+          },
+          "order": 2
+        },
+        {
+          "delivery": {
+            "id": "s1",
+            "recipientName": "Eli Testcase",
+            "address": "40 Sample Blvd, Astoria, NY 11103",
+            "latitude": 40.7684,
+            "longitude": -73.9122,
+            "unit": "Apt 1A",
+            "phone": "555-010-0005"
+          },
+          "order": 3
+        },
+        {
+          "delivery": {
+            "id": "s2",
+            "recipientName": "Fay Testcase",
+            "address": "40 Sample Blvd, Astoria, NY 11103",
+            "latitude": 40.7684,
+            "longitude": -73.9122,
+            "unit": "Apt 3C",
+            "phone": "555-010-0006"
+          },
+          "order": 4
+        }
+      ],
+      "locked": true
+    }
+  ],
+  "unassigned": [
+    {
+      "id": "e1",
+      "recipientName": "Gus Example",
+      "address": "8 Demo St, Astoria, NY 11103",
+      "latitude": 40.7632,
+      "longitude": -73.9128
+    },
+    {
+      "id": "e2",
+      "recipientName": "Hana Example",
+      "address": "14 Demo St, Astoria, NY 11103",
+      "latitude": 40.7625,
+      "longitude": -73.912
+    },
+    {
+      "id": "e3",
+      "recipientName": "Ivo Example",
+      "address": "20 Demo St, Astoria, NY 11103",
+      "latitude": 40.7618,
+      "longitude": -73.9112
+    }
+  ],
+  "settings": {
+    "walkRadiusMiles": 0.6,
+    "bikeRadiusMiles": 2,
+    "showWalkRadius": true,
+    "showBikeRadius": true,
+    "dragDeliveriesOnMap": false,
+    "clickMapToAddDelivery": false,
+    "showSelectedRouteOnly": false,
+    "groupingMethod": "proximity"
+  },
+  "deliverySource": "mock"
+}

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import { openMoreTools } from "./helpers";
 
 test("Look up moves a delivery's pin to its address", async ({ page }) => {

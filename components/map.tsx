@@ -274,7 +274,10 @@ export function Map({
 
   return (
     <div className="relative h-full w-full">
-      <div className="pointer-events-none absolute left-14 right-28 top-3 z-[1000] flex flex-col items-start gap-1">
+      {/* Beside the toolbar, clear of its widest button ("Done
+          selecting"). A phone has no room beside it, so there the bars sit
+          below the toolbar, full width; side by side they overlapped. */}
+      <div className="pointer-events-none absolute left-3 right-3 top-32 z-[1000] flex flex-col items-start gap-1 sm:left-14 sm:right-36 sm:top-3">
         {selectionBar}
         {assignRoute && (
           <div
@@ -290,7 +293,11 @@ export function Map({
               <strong>Editing {assignRoute.name}</strong> ·{" "}
               {plural(assignRoute.stops.length, "stop")} ·{" "}
               {plural(routeBags(assignRoute), "bag")}
-              <span className="block text-zinc-300">
+              {/* Short on a phone, where the banner sits over the map. */}
+              <span className="block text-zinc-300 sm:hidden">
+                Tap a pin to add it or take it out.
+              </span>
+              <span className="hidden text-zinc-300 sm:block">
                 Tap a pin to add it. Tap one of its own pins to take it out. A
                 pin in another group moves over; locked groups stay put.
               </span>

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import { suggestGroups } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
@@ -8,10 +8,12 @@ test.beforeEach(async ({ page }) => {
 
 test("a delivery can be deleted from its pin's popup", async ({ page }) => {
   const pins = page.locator(".leaflet-marker-icon");
+  // count() doesn't wait: let the pins draw first, or it can read 0.
+  await expect(pins.filter({ hasText: /^\d+$/ }).first()).toBeVisible();
   const before = await pins.count();
 
   // A stop pin (numbered), not the pantry.
-  await pins.filter({ hasText: /^\d+$/ }).first().click();
+  await pins.filter({ hasText: /^\d+$/ }).first().press("Enter");
   const popup = page.locator(".leaflet-popup");
   // The popup's first line under the title is the recipient's name.
   const recipient = (

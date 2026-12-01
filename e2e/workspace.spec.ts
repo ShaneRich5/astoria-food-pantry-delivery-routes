@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import { migratePlannerState } from "../lib/storage/migrate";
 import type { PlannerState } from "../lib/storage";
 import type { Delivery } from "../lib/types";
@@ -112,7 +112,8 @@ test("totals update as soon as a delivery changes group", async ({ page }) => {
     .locator(".leaflet-marker-icon")
     .filter({ hasText: /^\d+$/ })
     .first()
-    .click();
+    // Enter, not a click: a neighbouring pin can overlap this one.
+    .press("Enter");
   await page
     .locator(".leaflet-popup")
     .getByLabel("Move to")

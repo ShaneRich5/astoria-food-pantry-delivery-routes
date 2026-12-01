@@ -1,4 +1,4 @@
-import { expect, type Dialog, type Page } from "@playwright/test";
+import { expect, type Dialog, type Page } from "./fixtures/test";
 
 /** Opens the folded-away "More tools" section of the side panel. */
 export async function openMoreTools(page: Page) {

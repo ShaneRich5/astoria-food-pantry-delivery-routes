@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
 import type { Delivery, Route } from "../lib/types";
 import { openMoreTools } from "./helpers";
 

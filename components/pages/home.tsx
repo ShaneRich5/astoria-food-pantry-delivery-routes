@@ -92,7 +92,7 @@ function describeLoad(result: DeliveryLoadResult): string {
   if (result.source === "sample") {
     return GOOGLE_SHEETS_ENABLED
       ? "Showing sample deliveries — no Google Sheet is connected."
-      : "Showing sample deliveries — import a CSV to use your own.";
+      : "Showing sample deliveries — to use your own, import a CSV under More tools.";
   }
   if (result.source === "local") {
     return `Using ${result.deliveries.length} deliveries from data/deliveries.local.json (development only).`;
@@ -826,13 +826,22 @@ export function Home() {
     const sources = [
       ...new Set(result.moved.map((id) => from.get(id)?.name ?? null)),
     ];
+    // A tapped pin goes where it fits best on the way, not always last, so
+    // say where it went.
+    const stopIndex =
+      result.moved.length === 1
+        ? (result.routes
+            .find((r) => r.id === route.id)
+            ?.stops.findIndex((s) => s.delivery.id === result.moved[0]) ?? -1)
+        : -1;
+    const where = stopIndex >= 0 ? ` as stop ${stopIndex + 1}` : "";
     if (allIn) {
       setStatus(`Took ${who} out of ${route.name}.`);
     } else if (sources.length === 1 && sources[0] === null) {
-      setStatus(`Added ${who} to ${route.name}.`);
+      setStatus(`Added ${who} to ${route.name}${where}.`);
     } else {
       const was = sources.map((name) => name ?? "Not in a group").join(", ");
-      setStatus(`Moved ${who} from ${was} to ${route.name}.`);
+      setStatus(`Moved ${who} from ${was} to ${route.name}${where}.`);
     }
   }
 

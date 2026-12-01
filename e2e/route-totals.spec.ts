@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import { openFirstGroup, suggestGroups } from "./helpers";
 import { formatRouteStats, routeStats } from "../lib/routeStats";
 import { stopSignature } from "../lib/routing/geometryCache";
