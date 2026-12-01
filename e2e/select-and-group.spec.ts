@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { idsInPolygon, pointInPolygon, stackPins } from "../lib/selection";
 import type { Delivery } from "../lib/types";
 

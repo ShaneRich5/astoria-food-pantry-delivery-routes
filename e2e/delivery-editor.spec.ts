@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import { openMoreTools, suggestGroups } from "./helpers";
 
 test("a delivery is edited in its panel and shown in the table", async ({
@@ -45,7 +45,8 @@ test("a pin's popup opens its delivery in the panel", async ({ page }) => {
     .locator(".leaflet-marker-icon")
     .filter({ hasText: /^\d+$/ })
     .first()
-    .click();
+    // Enter, not a click: a neighbouring pin can overlap this one.
+    .press("Enter");
   const popup = page.locator(".leaflet-popup");
   const recipient = (
     await popup.locator(".text-sm > div").first().innerText()

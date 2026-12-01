@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { moveRespectingLocks } from "../lib/routeEdits";
 import type { Delivery, Route } from "../lib/types";
 
@@ -81,7 +81,7 @@ test("one tap adds, removes and moves a pin over from another group", async ({
   await expect(card(page, "group-b")).toContainText("2 stops · 2 bags");
   await expect(page.getByText("Editing Walker 2")).toBeVisible();
   await expect(page.getByRole("status").first()).toHaveText(
-    "Added Person 3 to Walker 2.",
+    "Added Person 3 to Walker 2 as stop 2.",
   );
   await expect(page.getByTestId("unassigned-count")).toHaveText("1");
 
@@ -95,7 +95,7 @@ test("one tap adds, removes and moves a pin over from another group", async ({
   // A pin in Walker 1 moves over, and says where from.
   await pin(page, "d1").click();
   await expect(page.getByRole("status").first()).toHaveText(
-    "Moved Person 1 from Walker 1 to Walker 2.",
+    "Moved Person 1 from Walker 1 to Walker 2 as stop 1.",
   );
   await expect(card(page, "group-a")).toContainText("0 stops");
   await expect(card(page, "group-b")).toContainText("2 stops");

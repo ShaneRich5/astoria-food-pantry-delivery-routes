@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import { suggestGroups } from "./helpers";
 
 /**
@@ -44,7 +44,7 @@ test("clicking a route's name focuses it and dims the others", async ({
   );
 
   const polylines = page.locator("path.leaflet-interactive");
-  expect(await polylines.count()).toBeGreaterThan(1);
+  await expect.poll(() => polylines.count()).toBeGreaterThan(1);
 
   // Clicking the name field used to do nothing — it ate the click before
   // it could reach the card's onSelect. It must now select the route.

@@ -1,6 +1,6 @@
 import { getRouteColor } from "@/lib/colors";
-import { DEFAULT_SETTINGS } from "@/lib/types";
-import type { Delivery, Route } from "@/lib/types";
+import { DEFAULT_SETTINGS, RADIUS_GUIDES_VERSION } from "@/lib/types";
+import type { Delivery, Route, Settings } from "@/lib/types";
 import type { PlannerState } from "./adapter";
 
 /**
@@ -8,6 +8,8 @@ import type { PlannerState } from "./adapter";
  * current shape without losing anything in it:
  *
  * - settings saved before a setting existed take its default;
+ * - settings saved before the current ring defaults show the bicycle ring
+ *   and drop the driving distance nobody chose (see RADIUS_GUIDES_VERSION);
  * - a delivery on more than one group stays on the first one only, since a
  *   stop belongs to at most one group;
  * - a delivery in the list but on no group and not unassigned (how earlier
@@ -19,7 +21,20 @@ import type { PlannerState } from "./adapter";
  * loading a plan never regroups it.
  */
 export function migratePlannerState(raw: PlannerState): PlannerState {
-  const settings = { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) };
+  const saved: Partial<Settings> = raw.settings ?? {};
+  const settings: Settings = { ...DEFAULT_SETTINGS, ...saved };
+  if ((saved.radiusGuidesVersion ?? 0) < RADIUS_GUIDES_VERSION) {
+    // Earlier versions saved the bicycle ring as off because that was the
+    // default, so show its recommended distance once. Turning it off again
+    // is saved with the new version and sticks.
+    settings.showBikeRadius = true;
+    // Driving used to start at 3 mi without anyone choosing it; a driving
+    // ring someone turned on keeps its distance.
+    if (!settings.showDriveRadius && settings.driveRadiusMiles === 3) {
+      delete settings.driveRadiusMiles;
+    }
+    settings.radiusGuidesVersion = RADIUS_GUIDES_VERSION;
+  }
   return {
     ...raw,
     ...placeEveryDelivery(raw.deliveries, raw.routes, raw.unassigned),

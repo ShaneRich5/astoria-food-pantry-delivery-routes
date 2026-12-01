@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import { openMoreTools, suggestGroups, totalDeliveries } from "./helpers";
 
 test("removing a delivery can be undone and redone", async ({ page }) => {

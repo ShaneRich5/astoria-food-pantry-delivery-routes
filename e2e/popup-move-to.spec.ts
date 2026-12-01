@@ -1,16 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import { suggestGroups } from "./helpers";
 
 test("a pin's popup moves it to another route", async ({ page }) => {
   await page.goto("/");
   await suggestGroups(page);
 
-  // A stop pin (numbered), not the pantry.
+  // A stop pin (numbered), not the pantry. Pins are keyboard buttons;
+  // Enter opens the one we mean even when a neighbouring pin overlaps it.
   await page
     .locator(".leaflet-marker-icon")
     .filter({ hasText: /^\d+$/ })
     .first()
-    .click();
+    .press("Enter");
   const popup = page.locator(".leaflet-popup");
   const recipient = (
     await popup.locator(".text-sm > div").first().innerText()
@@ -27,7 +28,7 @@ test("a pin's popup moves it to another route", async ({ page }) => {
     .filter({ hasNotText: /\d/ })
     .filter({ hasNot: page.locator("svg") })
     .first()
-    .click();
+    .press("Enter");
   await expect(
     page.locator(".leaflet-popup").getByLabel("Move to"),
   ).toHaveValue("unassigned");

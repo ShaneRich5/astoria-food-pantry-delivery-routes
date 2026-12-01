@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import { buildRouteSheet, buildRouteSheets } from "../lib/route-sheet";
 import {
   DEFAULT_SHARE_OPTIONS,
@@ -9,6 +9,7 @@ import {
   routeSheetToText,
 } from "../lib/share-route";
 import { PANTRY } from "../lib/types";
+import { suggestGroups } from "./helpers";
 import {
   fakeDelivery,
   fakeRoute,
@@ -153,13 +154,10 @@ test("save route file downloads a readable phone page", async ({
   expect(overflows).toBe(false);
 });
 
-test("the planner's Share Route button opens the share page", async ({
-  page,
-}) => {
+test("the planner's Share button opens the share page", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /generate routes/i }).click();
-  await expect(page.getByText(/generated \d+ routes/i)).toBeVisible();
-  await page.getByRole("link", { name: "Share Route" }).click();
+  await suggestGroups(page);
+  await page.getByRole("link", { name: "Share", exact: true }).click();
   await expect(page).toHaveURL(/\/share$/);
   await expect(page.getByLabel("Route")).toBeVisible();
 });
