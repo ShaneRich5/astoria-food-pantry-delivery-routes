@@ -1,3 +1,4 @@
+import { ROUTE_TYPE_LABEL } from "./routeNames";
 import { formatRouteStats, routeStats } from "./routeStats";
 import type { ContactMethod, Pantry, Route, RouteType } from "./types";
 import { bagsFor } from "./planTotals";
@@ -11,7 +12,7 @@ export interface RouteSheet {
   id: string;
   name: string;
   type: RouteType;
-  /** "Walk", "Cart", "Bike" or "Car". */
+  /** "Walking", "Cart", "Bicycle" or "Car" (same words as the planner). */
   modeLabel: string;
   color: string;
   stopCount: number;
@@ -45,12 +46,8 @@ export interface RouteSheetStop {
  */
 export const BAGS_PER_DELIVERY = 1;
 
-export const MODE_LABELS: Record<RouteType, string> = {
-  walk: "Walk",
-  cart: "Cart",
-  bike: "Bike",
-  car: "Car",
-};
+/** Same words as the planner, so print and share never disagree with it. */
+export const MODE_LABELS: Record<RouteType, string> = ROUTE_TYPE_LABEL;
 
 export const CONTACT_LABELS: Record<ContactMethod, string> = {
   call: "Call",
