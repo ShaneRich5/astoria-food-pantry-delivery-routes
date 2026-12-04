@@ -12,6 +12,7 @@ import {
 import type { BulkTarget } from "@/components/bulk-assign-bar";
 import { DraggableDeliveryMarker } from "@/components/draggable-delivery-marker";
 import { MapAutoResize } from "@/components/map-auto-resize";
+import { MapFitToDeliveries } from "@/components/map-fit-to-deliveries";
 import { MapClickHandler } from "@/components/map-click-handler";
 import {
   MapSelectionTools,
@@ -75,6 +76,8 @@ interface MapProps {
   /** Undo, offered right in the Edit pins banner for a mis-tap. */
   onUndo: () => void;
   canUndo: boolean;
+  /** Changes when a different set of deliveries is loaded, to refit the map. */
+  fitKey: string;
 }
 
 const TOOL_HELP: Record<SelectionTool, string> = {
@@ -131,6 +134,7 @@ export function Map({
   selectionBar,
   onUndo,
   canUndo,
+  fitKey,
 }: MapProps) {
   const [tool, setTool] = useState<SelectionTool | null>(null);
   const [toolMenuOpen, setToolMenuOpen] = useState(false);
@@ -486,8 +490,7 @@ export function Map({
       </div>
 
       <MapContainer
-        // Every group starts at the pantry, so open there rather than at
-        // the average of all the stops.
+        // Opens at the pantry; MapFitToDeliveries then fits the stops.
         center={[pantry.latitude, pantry.longitude]}
         zoom={14}
         boxZoom={false}
@@ -502,6 +505,19 @@ export function Map({
           className="brightness-110 grayscale"
         />
 
+        <MapFitToDeliveries
+          points={[
+            [pantry.latitude, pantry.longitude],
+            ...routes.flatMap((r) =>
+              r.stops.map(
+                (s) =>
+                  [s.delivery.latitude, s.delivery.longitude] as LatLngTuple,
+              ),
+            ),
+            ...unassigned.map((d) => [d.latitude, d.longitude] as LatLngTuple),
+          ]}
+          fitKey={fitKey}
+        />
         <MapAutoResize keepInView={editingDelivery} />
         <MapClickHandler enabled={addEnabled} onAdd={onDeliveryAdd} />
         <MapSelectionTools

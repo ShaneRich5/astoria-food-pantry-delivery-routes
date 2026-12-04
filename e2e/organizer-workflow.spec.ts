@@ -326,7 +326,26 @@ test.describe("on a phone, by touch", () => {
       await page.waitForTimeout(400);
     }
   }
-  const zoomIn = (page: Page, times: number) => zoom(page, "Zoom in", times);
+  /** Zooms in on a few pins with a double-tap on the map beside them, then
+   * pans the map down with the arrow key so they clear the toolbar and
+   * the picked bar that sit over the top of it. */
+  async function zoomInOn(page: Page, deliveries: { id: string }[]) {
+    const boxes = await Promise.all(
+      deliveries.map((d) => pin(page, d.id).boundingBox()),
+    );
+    const xs = boxes.map((b) => b!.x + b!.width / 2);
+    const ys = boxes.map((b) => b!.y + b!.height / 2);
+    await page.mouse.dblclick(
+      (Math.min(...xs) + Math.max(...xs)) / 2,
+      (Math.min(...ys) + Math.max(...ys)) / 2,
+    );
+    await page.waitForTimeout(600);
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press("ArrowUp");
+      await page.waitForTimeout(400);
+    }
+    await page.waitForTimeout(400);
+  }
   const zoomOut = (page: Page, times: number) => zoom(page, "Zoom out", times);
 
   /** Taps until `then` shows. Straight after a drawn loop, the emulated
@@ -372,14 +391,17 @@ test.describe("on a phone, by touch", () => {
     await seed(page);
     await page.goto("/");
     await page.locator(".leaflet-container").scrollIntoViewIfNeeded();
-    await zoomIn(page, 2);
+    // The map opens fitted to every delivery. Zoom in on the north cluster
+    // (a double-tap on empty map zooms around that spot) so its pins sit
+    // clear of the picked bar that appears over the top of the map.
+    await zoomInOn(page, NORTH);
 
     // Real taps on the pins.
     await chooseTool(page, "Tap pins");
     await pin(page, NORTH[0].id).tap();
     await pin(page, NORTH[1].id).tap();
     await expect(picked(page)).toContainText("2 deliveries picked");
-    await pin(page, NORTH[1].id).tap();
+    await pin(page, NORTH[0].id).tap();
     await expect(picked(page)).toContainText("1 delivery picked");
     await picked(page).getByRole("button", { name: "Clear" }).tap();
     await expect(picked(page)).toHaveCount(0);
@@ -408,7 +430,7 @@ test.describe("on a phone, by touch", () => {
     // Back out to where the group shows, then tap its pin nearest the
     // pantry (the banner can sit over the far end; see the review notes).
     await page.locator(".leaflet-container").scrollIntoViewIfNeeded();
-    await zoomOut(page, 2);
+    await zoomOut(page, 1);
     await pin(page, NORTH[0].id).tap();
     await expect(editing(page)).toContainText("3 stops");
     await expect(page.getByTestId("assigned-count")).toHaveText("3");
