@@ -95,7 +95,9 @@ test("import, pick, group, tap-edit, undo, share and print, start to finish", as
   await expect(groups(page)).toHaveCount(1);
   const walker = groups(page).first();
   await expect(walker).toContainText("Walking · 4 stops · 4 bags");
-  await page.getByRole("button", { name: "Done selecting" }).click();
+  await expect(
+    page.getByRole("button", { name: "Done selecting" }),
+  ).toHaveCount(0);
 
   // The other way round: create a bicycle group, then tap its pins in.
   await page.getByRole("button", { name: "Create group" }).first().click();
@@ -227,7 +229,6 @@ test.describe("deliveries at the same address (#21)", () => {
       .click();
 
     // Each one can still be moved on its own, from the pin's list.
-    await page.getByRole("button", { name: "Done selecting" }).click();
     await sameAddressPin(page).dispatchEvent("click");
     const popup = page.locator(".leaflet-popup");
     await expect(popup).toContainText("2 deliveries at 40 Sample Blvd");
@@ -420,7 +421,10 @@ test.describe("on a phone, by touch", () => {
     await dialog.getByRole("button", { name: "Create group" }).tap();
     const card = groups(page).first();
     await expect(card).toContainText("4 stops · 4 bags");
-    await page.getByRole("button", { name: "Done selecting" }).tap();
+    // Making the group put the Select tool down.
+    await expect(
+      page.getByRole("button", { name: "Done selecting" }),
+    ).toHaveCount(0);
 
     // Edit pins by touch: a tap on a member takes it out, Undo puts it back.
     await card.locator("div").first().tap();

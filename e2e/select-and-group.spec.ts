@@ -121,6 +121,26 @@ test("draw around deliveries and make a named car group of them", async ({
   );
   await expect(pickedBar(page)).toHaveCount(0);
 
+  // Making the group put the Select tool down.
+  await expect(
+    page.getByRole("button", { name: "Select", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Tap pins to pick them.")).toHaveCount(0);
+
+  // Edit pins, then Done, doesn't bring the tool back, even if it was on.
+  await chooseTool(page, "Tap pins");
+  await card.getByRole("button", { name: "Edit pins" }).click();
+  await page
+    .getByRole("region", { name: /^Editing / })
+    .getByRole("button", { name: "Done", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Select", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Done selecting" }),
+  ).toHaveCount(0);
+
   // The whole thing undoes as one step.
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.locator("[data-route-id]")).toHaveCount(0);
@@ -172,6 +192,8 @@ test("moving picked deliveries takes them out of their old group, and deleting a
     .getByRole("button", { name: "Create group" })
     .click();
 
+  // Making a group puts the tool down; pick it up again for the next one.
+  await chooseTool(page, "Tap pins");
   await tap(pins.nth(1));
   await tap(pins.nth(2));
   await pickedBar(page).getByRole("button", { name: "Create group" }).click();
