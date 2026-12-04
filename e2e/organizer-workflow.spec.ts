@@ -313,21 +313,9 @@ test.describe("on a phone, by touch", () => {
     isMobile: true,
   });
 
-  /** Zooms with taps on the map's + and − buttons. */
-  async function zoom(
-    page: Page,
-    button: "Zoom in" | "Zoom out",
-    times: number,
-  ) {
-    for (let i = 0; i < times; i++) {
-      await page.getByRole("button", { name: button }).tap();
-      // Let the zoom animation finish so pins have settled.
-      await page.waitForTimeout(400);
-    }
-  }
   /** Zooms in on a few pins with a double-tap on the map beside them, then
-   * pans the map down with the arrow key so they clear the toolbar and
-   * the picked bar that sit over the top of it. */
+   * pans the map down with the arrow key so they clear the toolbar that
+   * sits over the top of it. */
   async function zoomInOn(page: Page, deliveries: { id: string }[]) {
     const boxes = await Promise.all(
       deliveries.map((d) => pin(page, d.id).boundingBox()),
@@ -345,7 +333,6 @@ test.describe("on a phone, by touch", () => {
     }
     await page.waitForTimeout(400);
   }
-  const zoomOut = (page: Page, times: number) => zoom(page, "Zoom out", times);
 
   /** Taps until `then` shows. Straight after a drawn loop, the emulated
    * phone can read the next tap as part of the same gesture and give no
@@ -398,6 +385,10 @@ test.describe("on a phone, by touch", () => {
     // Real taps on the pins.
     await chooseTool(page, "Tap pins");
     await pin(page, NORTH[0].id).tap();
+    // The bar opens above the map and the map settles under it; tap the
+    // next pin once it has.
+    await expect(picked(page)).toContainText("1 delivery picked");
+    await page.waitForTimeout(400);
     await pin(page, NORTH[1].id).tap();
     await expect(picked(page)).toContainText("2 deliveries picked");
     await pin(page, NORTH[0].id).tap();
@@ -429,11 +420,17 @@ test.describe("on a phone, by touch", () => {
     // Edit pins by touch: a tap on a member takes it out, Undo puts it back.
     await card.locator("div").first().tap();
     await card.getByRole("button", { name: "Edit pins" }).tap();
-    // Back out to where the group shows, then tap its pin nearest the
-    // pantry (the banner can sit over the far end; see the review notes).
+    // The banner sits above the map, not over it, so any member pin can be
+    // tapped, including the one farthest from the pantry.
     await page.locator(".leaflet-container").scrollIntoViewIfNeeded();
-    await zoomOut(page, 1);
-    await pin(page, NORTH[0].id).tap();
+    const banner = (await editing(page).boundingBox())!;
+    const mapBox = (await page.locator(".leaflet-container").boundingBox())!;
+    expect(banner.y + banner.height).toBeLessThanOrEqual(mapBox.y + 1);
+    for (const d of NORTH) {
+      const box = (await pin(page, d.id).boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(banner.y + banner.height);
+    }
+    await pin(page, NORTH[NORTH.length - 1].id).tap();
     await expect(editing(page)).toContainText("3 stops");
     await expect(page.getByTestId("assigned-count")).toHaveText("3");
     await editing(page).getByRole("button", { name: "Undo" }).tap();
@@ -457,6 +454,11 @@ test.describe("on a phone, by touch", () => {
     await chooseTool(page, "Tap pins");
     for (const d of NORTH) await pin(page, d.id).dispatchEvent("click");
     const bar = (await picked(page).boundingBox())!;
+    const mapTop = (await page.locator(".leaflet-container").boundingBox())!.y;
+    expect(
+      bar.y + bar.height,
+      "picked bar is above the map",
+    ).toBeLessThanOrEqual(mapTop + 1);
     for (const name of ["Done selecting", "Move pins", "Add on map"]) {
       const button = (await page
         .getByRole("button", { name, exact: true })
