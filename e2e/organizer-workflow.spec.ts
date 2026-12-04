@@ -59,13 +59,11 @@ async function chooseTool(page: Page, name: string) {
 }
 
 async function importCsv(page: Page) {
-  await page.locator("summary", { hasText: "More tools" }).click();
-  await page.getByLabel("CSV file to import").setInputFiles({
+  await page.getByLabel("CSV file to add deliveries from").setInputFiles({
     name: "new-deliveries.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(IMPORT_CSV),
   });
-  await page.locator("summary", { hasText: "More tools" }).click();
 }
 
 test("import, pick, group, tap-edit, undo, share and print, start to finish", async ({

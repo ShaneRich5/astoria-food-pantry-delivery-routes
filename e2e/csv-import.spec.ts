@@ -30,6 +30,29 @@ test("the downloaded template imports back as one delivery", async ({
   await expect(page.locator(".leaflet-marker-icon")).toHaveCount(2); // + pantry
 });
 
+test("Import is reachable without opening More tools", async ({ page }) => {
+  await page.goto("/");
+  const moreTools = page.locator("details", {
+    has: page.locator("summary", { hasText: "More tools" }),
+  });
+  await expect(moreTools).not.toHaveAttribute("open", "");
+  await expect(page.getByRole("button", { name: "Import" })).toBeVisible();
+
+  const before = Number(await page.getByTestId("total-count").innerText());
+  const chooserPromise = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import" }).click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles({
+    name: "one.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Name,Address,Latitude,Longitude\nTest Person,1 Example St,40.76,-73.92\n",
+    ),
+  });
+  await expect(page.getByText(/from one\.csv/)).toBeVisible();
+  await expect(page.getByTestId("total-count")).toHaveText(`${before + 1}`);
+});
+
 test("Google Sheets controls are hidden", async ({ page }) => {
   await page.goto("/");
   await openMoreTools(page);
