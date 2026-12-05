@@ -92,7 +92,7 @@ function describeLoad(result: DeliveryLoadResult): string {
   if (result.source === "sample") {
     return GOOGLE_SHEETS_ENABLED
       ? "Showing sample deliveries — no Google Sheet is connected."
-      : "Showing sample deliveries — to use your own, import a CSV under More tools.";
+      : "Showing sample deliveries — to use your own, tap Import to add a CSV.";
   }
   if (result.source === "local") {
     return `Using ${result.deliveries.length} deliveries from data/deliveries.local.json (development only).`;
@@ -262,6 +262,7 @@ export function Home() {
     return () => clearTimeout(timer);
   }, [focusedDelivery]);
 
+  const quickImportInput = useRef<HTMLInputElement>(null);
   const geometryFetchInFlight = useRef<Set<string>>(new Set());
   // Groups whose street directions didn't load, by the stops they had at
   // the time: not asked again until those change or someone retries.
@@ -1299,7 +1300,7 @@ export function Home() {
         >
           <PlanSummary routes={routes} unassigned={unassigned} />
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               onClick={handleAddDelivery}
@@ -1317,6 +1318,27 @@ export function Home() {
                 ? `Create group (${selectedIds.size})`
                 : "Create group"}
             </button>
+            <button
+              type="button"
+              onClick={() => quickImportInput.current?.click()}
+              title="Add deliveries from a CSV file"
+              className="rounded border border-zinc-900 px-3 py-2.5 text-sm font-medium text-zinc-900 hover:bg-zinc-100"
+            >
+              Import
+            </button>
+            <input
+              ref={quickImportInput}
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="CSV file to add deliveries from"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                // Cleared so picking the same file again still fires a change.
+                e.target.value = "";
+                if (file) void handleImportCsv(file, "add");
+              }}
+            />
           </div>
 
           {status && (
