@@ -44,7 +44,7 @@ test.describe("share data", () => {
 
   test("text leaves out phones and notes unless asked", () => {
     const text = routeSheetToText(walkerA, DEFAULT_SHARE_OPTIONS, createdAt);
-    expect(text).toContain("Walker A (Walk · 3 stops · 3 bags");
+    expect(text).toContain("Walker A (Walking · 3 stops · 3 bags");
     expect(text).toContain("1. 11 Example Ave, Astoria, NY 11103, Apt 2F");
     expect(text).toContain("Instructions: Ring twice");
     expect(text).toContain("Snapshot from");
@@ -121,7 +121,7 @@ test("copy as text puts this route on the clipboard", async ({
   await page.getByRole("button", { name: "Copy as text" }).click();
   await expect(page.getByRole("status")).toContainText("Copied");
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  expect(text).toContain("Walker B (Walk · 2 stops · 2 bags");
+  expect(text).toContain("Walker B (Walking · 2 stops · 2 bags");
   expect(text).not.toContain("Walker A");
 });
 

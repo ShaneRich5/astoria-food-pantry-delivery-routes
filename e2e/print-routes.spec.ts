@@ -30,7 +30,7 @@ test.describe("route sheet data", () => {
     expect(sheet.stops[1].recipientName).toBe("Unnamed");
     expect(sheet.stops[1].languages).toEqual(["Bengali", "English"]);
     expect(sheet.bagTotal).toBe(2);
-    expect(sheet.modeLabel).toBe("Walk");
+    expect(sheet.modeLabel).toBe("Walking");
     expect(sheet.distanceLabel).toMatch(/straight line/);
   });
 
@@ -70,7 +70,7 @@ test("preview shows every group in order with its stops", async ({ page }) => {
     "Biker C",
   ]);
   const first = sheets.first();
-  await expect(first).toContainText("Walk · 3 stops · 3 bags");
+  await expect(first).toContainText("Walking · 3 stops · 3 bags");
   await expect(first).toContainText("Start: Astoria Food Pantry");
   await expect(first.locator("tbody tr")).toHaveCount(3);
   await expect(first.locator("tbody tr").first()).toContainText("Apt 2F");
@@ -81,7 +81,7 @@ test("preview shows every group in order with its stops", async ({ page }) => {
   await expect(first.locator("tbody tr").nth(1)).toContainText(
     "Note: Leave with neighbor in 2R",
   );
-  await expect(sheets.nth(2)).toContainText("Bike · 2 stops · 2 bags");
+  await expect(sheets.nth(2)).toContainText("Bicycle · 2 stops · 2 bags");
 });
 
 test("one group can be picked; the URL holds only its id", async ({ page }) => {
