@@ -1250,6 +1250,7 @@ export function Home() {
             height: 100% nothing to resolve against, so it collapsed. */}
         <main className="h-[60dvh] min-h-[320px] shrink-0 overflow-hidden rounded-lg border border-zinc-200 lg:h-auto lg:min-h-0 lg:flex-1">
           <Map
+            fitKey={deliverySource}
             pantry={PANTRY}
             routes={routes}
             unassigned={unassigned}
