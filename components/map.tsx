@@ -298,11 +298,12 @@ export function Map({
   }
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative flex h-full w-full flex-col sm:block">
       {/* Beside the toolbar, clear of its widest button ("Done
-          selecting"). A phone has no room beside it, so there the bars sit
-          below the toolbar, full width; side by side they overlapped. */}
-      <div className="pointer-events-none absolute left-3 right-3 top-32 z-[1000] flex flex-col items-start gap-1 sm:left-14 sm:right-36 sm:top-3">
+          selecting"). A phone has no room beside it, and anything over the
+          map hides pins, so there the bars are a strip above the map, in
+          the page flow; the map shrinks to make room. */}
+      <div className="flex shrink-0 flex-col items-stretch gap-1 empty:hidden sm:pointer-events-none sm:absolute sm:left-14 sm:right-36 sm:top-3 sm:z-[1000] sm:items-start">
         {selectionBar}
         {assignRoute && (
           <div
@@ -318,7 +319,7 @@ export function Map({
               <strong>Editing {assignRoute.name}</strong> ·{" "}
               {plural(assignRoute.stops.length, "stop")} ·{" "}
               {plural(routeBags(assignRoute), "bag")}
-              {/* Short on a phone, where the banner sits over the map. */}
+              {/* Short on a phone, where the banner takes map space. */}
               <span className="block text-zinc-300 sm:hidden">
                 Tap a pin to add it or take it out.
               </span>
@@ -395,238 +396,250 @@ export function Map({
         )}
       </div>
 
-      <div
-        aria-label="Map key"
-        className="pointer-events-none absolute bottom-6 right-3 z-[1000] hidden space-y-1 rounded bg-white/90 px-2 py-1.5 text-xs text-zinc-600 shadow sm:block"
-      >
-        <div className="flex items-center gap-2">
-          <span
-            className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
-            style={{ background: "#2563eb" }}
-          >
-            1
-          </span>
-          In a group (number = stop order)
-        </div>
-        <div className="flex items-center gap-2">
-          <span
-            className="h-4 w-4 rounded-full bg-white"
-            style={{ boxShadow: `inset 0 0 0 3px ${UNASSIGNED_COLOR}` }}
-          />
-          Not in a group yet
-        </div>
-        <div className="flex items-center gap-2">
-          <span
-            className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold"
-            style={{
-              background: `conic-gradient(#2563eb 0 50%, ${UNASSIGNED_COLOR} 50% 100%)`,
-            }}
-          >
-            <span className="flex h-2.5 w-2.5 items-center justify-center rounded-full bg-white text-[7px]">
-              2
-            </span>
-          </span>
-          Several deliveries at one address
-        </div>
-      </div>
-
-      <div className="absolute bottom-6 left-3 z-[1000]">
-        <RadiusGuidesControl settings={settings} onChange={onSettingsChange} />
-      </div>
-
-      <div className="absolute right-3 top-3 z-[1000] flex flex-col items-end gap-1">
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() =>
-              activeTool ? chooseTool(null) : setToolMenuOpen((v) => !v)
-            }
-            aria-expanded={activeTool ? undefined : toolMenuOpen}
-            aria-pressed={activeTool !== null}
-            className={toolbarButtonClass(activeTool !== null)}
-          >
-            {activeTool ? "Done selecting" : "Select"}
-          </button>
-          {toolMenuOpen && !activeTool && (
-            <div
-              role="menu"
-              aria-label="Ways to select"
-              className="absolute right-0 top-full mt-1 w-40 overflow-hidden rounded bg-white text-xs shadow-lg"
+      {/* On a phone this box is the map's area under the bar strip; from sm
+          up it adds no box, so the overlays position against the root. */}
+      <div className="relative min-h-0 flex-1 sm:contents">
+        <div
+          aria-label="Map key"
+          className="pointer-events-none absolute bottom-6 right-3 z-[1000] hidden space-y-1 rounded bg-white/90 px-2 py-1.5 text-xs text-zinc-600 shadow sm:block"
+        >
+          <div className="flex items-center gap-2">
+            <span
+              className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
+              style={{ background: "#2563eb" }}
             >
-              {(Object.keys(TOOL_LABEL) as SelectionTool[]).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => chooseTool(option)}
-                  className="block w-full px-3 py-2 text-left hover:bg-zinc-100"
-                >
-                  {TOOL_LABEL[option]}
-                </button>
-              ))}
-            </div>
-          )}
+              1
+            </span>
+            In a group (number = stop order)
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className="h-4 w-4 rounded-full bg-white"
+              style={{ boxShadow: `inset 0 0 0 3px ${UNASSIGNED_COLOR}` }}
+            />
+            Not in a group yet
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold"
+              style={{
+                background: `conic-gradient(#2563eb 0 50%, ${UNASSIGNED_COLOR} 50% 100%)`,
+              }}
+            >
+              <span className="flex h-2.5 w-2.5 items-center justify-center rounded-full bg-white text-[7px]">
+                2
+              </span>
+            </span>
+            Several deliveries at one address
+          </div>
         </div>
-        {selectedIds.size > 0 && !activeTool && (
+
+        <div className="absolute bottom-6 left-3 z-[1000]">
+          <RadiusGuidesControl
+            settings={settings}
+            onChange={onSettingsChange}
+          />
+        </div>
+
+        <div className="absolute right-3 top-3 z-[1000] flex flex-col items-end gap-1">
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() =>
+                activeTool ? chooseTool(null) : setToolMenuOpen((v) => !v)
+              }
+              aria-expanded={activeTool ? undefined : toolMenuOpen}
+              aria-pressed={activeTool !== null}
+              className={toolbarButtonClass(activeTool !== null)}
+            >
+              {activeTool ? "Done selecting" : "Select"}
+            </button>
+            {toolMenuOpen && !activeTool && (
+              <div
+                role="menu"
+                aria-label="Ways to select"
+                className="absolute right-0 top-full mt-1 w-40 overflow-hidden rounded bg-white text-xs shadow-lg"
+              >
+                {(Object.keys(TOOL_LABEL) as SelectionTool[]).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => chooseTool(option)}
+                    className="block w-full px-3 py-2 text-left hover:bg-zinc-100"
+                  >
+                    {TOOL_LABEL[option]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {selectedIds.size > 0 && !activeTool && (
+            <button
+              type="button"
+              onClick={onClearPicked}
+              className={toolbarButtonClass(false)}
+            >
+              Clear picked
+            </button>
+          )}
           <button
             type="button"
-            onClick={onClearPicked}
-            className={toolbarButtonClass(false)}
+            onClick={() => {
+              chooseTool(null);
+              onSettingsChange({
+                ...settings,
+                clickMapToAddDelivery: false,
+                dragDeliveriesOnMap: !settings.dragDeliveriesOnMap,
+              });
+            }}
+            aria-pressed={settings.dragDeliveriesOnMap}
+            title="Drag pins to where deliveries really are"
+            className={toolbarButtonClass(settings.dragDeliveriesOnMap)}
           >
-            Clear picked
+            {settings.dragDeliveriesOnMap ? "Done moving" : "Move pins"}
           </button>
-        )}
-        <button
-          type="button"
-          onClick={() => {
-            chooseTool(null);
-            onSettingsChange({
-              ...settings,
-              clickMapToAddDelivery: false,
-              dragDeliveriesOnMap: !settings.dragDeliveriesOnMap,
-            });
-          }}
-          aria-pressed={settings.dragDeliveriesOnMap}
-          title="Drag pins to where deliveries really are"
-          className={toolbarButtonClass(settings.dragDeliveriesOnMap)}
-        >
-          {settings.dragDeliveriesOnMap ? "Done moving" : "Move pins"}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            chooseTool(null);
-            onSettingsChange({
-              ...settings,
-              dragDeliveriesOnMap: false,
-              clickMapToAddDelivery: !settings.clickMapToAddDelivery,
-            });
-          }}
-          aria-pressed={settings.clickMapToAddDelivery}
-          title="Tap the map to add a delivery there"
-          className={toolbarButtonClass(settings.clickMapToAddDelivery)}
-        >
-          {settings.clickMapToAddDelivery ? "Done adding" : "Add on map"}
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => {
+              chooseTool(null);
+              onSettingsChange({
+                ...settings,
+                dragDeliveriesOnMap: false,
+                clickMapToAddDelivery: !settings.clickMapToAddDelivery,
+              });
+            }}
+            aria-pressed={settings.clickMapToAddDelivery}
+            title="Tap the map to add a delivery there"
+            className={toolbarButtonClass(settings.clickMapToAddDelivery)}
+          >
+            {settings.clickMapToAddDelivery ? "Done adding" : "Add on map"}
+          </button>
+        </div>
 
-      <MapContainer
-        // Opens at the pantry; MapFitToDeliveries then fits the stops.
-        center={[pantry.latitude, pantry.longitude]}
-        zoom={14}
-        boxZoom={false}
-        className={`h-full w-full rounded-lg ${addEnabled ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
-        scrollWheelZoom
-      >
-        {/* Grayscale tiles so the colored groups don't blend into the
+        <MapContainer
+          // Opens at the pantry; MapFitToDeliveries then fits the stops.
+          center={[pantry.latitude, pantry.longitude]}
+          zoom={14}
+          boxZoom={false}
+          className={`absolute inset-0 rounded-lg ${addEnabled ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
+          scrollWheelZoom
+        >
+          {/* Grayscale tiles so the colored groups don't blend into the
             red/orange/yellow road styling of the standard OSM tiles. */}
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          className="brightness-110 grayscale"
-        />
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            className="brightness-110 grayscale"
+          />
 
-        <MapFitToDeliveries
-          points={[
-            [pantry.latitude, pantry.longitude],
-            ...routes.flatMap((r) =>
-              r.stops.map(
-                (s) =>
-                  [s.delivery.latitude, s.delivery.longitude] as LatLngTuple,
+          <MapFitToDeliveries
+            points={[
+              [pantry.latitude, pantry.longitude],
+              ...routes.flatMap((r) =>
+                r.stops.map(
+                  (s) =>
+                    [s.delivery.latitude, s.delivery.longitude] as LatLngTuple,
+                ),
               ),
-            ),
-            ...unassigned.map((d) => [d.latitude, d.longitude] as LatLngTuple),
-          ]}
-          fitKey={fitKey}
-        />
-        <MapAutoResize keepInView={editingDelivery} />
-        <MapClickHandler enabled={addEnabled} onAdd={onDeliveryAdd} />
-        <MapSelectionTools
-          tool={activeTool}
-          points={pickable}
-          onSelect={onPick}
-          shapeCorners={shapeCorners}
-          onShapeCornersChange={setShapeCorners}
-          onFinishShape={finishShape}
-        />
+              ...unassigned.map(
+                (d) => [d.latitude, d.longitude] as LatLngTuple,
+              ),
+            ]}
+            fitKey={fitKey}
+          />
+          <MapAutoResize keepInView={editingDelivery} />
+          <MapClickHandler enabled={addEnabled} onAdd={onDeliveryAdd} />
+          <MapSelectionTools
+            tool={activeTool}
+            points={pickable}
+            onSelect={onPick}
+            shapeCorners={shapeCorners}
+            onShapeCornersChange={setShapeCorners}
+            onFinishShape={finishShape}
+          />
 
-        {/* The distance rings are guides only: not interactive, so they
+          {/* The distance rings are guides only: not interactive, so they
             don't show a pointer cursor over most of the map or hide the
             crosshair when adding deliveries. Largest first, so smaller
             rings draw on top. */}
-        {shownGuides(settings)
-          .sort((x, y) => y.miles - x.miles)
-          .map((guide) => (
-            <Circle
-              key={guide.id}
-              center={[pantry.latitude, pantry.longitude]}
-              radius={milesToMeters(guide.miles)}
-              interactive={false}
-              pathOptions={{
-                color: guide.color,
-                fillColor: guide.color,
-                fillOpacity: 0.04,
-                weight: 2,
-                dashArray: guide.dashArray,
-              }}
-            />
-          ))}
-
-        <PantryMarker pantry={pantry} />
-
-        {visibleRoutes.map((route) => {
-          const opacity = routeOpacity(route.id, focusId);
-          const positions: [number, number][] = route.geometry?.path ?? [
-            [pantry.latitude, pantry.longitude],
-            ...route.stops.map(
-              (s) =>
-                [s.delivery.latitude, s.delivery.longitude] as [number, number],
-            ),
-          ];
-
-          return (
-            <Fragment key={route.id}>
-              {/* White casing keeps each line readable over streets and
-                  where lines cross. It's also the click target: wider
-                  than the line, which lets clicks through to it. */}
-              <Polyline
-                positions={positions}
-                pathOptions={{
-                  color: "#ffffff",
-                  weight: (focusId === route.id ? 7 : 5) + 4,
-                  opacity,
-                }}
-                eventHandlers={{
-                  click: (e) => {
-                    if (!routeClickEnabled) return;
-                    // Don't let the map treat it as a click on empty space.
-                    DomEvent.stopPropagation(e);
-                    onRouteClick(route.id);
-                  },
-                }}
-              >
-                {/* Always mounted: Leaflet leaves a focus listener behind when a
-                    tooltip is unbound, and it throws on the next click. */}
-                <Tooltip sticky>
-                  {route.name} · {route.stops.length} stop
-                  {route.stops.length === 1 ? "" : "s"}
-                </Tooltip>
-              </Polyline>
-              <Polyline
-                positions={positions}
+          {shownGuides(settings)
+            .sort((x, y) => y.miles - x.miles)
+            .map((guide) => (
+              <Circle
+                key={guide.id}
+                center={[pantry.latitude, pantry.longitude]}
+                radius={milesToMeters(guide.miles)}
                 interactive={false}
                 pathOptions={{
-                  color: route.color,
-                  weight: focusId === route.id ? 7 : 5,
-                  opacity,
+                  color: guide.color,
+                  fillColor: guide.color,
+                  fillOpacity: 0.04,
+                  weight: 2,
+                  dashArray: guide.dashArray,
                 }}
               />
-            </Fragment>
-          );
-        })}
+            ))}
 
-        {stacks.map(renderPin)}
-      </MapContainer>
+          <PantryMarker pantry={pantry} />
+
+          {visibleRoutes.map((route) => {
+            const opacity = routeOpacity(route.id, focusId);
+            const positions: [number, number][] = route.geometry?.path ?? [
+              [pantry.latitude, pantry.longitude],
+              ...route.stops.map(
+                (s) =>
+                  [s.delivery.latitude, s.delivery.longitude] as [
+                    number,
+                    number,
+                  ],
+              ),
+            ];
+
+            return (
+              <Fragment key={route.id}>
+                {/* White casing keeps each line readable over streets and
+                  where lines cross. It's also the click target: wider
+                  than the line, which lets clicks through to it. */}
+                <Polyline
+                  positions={positions}
+                  pathOptions={{
+                    color: "#ffffff",
+                    weight: (focusId === route.id ? 7 : 5) + 4,
+                    opacity,
+                  }}
+                  eventHandlers={{
+                    click: (e) => {
+                      if (!routeClickEnabled) return;
+                      // Don't let the map treat it as a click on empty space.
+                      DomEvent.stopPropagation(e);
+                      onRouteClick(route.id);
+                    },
+                  }}
+                >
+                  {/* Always mounted: Leaflet leaves a focus listener behind when a
+                    tooltip is unbound, and it throws on the next click. */}
+                  <Tooltip sticky>
+                    {route.name} · {route.stops.length} stop
+                    {route.stops.length === 1 ? "" : "s"}
+                  </Tooltip>
+                </Polyline>
+                <Polyline
+                  positions={positions}
+                  interactive={false}
+                  pathOptions={{
+                    color: route.color,
+                    weight: focusId === route.id ? 7 : 5,
+                    opacity,
+                  }}
+                />
+              </Fragment>
+            );
+          })}
+
+          {stacks.map(renderPin)}
+        </MapContainer>
+      </div>
     </div>
   );
 }
