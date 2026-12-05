@@ -1,1 +1,2 @@
 npx --no -- commitlint --edit "$1"
+node scripts/check-attribution.mjs commit-msg "$1"

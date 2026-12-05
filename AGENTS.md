@@ -27,3 +27,11 @@ Run `npm run check` (ESLint, Prettier check, type-check). CI additionally runs `
 
 - Use Conventional Commits (`feat:`, `fix:`, `refactor:`, `chore:`, `ci:`, `docs:`); commitlint enforces this in the `commit-msg` hook.
 - The `pre-commit` hook runs lint-staged: ESLint and Prettier on staged files, then a type-check when TypeScript changed. Don't bypass hooks with `--no-verify`.
+
+## Attribution
+
+Commits, PRs, issues and comments here carry no AI attribution. Several people contribute, and these lines read as marketing and blur who did the work.
+
+- Commit as the person you're working for, never as an AI identity. If `git config user.email` is `noreply@anthropic.com` (cloud sessions start that way), set it before committing. For the maintainer: `git config user.name "Shane Richards"` and `git config user.email "6422774+ShaneRich5@users.noreply.github.com"`.
+- No `Co-Authored-By` trailer naming an AI, no `Claude-Session` trailer, and no "Generated with Claude Code" footer or session link, in commit messages, PR descriptions, issues or comments.
+- The `commit-msg` hook runs `scripts/check-attribution.mjs` and rejects these. The Attribution workflow fails a PR whose commits or description carry them. Fix the commit (set your identity, then `git commit --amend --reset-author`) rather than bypassing the hook.
