@@ -132,6 +132,7 @@ export function Home() {
   // Deliveries going into a new group while the Create group dialog is
   // open; null while it's closed.
   const [creatingFor, setCreatingFor] = useState<string[] | null>(null);
+  const [toolResetKey, setToolResetKey] = useState(0);
   // The delivery open in the edit panel.
   const [editingId, setEditingId] = useState<string | null>(null);
   const [hiddenRouteIds, setHiddenRouteIds] = useState<Set<string>>(new Set());
@@ -642,6 +643,7 @@ export function Home() {
     persist({ routes: result.routes, unassigned: result.unassigned });
     setSelectedRouteId(route.id);
     setSelectedIds(new Set());
+    setToolResetKey((k) => k + 1);
     if (deliveryIds.length === 0) {
       setAssignRouteId(route.id);
       setStatus(
@@ -1298,6 +1300,7 @@ export function Home() {
         <main className="h-[60dvh] min-h-[320px] shrink-0 overflow-hidden rounded-lg border border-zinc-200 lg:h-auto lg:min-h-0 lg:flex-1">
           <Map
             fitKey={deliverySource}
+            toolResetKey={toolResetKey}
             pantry={PANTRY}
             routes={routes}
             unassigned={unassigned}

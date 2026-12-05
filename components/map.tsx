@@ -78,6 +78,9 @@ interface MapProps {
   canUndo: boolean;
   /** Changes when a different set of deliveries is loaded, to refit the map. */
   fitKey: string;
+  /** Bumped when a group is made from picked pins, which puts the Select
+   * tool down. */
+  toolResetKey: number;
 }
 
 const TOOL_HELP: Record<SelectionTool, string> = {
@@ -135,10 +138,28 @@ export function Map({
   onUndo,
   canUndo,
   fitKey,
+  toolResetKey,
 }: MapProps) {
   const [tool, setTool] = useState<SelectionTool | null>(null);
   const [toolMenuOpen, setToolMenuOpen] = useState(false);
   const [shapeCorners, setShapeCorners] = useState<LatLngTuple[]>([]);
+
+  // The Select tool goes down when a group is made from picked pins and
+  // when Edit pins starts, so it doesn't come back after Done.
+  const [seenResetKey, setSeenResetKey] = useState(toolResetKey);
+  const [wasAssigning, setWasAssigning] = useState(assignRoute !== null);
+  if (
+    seenResetKey !== toolResetKey ||
+    wasAssigning !== (assignRoute !== null)
+  ) {
+    setSeenResetKey(toolResetKey);
+    setWasAssigning(assignRoute !== null);
+    if (seenResetKey !== toolResetKey || assignRoute !== null) {
+      setTool(null);
+      setShapeCorners([]);
+      setToolMenuOpen(false);
+    }
+  }
 
   useEffect(() => {
     const container = document.querySelector(".leaflet-container");
