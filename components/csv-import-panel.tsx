@@ -52,8 +52,9 @@ export function CsvImportPanel({ onImport }: CsvImportPanelProps) {
         Import deliveries
       </h2>
       <p className="text-xs text-zinc-500">
-        Fill in the template — one row per delivery, with Name, Address,
-        Latitude and Longitude required — then import it.
+        Fill in the template — one row per delivery, with Name and Address
+        required — then import it. Latitude and Longitude are optional; when
+        they&apos;re blank the address is looked up.
       </p>
       <button
         type="button"

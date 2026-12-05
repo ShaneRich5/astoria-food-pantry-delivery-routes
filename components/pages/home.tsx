@@ -967,32 +967,78 @@ export function Home() {
     applyImportedDeliveries(generated, mode, "random ones");
   }
 
-  function applyCsv(
+  async function applyCsv(
     csvText: string,
     mode: "add" | "replace",
     label: string,
     fileName: string,
   ) {
-    const { deliveries: parsed, errors } = parseDeliveriesCsv(csvText);
-    if (parsed.length === 0) {
-      setStatus(
-        `${fileName} had no valid rows.${errors[0] ? ` ${errors[0]}.` : ""}`,
-      );
-      return;
+    const {
+      deliveries: parsed,
+      errors,
+      needsLookup,
+    } = parseDeliveriesCsv(csvText);
+    const placed = [...parsed];
+    const unplaced: string[] = [];
+    let lookupUnavailable: string | null = null;
+
+    if (needsLookup.length > 0) {
+      setStatus(`Looking up ${needsLookup.length} address(es)…`);
     }
-    applyImportedDeliveries(parsed, mode, label);
+    for (const { rowNumber, delivery } of needsLookup) {
+      if (lookupUnavailable) {
+        unplaced.push(`Row ${rowNumber} (${delivery.address})`);
+        continue;
+      }
+      const outcome = await lookupAddress(delivery.address);
+      if (outcome.status === "found") {
+        placed.push({
+          ...delivery,
+          latitude: outcome.latitude,
+          longitude: outcome.longitude,
+        });
+      } else {
+        // A failed call (no key, server down) won't get better row by row.
+        if (outcome.status === "error") lookupUnavailable = outcome.error;
+        unplaced.push(`Row ${rowNumber} (${delivery.address})`);
+      }
+    }
+
+    // Original CSV order, wherever the rows came from.
+    const order: Record<string, number> = {};
+    [...parsed, ...needsLookup.map((r) => r.delivery)].forEach(
+      (d) => (order[d.id] = Object.keys(order).length),
+    );
+    placed.sort((x, y) => order[x.id] - order[y.id]);
+
+    const notes: string[] = [];
+    if (unplaced.length > 0) {
+      const reason = lookupUnavailable
+        ? `address lookup failed: ${lookupUnavailable}`
+        : "address lookup found nothing near the pantry";
+      notes.push(
+        `Couldn't place ${unplaced.length} row(s), not imported (${reason}): ${unplaced.join("; ")}. Add Latitude and Longitude to those rows, or fix the address, and import again.`,
+      );
+    }
     if (errors.length > 0) {
       const detail = errors.length > 1 ? `first: ${errors[0]}` : errors[0];
-      setStatus((prev) =>
-        `${prev ?? ""} Skipped ${errors.length} invalid row(s) (${detail}).`.trim(),
-      );
+      notes.push(`Skipped ${errors.length} invalid row(s) (${detail}).`);
+    }
+
+    if (placed.length === 0) {
+      setStatus(`${fileName} had no valid rows. ${notes.join(" ")}`.trim());
+      return;
+    }
+    applyImportedDeliveries(placed, mode, label);
+    if (notes.length > 0) {
+      setStatus((prev) => `${prev ?? ""} ${notes.join(" ")}`.trim());
     }
   }
 
   async function handleImportCsv(file: File, mode: "add" | "replace") {
     setStatus(null);
     try {
-      applyCsv(await file.text(), mode, `from ${file.name}`, file.name);
+      await applyCsv(await file.text(), mode, `from ${file.name}`, file.name);
     } catch {
       setStatus(`Couldn't read ${file.name}.`);
     }
@@ -1005,7 +1051,7 @@ export function Home() {
       if (!response.ok) {
         throw new Error(`Server responded with ${response.status}`);
       }
-      applyCsv(
+      await applyCsv(
         await response.text(),
         mode,
         "sample deliveries",

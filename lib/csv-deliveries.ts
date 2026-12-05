@@ -7,6 +7,18 @@ export interface CsvParseResult {
   deliveries: Delivery[];
   /** One message per skipped row, e.g. "Row 4: invalid latitude". */
   errors: string[];
+  /**
+   * Rows with a name and address but no coordinates at all. The caller
+   * looks these up (see `lookupAddress`) and adds the ones it finds.
+   */
+  needsLookup: PendingCsvRow[];
+}
+
+export interface PendingCsvRow {
+  /** 1-based spreadsheet row, counting the header, to match the errors. */
+  rowNumber: number;
+  /** The delivery minus its coordinates. */
+  delivery: Omit<Delivery, "latitude" | "longitude">;
 }
 
 /**
@@ -39,9 +51,10 @@ function parseCoordinate(value: string | undefined): number | null {
 /**
  * Parses a delivery list CSV, the way an export from the pantry's own
  * Google Sheet is expected to look: human-friendly headers (case-,
- * spacing- and punctuation-insensitive), with `name`/`address`/`latitude`/
- * `longitude` required and everything else optional. Invalid rows are
- * skipped and reported rather than aborting the whole import.
+ * spacing- and punctuation-insensitive), with `name` and `address` required, `latitude`/
+ * `longitude` optional (rows without either come back in `needsLookup`), and
+ * everything else optional. Invalid rows are skipped and reported rather
+ * than aborting the whole import.
  */
 export function parseDeliveriesCsv(csvText: string): CsvParseResult {
   const parsed = Papa.parse<Record<string, string>>(csvText, {
@@ -51,6 +64,7 @@ export function parseDeliveriesCsv(csvText: string): CsvParseResult {
   });
 
   const deliveries: Delivery[] = [];
+  const needsLookup: PendingCsvRow[] = [];
   const errors: string[] = [...parsed.errors.map((e) => e.message)];
 
   parsed.data.forEach((row, index) => {
@@ -62,19 +76,22 @@ export function parseDeliveriesCsv(csvText: string): CsvParseResult {
       readField(row, "longitude", "lng", "lon"),
     );
 
-    if (!recipientName || !address || latitude === null || longitude === null) {
+    const hasCoordinates = latitude !== null && longitude !== null;
+    const noCoordinates =
+      !readField(row, "latitude", "lat") &&
+      !readField(row, "longitude", "lng", "lon");
+
+    if (!recipientName || !address || (!hasCoordinates && !noCoordinates)) {
       errors.push(
         `Row ${rowNumber}: missing or invalid name/address/latitude/longitude`,
       );
       return;
     }
 
-    const delivery: Delivery = {
+    const delivery: Omit<Delivery, "latitude" | "longitude"> = {
       id: uniqueId("csv"),
       recipientName,
       address,
-      latitude,
-      longitude,
     };
     const unit = readField(row, "unit", "apt", "apartment");
     if (unit) delivery.unit = unit;
@@ -100,10 +117,14 @@ export function parseDeliveriesCsv(csvText: string): CsvParseResult {
     const bags = Number(readField(row, "bags", "bagcount", "numberofbags"));
     if (Number.isInteger(bags) && bags > 0) delivery.bags = bags;
 
-    deliveries.push(delivery);
+    if (hasCoordinates) {
+      deliveries.push({ ...delivery, latitude, longitude });
+    } else {
+      needsLookup.push({ rowNumber, delivery });
+    }
   });
 
-  return { deliveries, errors };
+  return { deliveries, errors, needsLookup };
 }
 
 /**
@@ -126,7 +147,7 @@ export function buildDeliveriesCsvTemplate(): string {
       Languages: "English, Spanish",
       "Delivery Instructions": "Ring bell twice",
       Notes:
-        "Replace this row with your own deliveries. Name, Address, Latitude and Longitude are required.",
+        "Replace this row with your own deliveries. Name and Address are required; leave Latitude and Longitude blank to have the address looked up.",
     },
   ]);
 }

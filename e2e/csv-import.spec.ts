@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "./fixtures/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { openMoreTools } from "./helpers";
 
 test("the downloaded template imports back as one delivery", async ({
@@ -65,4 +65,65 @@ test("Google Sheets controls are hidden", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Save to Sheets" }),
   ).toHaveCount(0);
+});
+
+const ADDRESS_ONLY_CSV = [
+  "Name,Address,Latitude,Longitude",
+  "Fictional Person One,1 Test St Astoria NY,,",
+  "Fictional Person Two,2 Nowhere Ln Astoria NY,,",
+  "Fictional Person Three,3 Sample Ave Astoria NY,40.77,-73.92",
+].join("\n");
+
+async function importCsv(page: Page, name: string, csv: string) {
+  await openMoreTools(page);
+  page.once("dialog", (dialog) => void dialog.accept());
+  const chooserPromise = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Replace with CSV" }).click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles({
+    name,
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv),
+  });
+}
+
+test("rows without coordinates are looked up, and unplaced ones are listed", async ({
+  page,
+}) => {
+  await page.route("**/api/geocode?*", (route) => {
+    const address = new URL(route.request().url()).searchParams.get("address");
+    return route.fulfill({
+      json: address?.startsWith("2 Nowhere")
+        ? { status: "not_found" }
+        : {
+            status: "found",
+            latitude: 40.7701,
+            longitude: -73.9201,
+            precise: true,
+            matched: "1 Test St, Astoria, NY 11105",
+          },
+    });
+  });
+  await page.goto("/");
+  await importCsv(page, "addresses.csv", ADDRESS_ONLY_CSV);
+
+  await expect(page.getByText(/Replaced deliveries with 2 from/)).toBeVisible();
+  await expect(
+    page.getByText(/Couldn't place 1 row\(s\).*Row 3 \(2 Nowhere Ln/),
+  ).toBeVisible();
+  await expect(page.locator(".leaflet-marker-icon")).toHaveCount(3); // + pantry
+});
+
+test("without address lookup set up, address-only rows are reported", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await importCsv(page, "addresses.csv", ADDRESS_ONLY_CSV);
+
+  await expect(page.getByText(/Replaced deliveries with 1 from/)).toBeVisible();
+  await expect(
+    page.getByText(
+      /Couldn't place 2 row\(s\).*address lookup failed.*Row 2 \(1 Test St.*Row 3 \(2 Nowhere Ln/,
+    ),
+  ).toBeVisible();
 });
