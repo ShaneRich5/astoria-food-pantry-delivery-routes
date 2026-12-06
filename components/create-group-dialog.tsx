@@ -5,13 +5,15 @@ import { getRouteColor, ROUTE_COLOR_COUNT } from "@/lib/colors";
 import { plural } from "@/lib/planTotals";
 import { nextFreeColor } from "@/lib/routeEdits";
 import { nextRouteName, ROUTE_TYPE_LABEL } from "@/lib/routeNames";
-import { ROUTE_TYPES } from "@/lib/types";
+import { CART_SUGGESTED_FROM_BAGS, ROUTE_TYPES } from "@/lib/types";
 import type { Route, RouteType } from "@/lib/types";
 
 export interface NewGroup {
   name: string;
   color: string;
   type: RouteType;
+  /** Walking groups only: they take a cart and bring it back. */
+  cart: boolean;
 }
 
 interface CreateGroupDialogProps {
@@ -36,6 +38,7 @@ export function CreateGroupDialog({
   onCancel,
 }: CreateGroupDialogProps) {
   const [type, setType] = useState<RouteType>("walk");
+  const [cart, setCart] = useState(false);
   const [color, setColor] = useState(() => nextFreeColor(routes));
   // Until someone types a name, it follows the travel mode ("Walker 3",
   // "Driver 1", …).
@@ -56,7 +59,12 @@ export function CreateGroupDialog({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    onCreate({ name: name.trim() || nextRouteName(routes, type), color, type });
+    onCreate({
+      name: name.trim() || nextRouteName(routes, type),
+      color,
+      type,
+      cart: type === "walk" && cart,
+    });
   }
 
   return (
@@ -98,7 +106,7 @@ export function CreateGroupDialog({
           <legend className="text-sm font-medium text-zinc-700">
             How they travel
           </legend>
-          <div className="mt-1 grid grid-cols-4 gap-1">
+          <div className="mt-1 grid grid-cols-3 gap-1">
             {ROUTE_TYPES.map((option) => (
               <label
                 key={option}
@@ -120,6 +128,25 @@ export function CreateGroupDialog({
               </label>
             ))}
           </div>
+          {type === "walk" && (
+            <label className="mt-2 flex items-start gap-2 text-sm text-zinc-700">
+              <input
+                type="checkbox"
+                checked={cart}
+                onChange={(e) => setCart(e.target.checked)}
+                className="mt-0.5 h-4 w-4"
+              />
+              <span>
+                Taking a cart
+                <span className="block text-xs text-zinc-500">
+                  {bagCount >= CART_SUGGESTED_FROM_BAGS
+                    ? `${plural(bagCount, "bag")}: offer a cart if one is free. `
+                    : ""}
+                  They bring it back, so the route ends at the pantry.
+                </span>
+              </span>
+            </label>
+          )}
         </fieldset>
 
         <fieldset>

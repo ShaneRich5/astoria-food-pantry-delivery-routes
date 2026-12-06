@@ -57,6 +57,7 @@ import { loadRouteGeometry } from "@/lib/routing/fetchRouteGeometry";
 import { isGeometryStale, stopSignature } from "@/lib/routing/geometryCache";
 import {
   changeRouteType,
+  setRouteCart,
   createRoute,
   moveDeliveryBetweenGroups,
   moveManyDeliveriesToGroup,
@@ -69,6 +70,7 @@ import { getDefaultPlannerState, getStorageAdapter } from "@/lib/storage";
 import { placeEveryDelivery } from "@/lib/storage/migrate";
 import { bagsFor, plural } from "@/lib/planTotals";
 import { PANTRY } from "@/lib/types";
+import { returnsToPantry } from "@/lib/types";
 import type { Delivery, Route, RouteType, Settings } from "@/lib/types";
 import {
   chooseSheet,
@@ -574,6 +576,7 @@ export function Home() {
       tripMiles(
         PANTRY,
         r.stops.map((s) => s.delivery),
+        returnsToPantry(r) ? PANTRY : undefined,
       ).toFixed(2);
     const unchanged = reordered.stops.every(
       (s, i) => s.delivery.id === route.stops[i].delivery.id,
@@ -616,6 +619,22 @@ export function Home() {
     const nextRoutes = changeRouteType(routes, routeId, newType);
     setRoutes(nextRoutes);
     persist({ routes: nextRoutes });
+  }
+
+  /** Walkers with a cart bring it back, so their trip ends at the pantry.
+   * The stop order stays as it is until someone asks for a new one. */
+  function handleSetRouteCart(routeId: string, cart: boolean) {
+    const route = routes.find((r) => r.id === routeId);
+    if (!route) return;
+    history.record();
+    const nextRoutes = setRouteCart(routes, routeId, cart);
+    setRoutes(nextRoutes);
+    persist({ routes: nextRoutes });
+    setStatus(
+      cart
+        ? `${route.name} takes a cart and ends back at the pantry. Suggest stop order plans the stops around the trip back.`
+        : `${route.name} has no cart and finishes at the last stop.`,
+    );
   }
 
   /** Opens the Create group dialog for these deliveries (none for an
@@ -1420,6 +1439,7 @@ export function Home() {
             onSelectRoute={setSelectedRouteId}
             onRenameRoute={handleRenameRoute}
             onChangeRouteType={handleChangeRouteType}
+            onSetRouteCart={handleSetRouteCart}
             onMoveDelivery={handleMoveDelivery}
             onReorderStop={handleReorderStop}
             onAutoOrderRoute={handleAutoOrderRoute}

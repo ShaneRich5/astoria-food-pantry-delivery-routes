@@ -41,13 +41,30 @@ export interface RouteStop {
 }
 
 /**
- * How a group travels. "walk" and "bike" are what plans saved before cart
- * and car groups existed carry, so those values must not change.
+ * How a group travels. "walk" and "bike" are what plans saved before car
+ * groups existed carry, so those values must not change. Walkers with a
+ * cart are a walking group with `cart` set, not a mode of their own; plans
+ * saved with "cart" groups are brought over by migratePlannerState.
  */
-export type RouteType = "walk" | "cart" | "bike" | "car";
+export type RouteType = "walk" | "bike" | "car";
 
 /** Every travel mode, in the order the planner offers them. */
-export const ROUTE_TYPES: RouteType[] = ["walk", "cart", "bike", "car"];
+export const ROUTE_TYPES: RouteType[] = ["walk", "bike", "car"];
+
+/**
+ * From this many bags, a walking group is offered a cart if the pantry has
+ * one free. It's a suggestion only: nothing stops a group from going
+ * without one.
+ */
+export const CART_SUGGESTED_FROM_BAGS = 3;
+
+/**
+ * Whether a group's trip ends back at the pantry. Walkers given a cart
+ * bring it back; everyone else finishes at their last stop.
+ */
+export function returnsToPantry(route: Pick<Route, "type" | "cart">): boolean {
+  return route.type === "walk" && route.cart === true;
+}
 
 export interface RouteGeometry {
   /** Ordered [lat, lng] pairs following real streets. */
@@ -67,6 +84,12 @@ export interface Route {
   geometry?: RouteGeometry;
   /** Recompute leaves a locked route, and the deliveries on it, alone. */
   locked?: boolean;
+  /**
+   * A walking group that takes one of the pantry's carts. They bring it
+   * back, so the trip ends at the pantry (see returnsToPantry). Ignored on
+   * other travel modes.
+   */
+  cart?: boolean;
 }
 
 /** How walking deliveries are split into routes (see GROUPING_METHODS). */

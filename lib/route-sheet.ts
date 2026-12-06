@@ -1,5 +1,6 @@
-import { ROUTE_TYPE_LABEL } from "./routeNames";
+import { ROUTE_TYPE_LABEL, routeModeLabel } from "./routeNames";
 import { formatRouteStats, routeStats } from "./routeStats";
+import { returnsToPantry } from "./types";
 import type { ContactMethod, Pantry, Route, RouteType } from "./types";
 import { bagsFor } from "./planTotals";
 
@@ -12,7 +13,8 @@ export interface RouteSheet {
   id: string;
   name: string;
   type: RouteType;
-  /** "Walking", "Cart", "Bicycle" or "Car" (same words as the planner). */
+  /** "Walking", "Walking with a cart", "Bicycle" or "Car" (same words as
+   * the planner). */
   modeLabel: string;
   color: string;
   stopCount: number;
@@ -21,6 +23,9 @@ export interface RouteSheet {
   /** e.g. "1.3 mi · 25 min" or "~0.7 mi straight line". */
   distanceLabel: string | null;
   start: { name: string; address: string };
+  /** Where the trip ends after the last stop: the pantry, for walkers
+   * bringing a cart back. Null when they finish at the last stop. */
+  returnTo: { name: string; address: string } | null;
   stops: RouteSheetStop[];
 }
 
@@ -97,12 +102,15 @@ export function buildRouteSheet(route: Route, pantry: Pantry): RouteSheet {
     id: route.id,
     name: route.name,
     type: route.type,
-    modeLabel: MODE_LABELS[route.type] ?? route.type,
+    modeLabel: routeModeLabel(route),
     color: route.color,
     stopCount: stops.length,
     bagTotal: stops.reduce((sum, stop) => sum + stop.bags, 0),
     distanceLabel: stats ? formatRouteStats(stats) : null,
     start: { name: pantry.name, address: pantry.address },
+    returnTo: returnsToPantry(route)
+      ? { name: pantry.name, address: pantry.address }
+      : null,
     stops,
   };
 }

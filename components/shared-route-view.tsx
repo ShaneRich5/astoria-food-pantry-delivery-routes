@@ -2,6 +2,7 @@ import type { RouteSheet } from "@/lib/route-sheet";
 import { CONTACT_LABELS } from "@/lib/route-sheet";
 import {
   navigationLinks,
+  returnLine,
   snapshotNotice,
   summaryLine,
 } from "@/lib/share-route";
@@ -28,6 +29,9 @@ export function SharedRouteView({ sheet, createdAt }: SharedRouteViewProps) {
       <p className="text-sm">
         Start: {sheet.start.name}, {sheet.start.address}
       </p>
+      {sheet.returnTo && (
+        <p className="text-sm font-semibold">{returnLine(sheet.returnTo)}</p>
+      )}
       <p
         role="note"
         className="my-3 rounded border border-amber-600 bg-amber-50 px-3 py-2 text-sm"

@@ -5,9 +5,13 @@ import { dropLineClass, useListDrop } from "@/components/use-list-drop";
 import { VisibilityIcon } from "@/components/visibility-icon";
 import { bagsFor, plural, routeBags } from "@/lib/planTotals";
 import { formatRouteStats, routeStats } from "@/lib/routeStats";
-import { ROUTE_TYPE_LABEL } from "@/lib/routeNames";
-import { PANTRY } from "@/lib/types";
-import { ROUTE_TYPES } from "@/lib/types";
+import { ROUTE_TYPE_LABEL, routeModeLabel } from "@/lib/routeNames";
+import {
+  CART_SUGGESTED_FROM_BAGS,
+  PANTRY,
+  returnsToPantry,
+  ROUTE_TYPES,
+} from "@/lib/types";
 import type { Route, RouteStop, RouteType } from "@/lib/types";
 
 export interface DragPayload {
@@ -31,6 +35,8 @@ interface RouteCardProps {
   onSelect: () => void;
   onRename: (name: string) => void;
   onChangeType: (type: RouteType) => void;
+  /** Walking groups only: they take a cart, and bring it back. */
+  onSetCart: (cart: boolean) => void;
   onDrop: (payload: DragPayload, toIndex: number) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
   /** Re-sequences every stop into a short trip from the pantry. */
@@ -56,6 +62,7 @@ export function RouteCard({
   onSelect,
   onRename,
   onChangeType,
+  onSetCart,
   onDrop,
   onReorder,
   onAutoOrder,
@@ -151,8 +158,8 @@ export function RouteCard({
             className="w-full min-w-0 cursor-pointer bg-transparent text-sm font-semibold outline-none focus:cursor-text"
           />
           <div className="text-xs text-zinc-500">
-            {ROUTE_TYPE_LABEL[route.type]} ·{" "}
-            {plural(route.stops.length, "stop")} · {plural(bags, "bag")}
+            {routeModeLabel(route)} · {plural(route.stops.length, "stop")} ·{" "}
+            {plural(bags, "bag")}
             {route.locked && " · Locked"}
           </div>
         </div>
@@ -209,6 +216,21 @@ export function RouteCard({
                 </option>
               ))}
             </select>
+            {route.type === "walk" && (
+              <label
+                onClick={(e) => e.stopPropagation()}
+                title="Walkers with a cart bring it back, so their route ends at the pantry"
+                className="flex items-center gap-1 rounded px-2 py-1.5 text-xs text-zinc-700 hover:bg-zinc-100"
+              >
+                <input
+                  type="checkbox"
+                  checked={route.cart ?? false}
+                  onChange={(e) => onSetCart(e.target.checked)}
+                  className="h-3.5 w-3.5"
+                />
+                Cart
+              </label>
+            )}
             <button
               type="button"
               onClick={(e) => {
@@ -259,8 +281,8 @@ export function RouteCard({
               <span
                 title={
                   stats.minutes === null
-                    ? "Straight-line distance from the pantry through each stop; the street distance shows once directions load"
-                    : `Along the streets from the pantry, ${ROUTE_TYPE_LABEL[route.type].toLowerCase()} directions`
+                    ? `Straight-line distance from the pantry through each stop${returnsToPantry(route) ? " and back" : ""}; the street distance shows once directions load`
+                    : `Along the streets from the pantry${returnsToPantry(route) ? " and back" : ""}, ${ROUTE_TYPE_LABEL[route.type].toLowerCase()} directions`
                 }
                 className="ml-auto text-xs text-zinc-500"
               >
@@ -268,6 +290,16 @@ export function RouteCard({
               </span>
             )}
           </div>
+
+          {route.type === "walk" &&
+            !route.cart &&
+            bags >= CART_SUGGESTED_FROM_BAGS && (
+              <p className="border-t border-zinc-100 px-3 py-2 text-xs text-zinc-600">
+                {plural(bags, "bag")}: offer a cart if one is free. Tick{" "}
+                <span className="font-medium">Cart</span> and the route ends
+                back at the pantry.
+              </p>
+            )}
 
           {directionsTrouble && (
             <div
@@ -381,6 +413,14 @@ export function RouteCard({
                 )}
               </li>
             ))}
+            {returnsToPantry(route) && route.stops.length > 0 && (
+              <li className="flex items-start gap-2 px-3 py-2 text-sm text-zinc-600">
+                <span aria-hidden className="w-4 shrink-0 text-zinc-300">
+                  ↩
+                </span>
+                <span>Back to the pantry with the cart</span>
+              </li>
+            )}
             <li
               className={`px-3 py-2 text-xs text-zinc-400 ${
                 route.stops.length === 0 && dropIndex === 0

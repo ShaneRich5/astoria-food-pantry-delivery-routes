@@ -92,14 +92,20 @@ function orderNearestNeighbor<T extends Coordinates>(
   return ordered;
 }
 
-/** Straight-line miles from `start` through each point in turn. */
-export function tripMiles(start: Coordinates, points: Coordinates[]): number {
+/** Straight-line miles from `start` through each point in turn, then on
+ * to `end` when the trip finishes somewhere (a cart back at the pantry). */
+export function tripMiles(
+  start: Coordinates,
+  points: Coordinates[],
+  end?: Coordinates,
+): number {
   let total = 0;
   let previous = start;
   for (const point of points) {
     total += haversineMiles(previous, point);
     previous = point;
   }
+  if (end && points.length > 0) total += haversineMiles(previous, end);
   return total;
 }
 
@@ -110,17 +116,21 @@ const EXACT_ORDER_MAX_STOPS = 8;
 function bestOrderExhaustive<T extends Coordinates>(
   start: Coordinates,
   points: T[],
+  end?: Coordinates,
 ): T[] {
   let best = points;
-  let bestMiles = tripMiles(start, points);
+  let bestMiles = tripMiles(start, points, end);
   const used = points.map(() => false);
   const path: T[] = [];
 
   function visit(from: Coordinates, miles: number) {
     if (miles >= bestMiles) return;
     if (path.length === points.length) {
-      best = [...path];
-      bestMiles = miles;
+      const total = end ? miles + haversineMiles(from, end) : miles;
+      if (total < bestMiles) {
+        best = [...path];
+        bestMiles = total;
+      }
       return;
     }
     points.forEach((point, i) => {
@@ -138,7 +148,8 @@ function bestOrderExhaustive<T extends Coordinates>(
 }
 
 /**
- * A short order to visit `points` in, setting out from `start`. Small
+ * A short order to visit `points` in, setting out from `start` and, when
+ * given, finishing at `end` (a cart going back to the pantry). Small
  * routes get the shortest order outright; longer ones get nearest neighbor
  * followed by 2-opt — reverse any run of stops that shortens the trip,
  * until none does — which undoes the crossings nearest neighbor leaves.
@@ -146,25 +157,29 @@ function bestOrderExhaustive<T extends Coordinates>(
 export function shortStopOrder<T extends Coordinates>(
   start: Coordinates,
   points: T[],
+  end?: Coordinates,
 ): T[] {
   if (points.length <= EXACT_ORDER_MAX_STOPS) {
-    return bestOrderExhaustive(start, points);
+    return bestOrderExhaustive(start, points, end);
   }
   const order = orderNearestNeighbor(start, points);
-  const at = (i: number): Coordinates => (i === 0 ? start : order[i - 1]);
   const n = order.length;
+  // Position 0 is the start and n + 1 the end; both stay put.
+  const at = (i: number): Coordinates =>
+    i === 0 ? start : i === n + 1 ? end! : order[i - 1];
+  const hasNext = (k: number) => k < n || end !== undefined;
   let improved = true;
   while (improved) {
     improved = false;
-    // Positions 1..n in the trip; 0 is the start, which stays put.
+    // Reverse runs within positions 1..n.
     for (let i = 1; i < n; i++) {
       for (let k = i + 1; k <= n; k++) {
         const before =
           haversineMiles(at(i - 1), at(i)) +
-          (k < n ? haversineMiles(at(k), at(k + 1)) : 0);
+          (hasNext(k) ? haversineMiles(at(k), at(k + 1)) : 0);
         const after =
           haversineMiles(at(i - 1), at(k)) +
-          (k < n ? haversineMiles(at(i), at(k + 1)) : 0);
+          (hasNext(k) ? haversineMiles(at(i), at(k + 1)) : 0);
         if (after < before - 1e-9) {
           const reversed = order.slice(i - 1, k).reverse();
           order.splice(i - 1, k - i + 1, ...reversed);

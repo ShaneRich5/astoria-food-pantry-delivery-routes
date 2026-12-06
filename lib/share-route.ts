@@ -111,6 +111,11 @@ function contactLine(stop: RouteSheetStop): string | null {
   return parts.length ? parts.join(" · ") : null;
 }
 
+/** The last leg for walkers bringing a cart back. */
+export function returnLine(place: { name: string; address: string }): string {
+  return `End: bring the cart back to ${place.name}, ${place.address}`;
+}
+
 /** Plain text for a text message or chat; one block per stop. */
 export function routeSheetToText(
   sheet: RouteSheet,
@@ -121,6 +126,7 @@ export function routeSheetToText(
   const lines = [
     `${s.name} (${summaryLine(s)})`,
     `Start: ${s.start.name}, ${s.start.address}`,
+    ...(s.returnTo ? [returnLine(s.returnTo)] : []),
     snapshotNotice(createdAt),
   ];
   for (const stop of s.stops) {
@@ -220,6 +226,7 @@ li{display:flex;gap:12px;border-top:1px solid #ccc;padding:12px 0}
 <h1>${e(s.name)}</h1>
 <p>${e(summaryLine(s))}</p>
 <p>Start: ${e(s.start.name)}, ${e(s.start.address)}</p>
+${s.returnTo ? `<p><b>${e(returnLine(s.returnTo))}</b></p>` : ""}
 <p class="snap">${e(snapshotNotice(createdAt))}</p>
 <ol>
 ${stops}

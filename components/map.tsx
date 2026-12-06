@@ -32,6 +32,7 @@ import {
   type LatLngTuple,
   type PinStack,
 } from "@/lib/selection";
+import { returnsToPantry } from "@/lib/types";
 import type { Delivery, Pantry, Route, Settings } from "@/lib/types";
 import "leaflet/dist/leaflet.css";
 
@@ -594,6 +595,10 @@ export function Map({
                     number,
                   ],
               ),
+              // Walkers with a cart bring it back.
+              ...(returnsToPantry(route)
+                ? [[pantry.latitude, pantry.longitude] as [number, number]]
+                : []),
             ];
 
             return (

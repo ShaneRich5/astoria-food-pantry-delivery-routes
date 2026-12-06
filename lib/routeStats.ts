@@ -1,5 +1,6 @@
 import { haversineMiles, metersToMiles, type Coordinates } from "./distance";
 import { isGeometryStale } from "./routing/geometryCache";
+import { returnsToPantry } from "./types";
 import type { Route } from "./types";
 
 export interface RouteStats {
@@ -10,7 +11,8 @@ export interface RouteStats {
 }
 
 /**
- * How far a route goes from `start` through its stops: along the streets
+ * How far a route goes from `start` through its stops, and back to `start`
+ * for walkers with a cart (see returnsToPantry): along the streets
  * once its street path has loaded for the current stops, and otherwise in
  * straight lines between them.
  */
@@ -31,6 +33,7 @@ export function routeStats(
     miles += haversineMiles(previous, stop.delivery);
     previous = stop.delivery;
   }
+  if (returnsToPantry(route)) miles += haversineMiles(previous, start);
   return { miles, minutes: null };
 }
 
