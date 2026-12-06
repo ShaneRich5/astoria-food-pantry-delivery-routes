@@ -8,7 +8,6 @@ import {
   MIN_RADIUS_MILES,
   RADIUS_GUIDES,
   RADIUS_STEP_MILES,
-  shownGuides,
   type RadiusGuide,
 } from "@/lib/radiusGuides";
 import type { Settings } from "@/lib/types";
@@ -70,15 +69,15 @@ function RecommendedDistance({
 
 /**
  * The map's distance rings: walking, bicycle and driving circles around the
- * pantry, each shown, hidden and sized on its own. Folded down to a key of
- * the rings on show until someone opens it.
+ * pantry, each shown, hidden and sized on its own. Folded down, it's a key
+ * whose rows switch each ring on and off in one tap; Adjust opens the
+ * sizes.
  */
 export function RadiusGuidesControl({
   settings,
   onChange,
 }: RadiusGuidesControlProps) {
   const [open, setOpen] = useState(false);
-  const shown = shownGuides(settings);
 
   /** A ring that had no distance yet comes on as soon as it gets one. */
   function setMiles(guide: RadiusGuide, miles: number) {
@@ -91,25 +90,60 @@ export function RadiusGuidesControl({
   }
 
   if (!open) {
+    // Rings with a distance can be switched on and off right here, one tap
+    // each; Adjust opens the sizes.
+    const sized = RADIUS_GUIDES.flatMap((guide) => {
+      const miles = settings[guide.milesKey];
+      return miles === undefined ? [] : [{ ...guide, miles }];
+    });
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-expanded={false}
-        className="space-y-1 rounded bg-white/95 px-2 py-1.5 text-left text-xs text-zinc-700 shadow hover:bg-white"
+      <div
+        role="group"
+        aria-label="Distance rings key"
+        className="min-w-44 rounded bg-white/95 pb-1 text-xs text-zinc-700 shadow"
       >
-        <span className="block font-medium">Distance rings</span>
-        {shown.length === 0 ? (
-          <span className="block text-zinc-500">Off</span>
-        ) : (
-          shown.map((guide) => (
-            <span key={guide.id} className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-expanded={false}
+          title="Change ring sizes, or add a driving ring"
+          className="flex w-full items-center justify-between gap-3 rounded-t px-2 pb-1 pt-1.5 text-left hover:bg-zinc-50"
+        >
+          <span className="font-medium">Distance rings</span>
+          <span className="text-zinc-500 underline">Adjust</span>
+        </button>
+        {sized.length === 0 && (
+          <span className="block px-2 pb-0.5 text-zinc-500">Off</span>
+        )}
+        {sized.map((guide) => {
+          const on = settings[guide.showKey];
+          return (
+            <button
+              key={guide.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange({ ...settings, [guide.showKey]: !on })}
+              title={on ? "Tap to hide this ring" : "Tap to show this ring"}
+              className={`flex w-full items-center gap-2 px-2 py-1 text-left hover:bg-zinc-100 ${
+                on ? "" : "text-zinc-400"
+              }`}
+            >
+              <span
+                aria-hidden
+                className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border text-[10px] leading-none ${
+                  on
+                    ? "border-zinc-800 bg-zinc-800 text-white"
+                    : "border-zinc-300 bg-white"
+                }`}
+              >
+                {on ? "✓" : ""}
+              </span>
               <LineSample guide={guide} />
               {guide.label} · {guide.miles} mi
-            </span>
-          ))
-        )}
-      </button>
+            </button>
+          );
+        })}
+      </div>
     );
   }
 

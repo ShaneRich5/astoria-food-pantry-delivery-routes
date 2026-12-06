@@ -66,18 +66,43 @@ test("each ring is shown, hidden and sized on its own", async ({ page }) => {
   await expect(panel.getByLabel("Bicycle distance in miles")).toHaveValue("2");
   await panel.getByLabel("Bicycle distance in miles").fill("1.5");
 
-  // Closing it leaves a key of what's shown.
+  // Closing it leaves a key: each ring with a distance, on or off.
   await panel.getByRole("button", { name: "Done" }).click();
-  const key = page.getByRole("button", { name: /Distance rings/ });
-  await expect(key).toContainText("Bicycle · 1.5 mi");
-  await expect(key).toContainText("Driving · 2.75 mi");
-  await expect(key).not.toContainText("Walking");
+  const key = page.getByRole("group", { name: "Distance rings key" });
+  const toggle = (name: string) =>
+    key.getByRole("button", { name: new RegExp(`^${name}`) });
+  await expect(toggle("Bicycle · 1.5 mi")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(toggle("Driving · 2.75 mi")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(toggle("Walking")).toHaveAttribute("aria-pressed", "false");
 
   // And it's all still there after a reload.
   await page.reload();
   await expect(ring(page, "bike")).toHaveCount(1);
   await expect(ring(page, "drive")).toHaveCount(1);
   await expect(ring(page, "walk")).toHaveCount(0);
+});
+
+test("one tap on the key shows or hides a ring", async ({ page }) => {
+  await page.goto("/");
+  const key = page.getByRole("group", { name: "Distance rings key" });
+  const walking = key.getByRole("button", { name: /^Walking/ });
+  await expect(walking).toHaveAttribute("aria-pressed", "true");
+  await expect(ring(page, "walk")).toHaveCount(1);
+
+  await walking.click();
+  await expect(walking).toHaveAttribute("aria-pressed", "false");
+  await expect(ring(page, "walk")).toHaveCount(0);
+  // The bicycle ring is left as it was.
+  await expect(ring(page, "bike")).toHaveCount(1);
+
+  await walking.click();
+  await expect(ring(page, "walk")).toHaveCount(1);
 });
 
 test("rings never change who is in which group", async ({ page }) => {

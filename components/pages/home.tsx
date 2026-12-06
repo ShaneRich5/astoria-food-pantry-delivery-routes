@@ -1296,7 +1296,8 @@ export function Home() {
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row lg:gap-4 lg:overflow-hidden lg:p-4">
         {/* The map comes first and takes most of the screen. Below desktop
             it has a fixed height: a min-height alone gave the map's
-            height: 100% nothing to resolve against, so it collapsed. */}
+            height: 100% nothing to resolve against, so it collapsed. On
+            desktop the panel sits to its left (see the aside). */}
         <main className="h-[60dvh] min-h-[320px] shrink-0 overflow-hidden rounded-lg border border-zinc-200 lg:h-auto lg:min-h-0 lg:flex-1">
           <Map
             fitKey={deliverySource}
@@ -1345,7 +1346,9 @@ export function Home() {
 
         <aside
           aria-label="Groups and deliveries"
-          className="flex w-full shrink-0 flex-col gap-3 lg:w-96 lg:overflow-y-auto"
+          // On phones it comes after the map; on desktop it's on the left,
+          // where people look first.
+          className="flex w-full shrink-0 flex-col gap-3 lg:order-first lg:w-96 lg:overflow-y-auto"
         >
           <PlanSummary routes={routes} unassigned={unassigned} />
 
