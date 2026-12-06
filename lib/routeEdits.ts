@@ -3,6 +3,7 @@ import { haversineMiles, type Coordinates } from "./distance";
 import { uniqueId } from "./ids";
 import { isAutoRouteName, nextRouteName } from "./routeNames";
 import { normalizeRouteStops, shortStopOrder } from "./routing";
+import { returnsToPantry } from "./types";
 import type { Delivery, Route, RouteStop, RouteType } from "./types";
 
 export const UNASSIGNED_ROUTE_ID = "unassigned";
@@ -42,13 +43,29 @@ export function changeRouteType(
   const name = isAutoRouteName(route.name, route.type)
     ? nextRouteName(others, newType)
     : route.name;
+  // A cart only goes with walkers.
   return routes.map((r) =>
-    r.id === routeId ? { ...r, type: newType, name } : r,
+    r.id === routeId
+      ? { ...r, type: newType, name, cart: newType === "walk" && r.cart }
+      : r,
   );
 }
 
-/** Re-sequences one route's stops into a short trip from `start`; which
- * deliveries are on it doesn't change. */
+/** Gives a walking group one of the pantry's carts, or takes it away.
+ * Who's in it and their order stay as they are. */
+export function setRouteCart(
+  routes: Route[],
+  routeId: string,
+  cart: boolean,
+): Route[] {
+  return routes.map((r) =>
+    r.id === routeId && r.type === "walk" ? { ...r, cart } : r,
+  );
+}
+
+/** Re-sequences one route's stops into a short trip from `start` (and back
+ * to it, for walkers with a cart); which deliveries are on it doesn't
+ * change. */
 export function reorderRouteStops(
   routes: Route[],
   routeId: string,
@@ -59,6 +76,7 @@ export function reorderRouteStops(
     const ordered = shortStopOrder(
       start,
       route.stops.map((s) => s.delivery),
+      returnsToPantry(route) ? start : undefined,
     );
     return {
       ...route,
@@ -137,18 +155,20 @@ function removeStopFromRoute(
 /**
  * The gap in a route (0 is before the first stop, `stops.length` after the
  * last) where visiting `point` adds the least straight-line distance to the
- * trip out from `start` through every stop.
+ * trip out from `start` through every stop, and on to `end` when the trip
+ * finishes there (walkers with a cart, back at the pantry).
  */
 export function cheapestInsertionIndex(
   stops: RouteStop[],
   point: Coordinates,
   start: Coordinates,
+  end?: Coordinates,
 ): number {
   let bestIndex = stops.length;
   let bestCost = Infinity;
   for (let i = 0; i <= stops.length; i++) {
     const previous = i === 0 ? start : stops[i - 1].delivery;
-    const next = stops[i]?.delivery;
+    const next = i < stops.length ? stops[i].delivery : end;
     const cost =
       haversineMiles(previous, point) +
       (next ? haversineMiles(point, next) - haversineMiles(previous, next) : 0);
@@ -199,8 +219,9 @@ export function moveManyDeliveriesToGroup(
     routes: strippedRoutes.map((route) => {
       if (route.id !== toRouteId) return route;
       const stops = [...route.stops];
+      const end = returnsToPantry(route) ? start : undefined;
       for (const delivery of moving) {
-        const index = cheapestInsertionIndex(stops, delivery, start);
+        const index = cheapestInsertionIndex(stops, delivery, start, end);
         stops.splice(index, 0, { delivery, order: 0 });
       }
       return { ...route, stops: normalizeRouteStops(stops) };

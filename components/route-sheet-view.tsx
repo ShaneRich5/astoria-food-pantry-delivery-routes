@@ -45,6 +45,11 @@ export function RouteSheetView({ sheet, dateLabel }: RouteSheetViewProps) {
           <p className="text-sm">
             Start: {sheet.start.name}, {sheet.start.address}
           </p>
+          {sheet.returnTo && (
+            <p className="text-sm font-semibold">
+              End: bring the cart back to {sheet.returnTo.name}
+            </p>
+          )}
         </div>
         {dateLabel && <p className="shrink-0 text-sm">{dateLabel}</p>}
       </header>
@@ -118,6 +123,23 @@ export function RouteSheetView({ sheet, dateLabel }: RouteSheetViewProps) {
               </td>
             </tr>
           ))}
+          {sheet.returnTo && (
+            <tr className="route-sheet-row">
+              <td className={`${CELL} text-center text-base font-bold`}>↩</td>
+              <td className={`${CELL} break-words`} colSpan={3}>
+                <span className="font-semibold">
+                  Back to {sheet.returnTo.name}
+                </span>
+                , {sheet.returnTo.address}: return the cart
+              </td>
+              <td className={CELL}>
+                <span
+                  className="mx-auto block h-5 w-5 border-2 border-black"
+                  aria-hidden
+                />
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
       <p className="route-sheet-row mt-2 text-sm font-semibold">

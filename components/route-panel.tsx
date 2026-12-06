@@ -21,6 +21,8 @@ interface RoutePanelProps {
   onSelectRoute: (routeId: string | null) => void;
   onRenameRoute: (routeId: string, name: string) => void;
   onChangeRouteType: (routeId: string, type: RouteType) => void;
+  /** Gives a walking group a cart, or takes it away. */
+  onSetRouteCart: (routeId: string, cart: boolean) => void;
   onMoveDelivery: (
     payload: DragPayload,
     toRouteId: string,
@@ -50,6 +52,7 @@ export function RoutePanel({
   onSelectRoute,
   onRenameRoute,
   onChangeRouteType,
+  onSetRouteCart,
   onMoveDelivery,
   onReorderStop,
   onAutoOrderRoute,
@@ -114,6 +117,7 @@ export function RoutePanel({
             }
             onRename={(name) => onRenameRoute(route.id, name)}
             onChangeType={(type) => onChangeRouteType(route.id, type)}
+            onSetCart={(cart) => onSetRouteCart(route.id, cart)}
             onDrop={(payload, toIndex) =>
               onMoveDelivery(payload, route.id, toIndex)
             }

@@ -26,11 +26,12 @@ export async function POST(request: Request) {
   if (
     !Array.isArray(points) ||
     points.length < 2 ||
-    points.length > 20 ||
+    // The pantry, up to 19 stops, and the pantry again for a cart's return.
+    points.length > 21 ||
     !points.every(isValidPoint)
   ) {
     return Response.json(
-      { error: "points must be an array of 2-20 { latitude, longitude }" },
+      { error: "points must be an array of 2-21 { latitude, longitude }" },
       { status: 400 },
     );
   }

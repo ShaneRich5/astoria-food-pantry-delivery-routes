@@ -1,9 +1,10 @@
+import { returnsToPantry } from "@/lib/types";
 import type { Pantry, Route, RouteGeometry, RouteType } from "@/lib/types";
 import { stopSignature } from "./geometryCache";
 import type { RoutingProfile } from "./provider";
 
-/** Street directions for each way a group travels. A cart goes where
- * people walk. */
+/** Street directions for each way a group travels. Walkers with a cart
+ * go where people walk. */
 export function routingProfile(type: RouteType): RoutingProfile {
   switch (type) {
     case "bike":
@@ -16,7 +17,8 @@ export function routingProfile(type: RouteType): RoutingProfile {
 }
 
 /** The most stops the directions service takes in one request (plus the
- * pantry); see app/api/route-geometry. Groups can be any size; only their
+ * pantry at the start, and again at the end for walkers with a cart); see
+ * app/api/route-geometry. Groups can be any size; only their
  * street directions stop at this. */
 export const MAX_DIRECTIONS_STOPS = 19;
 
@@ -60,12 +62,17 @@ export async function loadRouteGeometry(
   }
 
   const profile = routingProfile(route.type);
+  const pantryPoint = {
+    latitude: pantry.latitude,
+    longitude: pantry.longitude,
+  };
   const points = [
-    { latitude: pantry.latitude, longitude: pantry.longitude },
+    pantryPoint,
     ...route.stops.map((s) => ({
       latitude: s.delivery.latitude,
       longitude: s.delivery.longitude,
     })),
+    ...(returnsToPantry(route) ? [pantryPoint] : []),
   ];
 
   try {

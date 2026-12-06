@@ -1,4 +1,5 @@
 import { getRouteColor } from "@/lib/colors";
+import { nextRouteName } from "@/lib/routeNames";
 import { DEFAULT_SETTINGS, RADIUS_GUIDES_VERSION } from "@/lib/types";
 import type { Delivery, Route, Settings } from "@/lib/types";
 import type { PlannerState } from "./adapter";
@@ -15,7 +16,10 @@ import type { PlannerState } from "./adapter";
  * - a delivery in the list but on no group and not unassigned (how earlier
  *   versions saved deliveries before routes were generated) joins the
  *   deliveries not in a group;
- * - stop numbers are renumbered 1, 2, 3… in the saved order.
+ * - stop numbers are renumbered 1, 2, 3… in the saved order;
+ * - "Cart" groups, from when a cart was a travel mode of its own, become
+ *   walking groups with a cart, and "Cart 2" becomes the next "Walker N"
+ *   (names someone typed stay as they are).
  *
  * Group membership and stop order are otherwise left exactly as saved:
  * loading a plan never regroups it.
@@ -37,9 +41,42 @@ export function migratePlannerState(raw: PlannerState): PlannerState {
   }
   return {
     ...raw,
-    ...placeEveryDelivery(raw.deliveries, raw.routes, raw.unassigned),
+    ...placeEveryDelivery(
+      raw.deliveries,
+      walkersWithCarts(raw.routes),
+      raw.unassigned,
+    ),
     settings,
   };
+}
+
+/**
+ * Turns "cart" groups into walking groups with a cart (see Route.cart).
+ * Their stops, order, color and lock stay as saved.
+ */
+export function walkersWithCarts(
+  rawRoutes: Route[] | undefined,
+): Route[] | undefined {
+  if (!rawRoutes) return rawRoutes;
+  const routes: Route[] = [];
+  for (const route of rawRoutes) {
+    if ((route.type as string) !== "cart") {
+      routes.push(route);
+      continue;
+    }
+    const autoNamed = /^Cart \d+$/.test(route.name);
+    routes.push({
+      ...route,
+      type: "walk",
+      cart: true,
+      // Stale street directions for a trip that didn't go back.
+      geometry: undefined,
+      name: autoNamed
+        ? nextRouteName([...routes, ...rawRoutes], "walk")
+        : route.name,
+    });
+  }
+  return routes;
 }
 
 /**
