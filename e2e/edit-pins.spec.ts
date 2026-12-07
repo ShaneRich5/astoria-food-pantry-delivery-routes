@@ -104,7 +104,6 @@ test("one tap adds, removes and moves a pin over from another group", async ({
   await banner(page).getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.getByText("Editing Walker 2")).toHaveCount(0);
   await page.getByRole("button", { name: "Select", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Tap pins" }).click();
   await pin(page, "d4").click();
   await expect(
     page.getByRole("region", { name: "Picked deliveries" }),

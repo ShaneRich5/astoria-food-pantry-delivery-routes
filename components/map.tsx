@@ -92,13 +92,6 @@ const TOOL_HELP: Record<SelectionTool, string> = {
     "Tap the map to drop corners. Tap the first corner, or Finish, to pick what's inside.",
 };
 
-const TOOL_LABEL: Record<SelectionTool, string> = {
-  tap: "Tap pins",
-  lasso: "Draw around",
-  box: "Box",
-  shape: "Corners (shape)",
-};
-
 function toolbarButtonClass(active: boolean): string {
   return `min-h-9 rounded-md border border-zinc-200 px-2 py-1.5 text-[11px] font-medium ${
     active
@@ -142,7 +135,6 @@ export function Map({
   toolResetKey,
 }: MapProps) {
   const [tool, setTool] = useState<SelectionTool | null>(null);
-  const [toolMenuOpen, setToolMenuOpen] = useState(false);
   const [shapeCorners, setShapeCorners] = useState<LatLngTuple[]>([]);
 
   // The Select tool goes down when a group is made from picked pins and
@@ -158,7 +150,6 @@ export function Map({
     if (seenResetKey !== toolResetKey || assignRoute !== null) {
       setTool(null);
       setShapeCorners([]);
-      setToolMenuOpen(false);
     }
   }
 
@@ -172,7 +163,6 @@ export function Map({
   function chooseTool(next: SelectionTool | null) {
     setTool(next);
     setShapeCorners([]);
-    setToolMenuOpen(false);
     if (next) {
       onExitAssign();
       onSettingsChange({
@@ -187,7 +177,6 @@ export function Map({
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
-      setToolMenuOpen(false);
       setShapeCorners((corners) => {
         if (corners.length === 0) setTool(null);
         return [];
@@ -304,34 +293,12 @@ export function Map({
         <div className="relative">
           <button
             type="button"
-            onClick={() =>
-              activeTool ? chooseTool(null) : setToolMenuOpen((v) => !v)
-            }
-            aria-expanded={activeTool ? undefined : toolMenuOpen}
+            onClick={() => (activeTool ? chooseTool(null) : chooseTool("tap"))}
             aria-pressed={activeTool !== null}
             className={toolbarButtonClass(activeTool !== null)}
           >
             {activeTool ? "Done selecting" : "Select"}
           </button>
-          {toolMenuOpen && !activeTool && (
-            <div
-              role="menu"
-              aria-label="Ways to select"
-              className="absolute left-0 top-full mt-1 w-40 overflow-hidden rounded bg-white text-xs shadow-lg"
-            >
-              {(Object.keys(TOOL_LABEL) as SelectionTool[]).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => chooseTool(option)}
-                  className="block w-full px-3 py-2 text-left hover:bg-zinc-100"
-                >
-                  {TOOL_LABEL[option]}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
         {(
           [

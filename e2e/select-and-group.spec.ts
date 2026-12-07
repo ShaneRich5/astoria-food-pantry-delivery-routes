@@ -8,8 +8,15 @@ async function tap(pin: ReturnType<Page["locator"]>) {
 }
 
 async function chooseTool(page: Page, name: string) {
-  await page.getByRole("button", { name: "Select", exact: true }).click();
-  await page.getByRole("menuitem", { name }).click();
+  const label =
+    name === "Tap pins"
+      ? "Select"
+      : name === "Draw around"
+        ? "Lasso"
+        : name === "Corners (shape)"
+          ? "Polygon"
+          : name;
+  await page.getByRole("button", { name: label, exact: true }).click();
 }
 
 const pickedBar = (page: Page) =>
