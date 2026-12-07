@@ -133,3 +133,12 @@ Keep the key server-side: never use a `NEXT_PUBLIC_` prefix, commit `.env.local`
 paste the key into chat or a PR. The repository ignores `.env.local`. Street routing
 sends only ordered stop coordinates and a travel profile to HeiGIT, not recipient
 names, phone numbers or notes. Map tiles remain a separate service.
+
+The primary **Print** view (`/print/routes`) includes a read-only map above each
+route's stop list: P marks the pantry and numbered pins match table rows. It
+reuses the planner's OSM browser tiles and saved street geometry, so no Geoapify
+key or additional routing request is needed. Missing/stale geometry is explicitly
+shown as a dashed straight-line guide. Attribution includes a printable copyright
+URL. Wait for the maps before using Print; if tiles fail or time out, the route
+and stop list remain printable with an incomplete-map note. The separate legacy
+landscape **Map sheets** view (`/print`) still uses Geoapify as described above.
