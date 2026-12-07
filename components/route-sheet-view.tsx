@@ -64,14 +64,13 @@ export function RouteSheetView({ sheet, dateLabel, map }: RouteSheetViewProps) {
           <col className="w-[27%]" />
           <col className="w-[27%]" />
           <col />
-          <col className="w-[8%]" />
         </colgroup>
         <thead>
           {/* The header repeats on every printed page, so a loose page
               still says which route it belongs to. */}
           <tr>
             <th
-              colSpan={5}
+              colSpan={4}
               className="border-0 px-0 pb-1 text-left text-xs font-normal"
             >
               {sheet.name} · {sheet.modeLabel}
@@ -82,7 +81,6 @@ export function RouteSheetView({ sheet, dateLabel, map }: RouteSheetViewProps) {
             <th className={CELL}>Address</th>
             <th className={CELL}>Recipient</th>
             <th className={CELL}>Instructions</th>
-            <th className={`${CELL} text-center`}>Done</th>
           </tr>
         </thead>
         <tbody>
@@ -119,12 +117,6 @@ export function RouteSheetView({ sheet, dateLabel, map }: RouteSheetViewProps) {
                   </div>
                 )}
               </td>
-              <td className={CELL}>
-                <span
-                  className="mx-auto block h-5 w-5 border-2 border-black"
-                  aria-hidden
-                />
-              </td>
             </tr>
           ))}
           {sheet.returnTo && (
@@ -135,12 +127,6 @@ export function RouteSheetView({ sheet, dateLabel, map }: RouteSheetViewProps) {
                   Back to {sheet.returnTo.name}
                 </span>
                 , {sheet.returnTo.address}: return the cart
-              </td>
-              <td className={CELL}>
-                <span
-                  className="mx-auto block h-5 w-5 border-2 border-black"
-                  aria-hidden
-                />
               </td>
             </tr>
           )}

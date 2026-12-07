@@ -20,11 +20,12 @@ interface RouteSheetMapProps {
 }
 
 function numberedIcon(label: string, pantry = false) {
+  const size = pantry ? 26 : 20;
   return new DivIcon({
     className: "route-sheet-pin",
-    html: `<span style="display:block;min-width:24px;width:max-content;padding:2px 5px;border:2px solid white;outline:1px solid #111;background:${pantry ? "#172c2a" : "#fff"};color:${pantry ? "#fff" : "#111"};border-radius:${pantry ? "4px" : "14px"};font:700 12px/18px Arial;text-align:center">${label}</span>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
+    html: `<span style="display:block;min-width:${size}px;width:max-content;padding:0 3px;border:2px solid white;outline:1px solid #111;background:${pantry ? "#172c2a" : "#fff"};color:${pantry ? "#fff" : "#111"};border-radius:${pantry ? "4px" : "14px"};font:700 ${pantry ? 12 : 11}px/${size - 4}px Arial;text-align:center">${label}</span>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
   });
 }
 
