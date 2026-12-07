@@ -99,3 +99,37 @@ The optional **Suggest groups** tool retains its stop-count balancing targets
 as planning heuristics (issue #69). They do not validate carrying capacity,
 warn about capacity, or restrict manual groups. Existing manual assignments
 and locked groups remain intact; all suggested groups can be edited.
+
+## Enable street-following directions
+
+Create an OpenRouteService API key in your [HeiGIT account](https://account.heigit.org/).
+The planner calls `https://api.heigit.org/openrouteservice/v2/directions` from
+its server; walking, bicycle and driving profiles use the same key. The
+[official migration notice](https://ask.openrouteservice.org/t/deprecating-api-openrouteservice-org-in-favour-of-api-heigit-org/7912)
+confirms the new service path and that existing API keys work with it.
+
+For the local `http://localhost:3000` preview:
+
+1. Copy `.env.example` to `.env.local` in the repository root (beside `package.json`),
+   or add the variable to an existing `.env.local` without replacing other settings.
+2. Set `ORS_API_KEY=your-key-here` with your actual key.
+3. Restart `npm run dev`, refresh the planner and use **Try again** on any group
+   whose earlier directions request failed.
+
+For the hosted Vercel site:
+
+1. Open the **astoria-food-pantry-delivery-routes** project's **Settings → Environment Variables**.
+2. Add `ORS_API_KEY` with the key as its value and select **Preview** for PR previews.
+   Select **Production** as well when preparing the live site to use it.
+3. Redeploy the relevant environment. Saving a variable does not update an existing
+   deployment. Refresh the planner and retry any failed group directions.
+
+A key set in Vercel does not automatically reach `npm run dev` on your computer;
+local settings and hosted settings are separate. Vercel's Development environment
+can be pulled with its CLI, but this local preview reads `.env.local` directly.
+See [Vercel's environment variable guide](https://vercel.com/docs/environment-variables/managing-environment-variables).
+
+Keep the key server-side: never use a `NEXT_PUBLIC_` prefix, commit `.env.local`, or
+paste the key into chat or a PR. The repository ignores `.env.local`. Street routing
+sends only ordered stop coordinates and a travel profile to HeiGIT, not recipient
+names, phone numbers or notes. Map tiles remain a separate service.

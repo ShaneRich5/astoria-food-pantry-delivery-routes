@@ -5,7 +5,7 @@ import type {
   RoutingProvider,
 } from "@/lib/routing/provider";
 
-const ORS_BASE_URL = "https://api.openrouteservice.org/v2/directions";
+const ORS_BASE_URL = "https://api.heigit.org/openrouteservice/v2/directions";
 
 interface OrsGeoJsonResponse {
   features: {
