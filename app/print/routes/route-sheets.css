@@ -52,3 +52,14 @@
     break-after: avoid;
   }
 }
+
+/* Keep the map and attribution intact on one page. Tiles use the exact same
+   content width in preview and print, so browser printing needs no map resize. */
+.route-sheet-map {
+  break-inside: avoid;
+}
+
+.route-sheet-map .leaflet-container {
+  background: #f4f6f3;
+  z-index: 0;
+}

@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import { CONTACT_LABELS, type RouteSheet } from "@/lib/route-sheet";
 
 interface RouteSheetViewProps {
   sheet: RouteSheet;
   /** Shown in the header, e.g. "Printed Nov 29, 2026". */
   dateLabel?: string;
+  map?: ReactNode;
 }
 
 const CELL = "border border-zinc-500 px-2 py-1.5 align-top";
@@ -17,7 +19,7 @@ function plural(count: number, word: string): string {
  * group's name, mode and totals, then one table row per stop in order.
  * Long routes flow onto more pages; the table header repeats on each.
  */
-export function RouteSheetView({ sheet, dateLabel }: RouteSheetViewProps) {
+export function RouteSheetView({ sheet, dateLabel, map }: RouteSheetViewProps) {
   return (
     <section
       className="route-sheet"
@@ -53,6 +55,8 @@ export function RouteSheetView({ sheet, dateLabel }: RouteSheetViewProps) {
         </div>
         {dateLabel && <p className="shrink-0 text-sm">{dateLabel}</p>}
       </header>
+
+      {map}
 
       <table className="w-full table-fixed border-collapse text-left text-sm leading-snug">
         <colgroup>

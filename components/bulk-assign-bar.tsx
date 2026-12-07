@@ -60,7 +60,7 @@ export function BulkAssignBar({
   return (
     <section
       aria-label="Picked deliveries"
-      className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-lg bg-zinc-900 px-3 py-2 text-sm text-white shadow-lg"
+      className="pointer-events-auto flex flex-wrap items-center gap-2 border-b border-zinc-200 bg-white px-3 py-3 text-sm text-zinc-800"
     >
       <span className="font-medium">
         {plural(count, "delivery", "deliveries")} picked · {plural(bags, "bag")}
@@ -68,16 +68,17 @@ export function BulkAssignBar({
       <button
         type="button"
         onClick={() => onMove({ kind: "new" })}
-        className="rounded bg-white px-3 py-1 font-medium text-zinc-900 hover:bg-zinc-200"
+        disabled={count === 0}
+        className="rounded-md bg-teal-800 px-3 py-2 text-xs font-medium text-white hover:bg-teal-900 disabled:opacity-40"
       >
-        Create group
+        New group
       </button>
       <span className="flex min-w-0 items-center gap-1">
         <select
           value={value}
           onChange={(e) => setTarget(e.target.value)}
           aria-label="Group to move them to"
-          className="min-w-0 max-w-40 rounded bg-white px-2 py-1 text-sm text-zinc-900"
+          className="min-w-0 max-w-40 rounded-md border border-zinc-200 bg-white px-2 py-2 text-xs text-zinc-900"
         >
           {routes.map((r) => (
             <option key={r.id} value={r.id}>
@@ -88,8 +89,9 @@ export function BulkAssignBar({
         </select>
         <button
           type="button"
+          disabled={count === 0}
           onClick={() => onMove({ kind: "existing", routeId: value })}
-          className="rounded border border-white/40 px-3 py-1 font-medium hover:bg-white/10"
+          className="rounded-md border border-zinc-200 px-3 py-2 text-xs font-medium hover:bg-zinc-50 disabled:opacity-40"
         >
           Move
         </button>
@@ -97,7 +99,8 @@ export function BulkAssignBar({
       <button
         type="button"
         onClick={onClear}
-        className="ml-auto text-zinc-300 hover:text-white"
+        disabled={count === 0}
+        className="ml-auto rounded-md border border-zinc-200 px-3 py-2 text-xs text-zinc-600 hover:bg-zinc-50 disabled:opacity-40"
       >
         Clear
       </button>

@@ -8,8 +8,15 @@ async function tap(pin: ReturnType<Page["locator"]>) {
 }
 
 async function chooseTool(page: Page, name: string) {
-  await page.getByRole("button", { name: "Select", exact: true }).click();
-  await page.getByRole("menuitem", { name }).click();
+  const label =
+    name === "Tap pins"
+      ? "Select"
+      : name === "Draw around"
+        ? "Lasso"
+        : name === "Corners (shape)"
+          ? "Polygon"
+          : name;
+  await page.getByRole("button", { name: label, exact: true }).click();
 }
 
 const pickedBar = (page: Page) =>
@@ -77,12 +84,12 @@ test("tap pins to pick and un-pick them, then clear", async ({ page }) => {
   await expect(pickedBar(page)).toContainText("1 delivery picked");
 
   await pickedBar(page).getByRole("button", { name: "Clear" }).click();
-  await expect(pickedBar(page)).toHaveCount(0);
+  await expect(pickedBar(page)).toContainText("0 deliveries picked");
 
   await tap(pins.nth(2));
   await expect(pickedBar(page)).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(pickedBar(page)).toHaveCount(0);
+  await expect(pickedBar(page)).toContainText("0 deliveries picked");
   // Escape also put the tool down.
   await expect(
     page.getByRole("button", { name: "Select", exact: true }),
@@ -103,7 +110,7 @@ test("draw around deliveries and make a named car group of them", async ({
   );
   expect(picked).toBeGreaterThan(1);
 
-  await pickedBar(page).getByRole("button", { name: "Create group" }).click();
+  await pickedBar(page).getByRole("button", { name: "New group" }).click();
   const dialog = page.getByRole("dialog", { name: "Create group" });
   await dialog.getByText("Car", { exact: true }).click();
   await expect(dialog.getByLabel("Name")).toHaveValue("Driver 1");
@@ -119,7 +126,7 @@ test("draw around deliveries and make a named car group of them", async ({
   await expect(page.getByTestId("unassigned-count")).toHaveText(
     `${total - picked}`,
   );
-  await expect(pickedBar(page)).toHaveCount(0);
+  await expect(pickedBar(page)).toContainText("0 deliveries picked");
 
   // Making the group put the Select tool down.
   await expect(
@@ -186,7 +193,7 @@ test("moving picked deliveries takes them out of their old group, and deleting a
   });
   await tap(pins.nth(0));
   await tap(pins.nth(1));
-  await pickedBar(page).getByRole("button", { name: "Create group" }).click();
+  await pickedBar(page).getByRole("button", { name: "New group" }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Create group" })
@@ -196,7 +203,7 @@ test("moving picked deliveries takes them out of their old group, and deleting a
   await chooseTool(page, "Tap pins");
   await tap(pins.nth(1));
   await tap(pins.nth(2));
-  await pickedBar(page).getByRole("button", { name: "Create group" }).click();
+  await pickedBar(page).getByRole("button", { name: "New group" }).click();
   await page.getByRole("dialog").getByText("Bicycle", { exact: true }).click();
   await page
     .getByRole("dialog")

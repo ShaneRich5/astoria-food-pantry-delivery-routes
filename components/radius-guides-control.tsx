@@ -8,7 +8,6 @@ import {
   MIN_RADIUS_MILES,
   RADIUS_GUIDES,
   RADIUS_STEP_MILES,
-  shownGuides,
   type RadiusGuide,
 } from "@/lib/radiusGuides";
 import type { Settings } from "@/lib/types";
@@ -78,7 +77,6 @@ export function RadiusGuidesControl({
   onChange,
 }: RadiusGuidesControlProps) {
   const [open, setOpen] = useState(false);
-  const shown = shownGuides(settings);
 
   /** A ring that had no distance yet comes on as soon as it gets one. */
   function setMiles(guide: RadiusGuide, miles: number) {
@@ -90,127 +88,176 @@ export function RadiusGuidesControl({
     });
   }
 
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-expanded={false}
-        className="space-y-1 rounded bg-white/95 px-2 py-1.5 text-left text-xs text-zinc-700 shadow hover:bg-white"
-      >
-        <span className="block font-medium">Distance rings</span>
-        {shown.length === 0 ? (
-          <span className="block text-zinc-500">Off</span>
-        ) : (
-          shown.map((guide) => (
-            <span key={guide.id} className="flex items-center gap-2">
-              <LineSample guide={guide} />
-              {guide.label} · {guide.miles} mi
-            </span>
-          ))
-        )}
-      </button>
-    );
-  }
-
-  return (
-    <section
-      aria-label="Distance rings"
-      className="w-64 rounded bg-white px-3 py-2 text-xs text-zinc-700 shadow-lg"
-    >
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Distance rings</h2>
+  const compact = (
+    <section aria-label="Travel radius overlays" className="bg-white px-3 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">Travel radius overlays</h2>
         <button
           type="button"
-          onClick={() => setOpen(false)}
-          aria-expanded
-          className="rounded bg-zinc-900 px-2 py-1 font-medium text-white"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          className="rounded border border-zinc-200 px-2 py-1 text-xs text-zinc-600"
         >
-          Done
+          Distance rings
         </button>
       </div>
-      <p className="mt-1 text-zinc-500">
-        Circles around the pantry, measured in a straight line. They&apos;re
-        only a guide: they don&apos;t change any group.
+      <p className="mt-1 text-xs text-zinc-500">
+        Guides only · straight-line distance from pantry
       </p>
-      <ul className="mt-2 space-y-2">
+      <div className="mt-2 space-y-2">
         {RADIUS_GUIDES.map((guide) => {
           const miles = settings[guide.milesKey];
-          const shownNow = settings[guide.showKey];
           return (
-            <li key={guide.id} className="space-y-1">
-              <label className="flex cursor-pointer items-center gap-2">
+            <div
+              key={guide.id}
+              className="grid grid-cols-[76px_minmax(0,1fr)_48px] items-center gap-2 text-xs"
+            >
+              <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={shownNow && miles !== undefined}
-                  disabled={miles === undefined}
-                  title={
-                    miles === undefined ? "Enter a distance first" : undefined
-                  }
+                  aria-label={guide.label + " overlay"}
+                  checked={settings[guide.showKey] && miles !== undefined}
                   onChange={(e) =>
-                    onChange({ ...settings, [guide.showKey]: e.target.checked })
+                    onChange({
+                      ...settings,
+                      [guide.showKey]: e.target.checked,
+                      ...(miles === undefined
+                        ? { [guide.milesKey]: FIRST_RADIUS_MILES }
+                        : {}),
+                    })
                   }
-                  className="h-4 w-4"
                 />
-                <LineSample guide={guide} />
-                <span className="font-medium">
-                  Show {guide.label.toLowerCase()} ring
-                </span>
+                {guide.id === "walk"
+                  ? "Walk"
+                  : guide.id === "bike"
+                    ? "Bike"
+                    : "Drive"}
               </label>
-              <div className="flex items-center gap-1 pl-6">
-                <button
-                  type="button"
-                  onClick={() =>
-                    miles !== undefined &&
-                    setMiles(guide, miles - RADIUS_STEP_MILES)
-                  }
-                  disabled={miles === undefined || miles <= MIN_RADIUS_MILES}
-                  aria-label={`Smaller ${guide.label.toLowerCase()} ring`}
-                  className="h-7 w-7 rounded border border-zinc-300 font-semibold hover:bg-zinc-50 disabled:opacity-40"
-                >
-                  −
-                </button>
-                <input
-                  type="number"
-                  min={MIN_RADIUS_MILES}
-                  max={MAX_RADIUS_MILES}
-                  step={RADIUS_STEP_MILES}
-                  value={miles ?? ""}
-                  placeholder="–"
-                  onChange={(e) => {
-                    const value = parseFloat(e.target.value);
-                    if (Number.isFinite(value)) setMiles(guide, value);
-                  }}
-                  aria-label={`${guide.label} distance in miles`}
-                  className="h-7 w-16 rounded border border-zinc-300 px-1 text-center"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setMiles(
-                      guide,
-                      miles === undefined
-                        ? FIRST_RADIUS_MILES
-                        : miles + RADIUS_STEP_MILES,
-                    )
-                  }
-                  disabled={miles !== undefined && miles >= MAX_RADIUS_MILES}
-                  aria-label={`Bigger ${guide.label.toLowerCase()} ring`}
-                  className="h-7 w-7 rounded border border-zinc-300 font-semibold hover:bg-zinc-50 disabled:opacity-40"
-                >
-                  +
-                </button>
-                <span className="text-zinc-500">miles</span>
-              </div>
-              <RecommendedDistance
-                guide={guide}
-                miles={miles}
-                onUse={(value) => setMiles(guide, value)}
+              <input
+                type="range"
+                min={MIN_RADIUS_MILES}
+                max={Math.max(5, miles ?? 5)}
+                step={0.05}
+                aria-label={guide.label + " radius slider"}
+                value={miles ?? FIRST_RADIUS_MILES}
+                onChange={(e) => setMiles(guide, Number(e.target.value))}
+                className="w-full accent-teal-800"
               />
-            </li>
+              <span className="text-right tabular-nums">
+                {miles === undefined ? "Off" : miles + " mi"}
+              </span>
+            </div>
           );
         })}
-      </ul>
+      </div>
     </section>
+  );
+  if (!open) return compact;
+
+  return (
+    <>
+      {compact}
+      <section
+        aria-label="Distance rings"
+        className="border-t border-zinc-200 bg-zinc-50 px-3 py-3 text-xs text-zinc-700"
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold">Distance rings</h2>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-expanded
+            className="rounded bg-teal-700 px-2 py-1 font-medium text-white"
+          >
+            Done
+          </button>
+        </div>
+        <p className="mt-1 text-zinc-500">
+          Circles around the pantry, measured in a straight line. They&apos;re
+          only a guide: they don&apos;t change any group.
+        </p>
+        <ul className="mt-2 space-y-2">
+          {RADIUS_GUIDES.map((guide) => {
+            const miles = settings[guide.milesKey];
+            const shownNow = settings[guide.showKey];
+            return (
+              <li key={guide.id} className="space-y-1">
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={shownNow && miles !== undefined}
+                    disabled={miles === undefined}
+                    title={
+                      miles === undefined ? "Enter a distance first" : undefined
+                    }
+                    onChange={(e) =>
+                      onChange({
+                        ...settings,
+                        [guide.showKey]: e.target.checked,
+                      })
+                    }
+                    className="h-4 w-4"
+                  />
+                  <LineSample guide={guide} />
+                  <span className="font-medium">
+                    Show {guide.label.toLowerCase()} ring
+                  </span>
+                </label>
+                <div className="flex items-center gap-1 pl-6">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      miles !== undefined &&
+                      setMiles(guide, miles - RADIUS_STEP_MILES)
+                    }
+                    disabled={miles === undefined || miles <= MIN_RADIUS_MILES}
+                    aria-label={`Smaller ${guide.label.toLowerCase()} ring`}
+                    className="h-7 w-7 rounded border border-zinc-300 font-semibold hover:bg-zinc-50 disabled:opacity-40"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    min={MIN_RADIUS_MILES}
+                    max={MAX_RADIUS_MILES}
+                    step={RADIUS_STEP_MILES}
+                    value={miles ?? ""}
+                    placeholder="–"
+                    onChange={(e) => {
+                      const value = parseFloat(e.target.value);
+                      if (Number.isFinite(value)) setMiles(guide, value);
+                    }}
+                    aria-label={`${guide.label} distance in miles`}
+                    className="h-7 w-16 rounded border border-zinc-300 px-1 text-center"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMiles(
+                        guide,
+                        miles === undefined
+                          ? FIRST_RADIUS_MILES
+                          : miles + RADIUS_STEP_MILES,
+                      )
+                    }
+                    disabled={miles !== undefined && miles >= MAX_RADIUS_MILES}
+                    aria-label={`Bigger ${guide.label.toLowerCase()} ring`}
+                    className="h-7 w-7 rounded border border-zinc-300 font-semibold hover:bg-zinc-50 disabled:opacity-40"
+                  >
+                    +
+                  </button>
+                  <span className="text-zinc-500">miles</span>
+                </div>
+                <RecommendedDistance
+                  guide={guide}
+                  miles={miles}
+                  onUse={(value) => setMiles(guide, value)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </>
   );
 }

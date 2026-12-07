@@ -56,23 +56,23 @@ export function UnassignedPanel({
   return (
     <section
       {...listProps}
-      className="rounded-lg border border-amber-200 bg-amber-50"
+      className="rounded-lg border border-zinc-200 bg-white"
     >
-      <div className="border-b border-amber-200 px-3 py-2">
-        <h2 className="text-sm font-semibold text-amber-900">
+      <div className="border-b border-zinc-200 px-3 py-2">
+        <h2 className="text-sm font-semibold text-zinc-800">
           Not in a group ({deliveries.length})
         </h2>
-        <p className="mt-0.5 text-xs text-amber-800">
+        <p className="mt-0.5 text-xs text-zinc-600">
           Tick deliveries to move them together, or drag one onto a group.
         </p>
       </div>
 
       {deliveries.length === 0 ? (
-        <div className="px-3 py-4 text-center text-xs text-amber-700">
+        <div className="px-3 py-4 text-center text-xs text-zinc-600">
           Everyone is in a group. Drag a delivery here to take it out.
         </div>
       ) : (
-        <ul className="divide-y divide-amber-100">
+        <ul className="max-h-64 overflow-y-auto divide-y divide-zinc-100">
           {deliveries.map((delivery, index) => (
             <li
               key={delivery.id}
@@ -101,18 +101,18 @@ export function UnassignedPanel({
                 <div className="font-medium">
                   {delivery.recipientName || "Unnamed recipient"}
                 </div>
-                <div className="truncate text-xs text-amber-800">
+                <div className="truncate text-xs text-zinc-600">
                   {delivery.address || "No address"}
                 </div>
                 {delivery.pantryRoute && (
-                  <div className="text-xs text-amber-700">
+                  <div className="text-xs text-zinc-600">
                     Sheet: {delivery.pantryRoute}
                   </div>
                 )}
               </div>
             </li>
           ))}
-          <li className="px-3 py-2 text-xs text-amber-700">
+          <li className="px-3 py-2 text-xs text-zinc-600">
             Drag a delivery here to take it out of its group
           </li>
         </ul>

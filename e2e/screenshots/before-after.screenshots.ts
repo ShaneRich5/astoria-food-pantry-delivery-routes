@@ -218,7 +218,6 @@ test("after: this branch", async ({ context, page }, info) => {
 
   // 3. Select: "Select" → "Tap pins", then tap four pins.
   await page.getByRole("button", { name: "Select", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Tap pins" }).click();
   for (const delivery of NORTH) await pin(delivery.id).dispatchEvent("click");
   const picked = page.getByRole("region", { name: "Picked deliveries" });
   await expect(picked).toContainText("4 deliveries picked");

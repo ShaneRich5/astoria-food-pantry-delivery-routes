@@ -1201,17 +1201,15 @@ export function Home() {
   }
 
   return (
-    // Never taller than the screen on desktop, so the side panel scrolls
-    // inside it and the map fills only what's visible. A max-height, not a
-    // height: as a flex: 1 item this div's flex-basis would override
-    // `height`.
-    <div className="flex min-h-0 flex-1 flex-col lg:max-h-dvh">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4 py-2 lg:px-6">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4 py-3 lg:px-6">
         <div>
-          <h1 className="text-base font-semibold lg:text-lg">
-            Astoria Food Pantry
+          <h1 className="text-base font-semibold tracking-tight text-teal-900 lg:text-lg">
+            Delivery workspace
           </h1>
-          <p className="text-xs text-zinc-500 lg:text-sm">Delivery groups</p>
+          <p className="text-xs text-zinc-500 lg:text-sm">
+            Astoria Food Pantry · delivery planning
+          </p>
         </div>
         <nav
           aria-label="Plan actions"
@@ -1312,11 +1310,12 @@ export function Home() {
         />
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row lg:gap-4 lg:overflow-hidden lg:p-4">
-        {/* The map comes first and takes most of the screen. Below desktop
-            it has a fixed height: a min-height alone gave the map's
-            height: 100% nothing to resolve against, so it collapsed. */}
-        <main className="h-[60dvh] min-h-[320px] shrink-0 overflow-hidden rounded-lg border border-zinc-200 lg:h-auto lg:min-h-0 lg:flex-1">
+      <div className="px-3 py-3 lg:px-5">
+        <PlanSummary routes={routes} unassigned={unassigned} />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col items-stretch gap-3 px-3 pb-4 min-[680px]:flex-row lg:px-5">
+        {/* Map tools, selection and radius guides form one workspace panel. */}
+        <main className="min-w-0 overflow-hidden rounded-lg border border-zinc-200 min-[680px]:flex-1 self-start w-full">
           <Map
             fitKey={deliverySource}
             toolResetKey={toolResetKey}
@@ -1338,15 +1337,13 @@ export function Home() {
             onUndo={handleUndo}
             canUndo={history.canUndo}
             selectionBar={
-              selectedIds.size > 0 ? (
-                <BulkAssignBar
-                  count={selectedIds.size}
-                  bags={pickedBags}
-                  routes={routes}
-                  onMove={handleBulkMove}
-                  onClear={() => setSelectedIds(new Set())}
-                />
-              ) : null
+              <BulkAssignBar
+                count={selectedIds.size}
+                bags={pickedBags}
+                routes={routes}
+                onMove={handleBulkMove}
+                onClear={() => setSelectedIds(new Set())}
+              />
             }
             onRouteClick={(routeId) =>
               setSelectedRouteId((current) =>
@@ -1364,23 +1361,25 @@ export function Home() {
 
         <aside
           aria-label="Groups and deliveries"
-          className="flex w-full shrink-0 flex-col gap-3 lg:w-96 lg:overflow-y-auto"
+          className="flex w-full shrink-0 flex-col gap-3 rounded-lg border border-zinc-200 bg-white p-3 min-[680px]:w-56 min-[680px]:max-h-[calc(100dvh-180px)] min-[680px]:overflow-y-auto xl:w-80"
         >
-          <PlanSummary routes={routes} unassigned={unassigned} />
+          <h2 className="border-b border-zinc-200 pb-3 text-sm font-semibold">
+            Delivery groups
+          </h2>
 
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               onClick={handleAddDelivery}
               title="Type in an address, or tap Add on map to place a pin"
-              className="rounded bg-zinc-900 px-3 py-2.5 text-sm font-medium text-white hover:bg-zinc-800"
+              className="rounded-lg border border-teal-200 bg-teal-100 px-3 py-2.5 text-sm font-semibold text-teal-950 hover:bg-teal-200"
             >
               Add delivery
             </button>
             <button
               type="button"
               onClick={() => handleCreateGroup()}
-              className="rounded bg-zinc-900 px-3 py-2.5 text-sm font-medium text-white hover:bg-zinc-800"
+              className="rounded-lg border border-teal-200 bg-teal-100 px-3 py-2.5 text-sm font-semibold text-teal-950 hover:bg-teal-200"
             >
               {selectedIds.size > 0
                 ? `Create group (${selectedIds.size})`
@@ -1390,7 +1389,7 @@ export function Home() {
               type="button"
               onClick={() => quickImportInput.current?.click()}
               title="Add deliveries from a CSV file"
-              className="rounded border border-zinc-900 px-3 py-2.5 text-sm font-medium text-zinc-900 hover:bg-zinc-100"
+              className="rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
             >
               Import
             </button>

@@ -69,9 +69,15 @@ test("each ring is shown, hidden and sized on its own", async ({ page }) => {
   // Closing it leaves a key of what's shown.
   await panel.getByRole("button", { name: "Done" }).click();
   const key = page.getByRole("button", { name: /Distance rings/ });
-  await expect(key).toContainText("Bicycle · 1.5 mi");
-  await expect(key).toContainText("Driving · 2.75 mi");
-  await expect(key).not.toContainText("Walking");
+  await expect(key).toHaveAttribute("aria-expanded", "false");
+  const overlays = page.getByRole("region", { name: "Travel radius overlays" });
+  await expect(
+    overlays.getByRole("slider", { name: "Bicycle radius slider" }),
+  ).toHaveValue("1.5");
+  await expect(overlays).toContainText("2.75 mi");
+  await expect(
+    overlays.getByRole("checkbox", { name: "Walking overlay" }),
+  ).not.toBeChecked();
 
   // And it's all still there after a reload.
   await page.reload();

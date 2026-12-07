@@ -1,13 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { RouteSheetView } from "@/components/route-sheet-view";
 import { buildRouteSheets } from "@/lib/route-sheet";
+import { stopSignature } from "@/lib/routing/geometryCache";
 import { getStorageAdapter } from "@/lib/storage";
 import { PANTRY } from "@/lib/types";
 import type { Route } from "@/lib/types";
+
+const RouteSheetMap = dynamic(
+  () => import("@/components/route-sheet-map").then((m) => m.RouteSheetMap),
+  { ssr: false },
+);
 
 /** Query parameter holding the one route to print; only ever a route id. */
 export const ROUTE_PARAM = "route";
@@ -23,6 +30,14 @@ export function PrintRoutes() {
   const routeId = useSearchParams().get(ROUTE_PARAM);
   const [routes, setRoutes] = useState<Route[] | null>(null);
   const [dateLabel, setDateLabel] = useState("");
+  const [readyMaps, setReadyMaps] = useState<Record<string, boolean>>({});
+  const mapReady = useCallback(
+    (id: string) =>
+      setReadyMaps((previous) =>
+        previous[id] ? previous : { ...previous, [id]: true },
+      ),
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -55,6 +70,11 @@ export function PrintRoutes() {
   const sheets = routeId
     ? allSheets.filter((s) => s.id === routeId)
     : allSheets;
+
+  const pendingMaps = sheets.filter((s) => {
+    const route = routes?.find((r) => r.id === s.id);
+    return !route || !readyMaps[`${route.id}:${stopSignature(route)}`];
+  }).length;
 
   function selectRoute(id: string) {
     const params = new URLSearchParams();
@@ -128,10 +148,10 @@ export function PrintRoutes() {
           <button
             type="button"
             onClick={() => window.print()}
-            disabled={sheets.length === 0}
+            disabled={sheets.length === 0 || pendingMaps > 0}
             className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
           >
-            Print
+            {pendingMaps > 0 ? "Loading maps…" : "Print"}
           </button>
         </div>
       </header>
@@ -154,6 +174,14 @@ export function PrintRoutes() {
               key={sheet.id}
               sheet={sheet}
               dateLabel={dateLabel}
+              map={
+                <RouteSheetMap
+                  key={stopSignature(routes.find((r) => r.id === sheet.id)!)}
+                  route={routes.find((r) => r.id === sheet.id)!}
+                  pantry={PANTRY}
+                  onReady={mapReady}
+                />
+              }
             />
           ))}
         </div>

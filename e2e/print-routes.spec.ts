@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures/test";
 import { suggestGroups } from "./helpers";
 import { buildRouteSheet, buildRouteSheets } from "../lib/route-sheet";
+import { stopSignature } from "../lib/routing/geometryCache";
 import { PANTRY } from "../lib/types";
 import {
   fakeDelivery,
@@ -103,6 +104,12 @@ test("print hides controls and prints one Letter page per small group", async ({
   await page.goto("/print/routes");
   await expect(page.locator(".route-sheet")).toHaveCount(3);
 
+  await expect(page.locator(".route-sheet-map")).toHaveCount(
+    await page.locator(".route-sheet").count(),
+  );
+  await expect(
+    page.getByRole("button", { name: "Print", exact: true }),
+  ).toBeEnabled();
   await page.emulateMedia({ media: "print" });
   await expect(page.getByRole("button", { name: "Print" })).toBeHidden();
   await expect(page.getByLabel("Routes")).toBeHidden();
@@ -122,6 +129,12 @@ test("a long group flows onto more pages without splitting rows", async ({
   await page.goto("/print/routes");
   await expect(page.locator(".route-sheet tbody tr")).toHaveCount(45);
 
+  await expect(page.locator(".route-sheet-map")).toHaveCount(
+    await page.locator(".route-sheet").count(),
+  );
+  await expect(
+    page.getByRole("button", { name: "Print", exact: true }),
+  ).toBeEnabled();
   await page.emulateMedia({ media: "print" });
   // Every row is fully laid out (nothing clipped by a fixed height).
   const clipped = await page.$$eval(
@@ -141,4 +154,60 @@ test("the planner's Print button opens the route sheets", async ({ page }) => {
   await page.getByRole("link", { name: "Print", exact: true }).click();
   await expect(page).toHaveURL(/\/print\/routes$/);
   await expect(page.locator(".route-sheet").first()).toBeVisible();
+});
+
+test("each printed route includes its own numbered map and attribution", async ({
+  page,
+}) => {
+  const plan = structuredClone(THREE_GROUPS);
+  const route = plan.routes[0];
+  route.geometry = {
+    path: [
+      [PANTRY.latitude, PANTRY.longitude],
+      [40.767, -73.916],
+      [40.768, -73.917],
+    ],
+    distanceMeters: 1000,
+    durationSeconds: 600,
+    stopIdsSignature: stopSignature(route),
+  };
+  await seedPlan(page, plan);
+  await page.goto("/print/routes");
+  await expect(
+    page.getByRole("button", { name: "Print", exact: true }),
+  ).toBeEnabled();
+  const maps = page.locator(".route-sheet-map");
+  await expect(maps).toHaveCount(3);
+  await expect(maps.first()).toHaveAttribute("data-path-kind", "street");
+  await expect(maps.nth(1)).toHaveAttribute("data-path-kind", "straight-line");
+  await expect(maps.first().locator(".route-sheet-pin")).toHaveText([
+    "1",
+    "2",
+    "3",
+    "P",
+  ]);
+  await expect(maps.first()).toContainText("openstreetmap.org/copyright");
+  await page.getByLabel("Routes").selectOption({ label: "Walker B (2)" });
+  await expect(maps).toHaveCount(1);
+  await expect(maps.first()).toHaveAccessibleName("Route map for Walker B");
+  await expect(maps.first().locator(".route-sheet-pin")).toHaveText([
+    "1",
+    "2",
+    "P",
+  ]);
+});
+
+test("failed map tiles keep the delivery list printable and explain the missing map", async ({
+  page,
+}) => {
+  await page.route(/tile\.openstreetmap\.org/, (route) => route.abort());
+  await seedPlan(page, THREE_GROUPS);
+  await page.goto("/print/routes?route=walk-a");
+  await expect(
+    page.getByRole("button", { name: "Print", exact: true }),
+  ).toBeEnabled();
+  await expect(page.locator(".route-sheet-map")).toContainText(
+    "Base map incomplete",
+  );
+  await expect(page.locator(".route-sheet tbody tr")).toHaveCount(3);
 });
