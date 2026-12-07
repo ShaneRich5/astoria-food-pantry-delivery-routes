@@ -65,3 +65,37 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Interactive basemap and privacy
+
+The planner uses standard color OpenStreetMap tiles at
+`https://tile.openstreetmap.org/{z}/{x}/{y}.png`, without a grayscale filter,
+API key, subscription or new map provider. Policy and licensing were checked
+on December 7, 2026:
+
+- [Tile usage policy](https://operations.osmfoundation.org/policies/tiles/):
+  donation-funded, best-effort service with no SLA; access may be blocked for
+  excessive traffic. Suitable only while this small interactive planner stays
+  within that policy, not an unlimited free hosting commitment.
+- [Copyright and license](https://www.openstreetmap.org/copyright): map data is
+  ODbL. Visible linked OpenStreetMap contributors attribution remains on the map.
+- Browser requests retain the browser User-Agent, origin-only cross-origin
+  Referer and normal HTTP caching. Tiles load after panning settles, with no
+  extra off-screen buffer and no zoom requests beyond the native level 19.
+  Do not add bulk downloads, offline tile storage, prefetch, cache bypasses or
+  automated pan/zoom against public tile servers. Automated tests stub tiles.
+- Tile URLs contain only zoom and tile coordinates, never names, phone numbers,
+  instructions or delivery IDs. OSM still receives the viewer's IP, browser
+  metadata, application origin and viewed geographic area. Pins and delivery
+  records are drawn locally and are not sent to the tile server. This is not
+  a claim that all app features are offline: existing opt-in sharing, address
+  lookup, street directions and static map printing retain their own data flows.
+  If disclosing the viewed area is unacceptable, use an approved self-hosted
+  basemap instead. Review hosting if traffic grows.
+- This changes only the interactive basemap. Geoapify static print maps and
+  ORS street directions still require their existing server configuration.
+
+The optional **Suggest groups** tool retains its stop-count balancing targets
+as planning heuristics (issue #69). They do not validate carrying capacity,
+warn about capacity, or restrict manual groups. Existing manual assignments
+and locked groups remain intact; all suggested groups can be edited.

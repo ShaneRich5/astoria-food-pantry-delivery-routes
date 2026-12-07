@@ -100,9 +100,9 @@ const TOOL_LABEL: Record<SelectionTool, string> = {
 };
 
 function toolbarButtonClass(active: boolean): string {
-  return `rounded px-3 py-1.5 text-xs font-medium shadow ${
+  return `rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium shadow ${
     active
-      ? "bg-zinc-900 text-white"
+      ? "bg-teal-700 text-white"
       : "bg-white text-zinc-700 hover:bg-zinc-50"
   }`;
 }
@@ -310,7 +310,7 @@ export function Map({
           <div
             role="region"
             aria-label={`Editing ${assignRoute.name}`}
-            className="pointer-events-auto flex items-center gap-2 rounded bg-zinc-900 px-3 py-2 text-xs text-white shadow"
+            className="pointer-events-auto flex items-center gap-2 rounded-lg bg-teal-700 px-3 py-2 text-xs text-white shadow"
           >
             <span
               className="h-3 w-3 shrink-0 rounded-full"
@@ -526,12 +526,15 @@ export function Map({
           className={`absolute inset-0 rounded-lg ${addEnabled ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
           scrollWheelZoom
         >
-          {/* Grayscale tiles so the colored groups don't blend into the
-            red/orange/yellow road styling of the standard OSM tiles. */}
+          {/* Standard color tiles: preserve readable roads, parks and water. */}
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            className="brightness-110 grayscale"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            maxNativeZoom={19}
+            maxZoom={19}
+            referrerPolicy="strict-origin-when-cross-origin"
+            updateWhenIdle
+            keepBuffer={0}
           />
 
           <MapFitToDeliveries

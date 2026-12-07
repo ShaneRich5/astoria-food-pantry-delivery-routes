@@ -1206,9 +1206,9 @@ export function Home() {
     // height: as a flex: 1 item this div's flex-basis would override
     // `height`.
     <div className="flex min-h-0 flex-1 flex-col lg:max-h-dvh">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4 py-2 lg:px-6">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4 py-3 lg:px-6">
         <div>
-          <h1 className="text-base font-semibold lg:text-lg">
+          <h1 className="text-base font-semibold tracking-tight text-teal-900 lg:text-lg">
             Astoria Food Pantry
           </h1>
           <p className="text-xs text-zinc-500 lg:text-sm">Delivery groups</p>
@@ -1316,7 +1316,7 @@ export function Home() {
         {/* The map comes first and takes most of the screen. Below desktop
             it has a fixed height: a min-height alone gave the map's
             height: 100% nothing to resolve against, so it collapsed. */}
-        <main className="h-[60dvh] min-h-[320px] shrink-0 overflow-hidden rounded-lg border border-zinc-200 lg:h-auto lg:min-h-0 lg:flex-1">
+        <main className="h-[60dvh] min-h-[320px] shrink-0 overflow-hidden rounded-2xl border border-zinc-200 shadow-sm lg:h-auto lg:min-h-0 lg:flex-1">
           <Map
             fitKey={deliverySource}
             toolResetKey={toolResetKey}
@@ -1373,14 +1373,14 @@ export function Home() {
               type="button"
               onClick={handleAddDelivery}
               title="Type in an address, or tap Add on map to place a pin"
-              className="rounded bg-zinc-900 px-3 py-2.5 text-sm font-medium text-white hover:bg-zinc-800"
+              className="rounded-lg border border-teal-200 bg-teal-100 px-3 py-2.5 text-sm font-semibold text-teal-950 hover:bg-teal-200"
             >
               Add delivery
             </button>
             <button
               type="button"
               onClick={() => handleCreateGroup()}
-              className="rounded bg-zinc-900 px-3 py-2.5 text-sm font-medium text-white hover:bg-zinc-800"
+              className="rounded-lg border border-teal-200 bg-teal-100 px-3 py-2.5 text-sm font-semibold text-teal-950 hover:bg-teal-200"
             >
               {selectedIds.size > 0
                 ? `Create group (${selectedIds.size})`
@@ -1390,7 +1390,7 @@ export function Home() {
               type="button"
               onClick={() => quickImportInput.current?.click()}
               title="Add deliveries from a CSV file"
-              className="rounded border border-zinc-900 px-3 py-2.5 text-sm font-medium text-zinc-900 hover:bg-zinc-100"
+              className="rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
             >
               Import
             </button>

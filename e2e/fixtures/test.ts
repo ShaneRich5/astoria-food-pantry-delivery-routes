@@ -18,6 +18,16 @@ export { expect, type Dialog, type Page } from "@playwright/test";
 export const test = base.extend<{ isolateFromLocalSetup: void }>({
   isolateFromLocalSetup: [
     async ({ context }, use) => {
+      // Never run automated map pans/zooms against donation-funded tiles.
+      await context.route(/tile\.openstreetmap\.org/, (route) =>
+        route.fulfill({
+          contentType: "image/png",
+          body: Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4+fMnAAXcAuxiXcUMAAAAAElFTkSuQmCC",
+            "base64",
+          ),
+        }),
+      );
       // As when the file doesn't exist: the planner uses its sample data.
       await context.route("**/api/local-deliveries", (route) =>
         route.fulfill({ status: 204 }),

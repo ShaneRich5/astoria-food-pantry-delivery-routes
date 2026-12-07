@@ -35,7 +35,9 @@ export function SuggestGroupsPanel({
         press the button, and it never changes a group you already have. It
         walks deliveries inside the walking ring ({settings.walkRadiusMiles} mi)
         and bikes the rest; deliveries outside the bicycle ring
-        {` (${settings.bikeRadiusMiles} mi)`} stay out of groups.
+        {` (${settings.bikeRadiusMiles} mi)`} stay out of groups. Suggestions
+        aim for small nearby groups. These are starting points; you can add as
+        many deliveries as you need by hand.
         {hasGroups && " Your existing groups stay exactly as they are."}
       </p>
       <details>

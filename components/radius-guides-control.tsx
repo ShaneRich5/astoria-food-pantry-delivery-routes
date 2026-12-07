@@ -124,7 +124,7 @@ export function RadiusGuidesControl({
           type="button"
           onClick={() => setOpen(false)}
           aria-expanded
-          className="rounded bg-zinc-900 px-2 py-1 font-medium text-white"
+          className="rounded bg-teal-700 px-2 py-1 font-medium text-white"
         >
           Done
         </button>

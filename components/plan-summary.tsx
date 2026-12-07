@@ -31,7 +31,7 @@ export function PlanSummary({ routes, unassigned }: PlanSummaryProps) {
       <div
         className={`rounded-lg border px-2 py-2 ${
           counts.notInGroup > 0
-            ? "border-amber-300 bg-amber-50"
+            ? "border-teal-200 bg-teal-50"
             : "border-zinc-200 bg-white"
         }`}
       >
