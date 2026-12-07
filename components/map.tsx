@@ -100,7 +100,7 @@ const TOOL_LABEL: Record<SelectionTool, string> = {
 };
 
 function toolbarButtonClass(active: boolean): string {
-  return `rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium shadow ${
+  return `min-h-9 rounded-md border border-zinc-200 px-2 py-1.5 text-[11px] font-medium ${
     active
       ? "bg-teal-700 text-white"
       : "bg-white text-zinc-700 hover:bg-zinc-50"
@@ -299,13 +299,122 @@ export function Map({
   }
 
   return (
-    <div className="relative flex h-full w-full flex-col sm:block">
-      {/* Beside the toolbar, clear of its widest button ("Done
-          selecting"). A phone has no room beside it, and anything over the
-          map hides pins, so there the bars are a strip above the map, in
-          the page flow; the map shrinks to make room. */}
-      <div className="flex shrink-0 flex-col items-stretch gap-1 empty:hidden sm:pointer-events-none sm:absolute sm:left-14 sm:right-36 sm:top-3 sm:z-[1000] sm:items-start">
-        {selectionBar}
+    <div className="relative flex w-full flex-col bg-white">
+      <div className="relative z-[1000] flex shrink-0 flex-wrap items-center gap-1.5 border-b border-zinc-200 bg-white p-2">
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() =>
+              activeTool ? chooseTool(null) : setToolMenuOpen((v) => !v)
+            }
+            aria-expanded={activeTool ? undefined : toolMenuOpen}
+            aria-pressed={activeTool !== null}
+            className={toolbarButtonClass(activeTool !== null)}
+          >
+            {activeTool ? "Done selecting" : "Select"}
+          </button>
+          {toolMenuOpen && !activeTool && (
+            <div
+              role="menu"
+              aria-label="Ways to select"
+              className="absolute left-0 top-full mt-1 w-40 overflow-hidden rounded bg-white text-xs shadow-lg"
+            >
+              {(Object.keys(TOOL_LABEL) as SelectionTool[]).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => chooseTool(option)}
+                  className="block w-full px-3 py-2 text-left hover:bg-zinc-100"
+                >
+                  {TOOL_LABEL[option]}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {(
+          [
+            ["lasso", "Lasso"],
+            ["shape", "Polygon"],
+            ["box", "Box"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={activeTool === value}
+            onClick={() => chooseTool(activeTool === value ? null : value)}
+            className={toolbarButtonClass(activeTool === value)}
+          >
+            {label}
+          </button>
+        ))}
+        {selectedIds.size > 0 && !activeTool && (
+          <button
+            type="button"
+            onClick={onClearPicked}
+            className={toolbarButtonClass(false)}
+          >
+            Clear picked
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            chooseTool(null);
+            onSettingsChange({
+              ...settings,
+              clickMapToAddDelivery: false,
+              dragDeliveriesOnMap: !settings.dragDeliveriesOnMap,
+            });
+          }}
+          aria-pressed={settings.dragDeliveriesOnMap}
+          title="Drag pins to where deliveries really are"
+          className={toolbarButtonClass(settings.dragDeliveriesOnMap)}
+        >
+          {settings.dragDeliveriesOnMap ? "Done moving" : "Move pins"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            chooseTool(null);
+            onSettingsChange({
+              ...settings,
+              dragDeliveriesOnMap: false,
+              clickMapToAddDelivery: !settings.clickMapToAddDelivery,
+            });
+          }}
+          aria-pressed={settings.clickMapToAddDelivery}
+          title="Tap the map to add a delivery there"
+          className={toolbarButtonClass(settings.clickMapToAddDelivery)}
+        >
+          {settings.clickMapToAddDelivery ? "Done adding" : "Add on map"}
+        </button>
+        <button
+          type="button"
+          aria-pressed={
+            !activeTool && !assigning && !dragEnabled && !addEnabled
+          }
+          onClick={() => {
+            chooseTool(null);
+            onExitAssign();
+            onSettingsChange({
+              ...settings,
+              dragDeliveriesOnMap: false,
+              clickMapToAddDelivery: false,
+            });
+          }}
+          className={toolbarButtonClass(
+            !activeTool && !assigning && !dragEnabled && !addEnabled,
+          )}
+        >
+          Pan
+        </button>
+      </div>
+
+      {/* Interaction instructions stay in the page flow, clear of pins. */}
+      <div className="flex shrink-0 flex-col items-stretch gap-1 empty:hidden">
         {assignRoute && (
           <div
             role="region"
@@ -397,133 +506,14 @@ export function Map({
         )}
       </div>
 
-      {/* On a phone this box is the map's area under the bar strip; from sm
-          up it adds no box, so the overlays position against the root. */}
-      <div className="relative min-h-0 flex-1 sm:contents">
-        <div
-          aria-label="Map key"
-          className="pointer-events-none absolute bottom-6 right-3 z-[1000] hidden space-y-1 rounded bg-white/90 px-2 py-1.5 text-xs text-zinc-600 shadow sm:block"
-        >
-          <div className="flex items-center gap-2">
-            <span
-              className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
-              style={{ background: "#2563eb" }}
-            >
-              1
-            </span>
-            In a group (number = stop order)
-          </div>
-          <div className="flex items-center gap-2">
-            <span
-              className="h-4 w-4 rounded-full bg-white"
-              style={{ boxShadow: `inset 0 0 0 3px ${UNASSIGNED_COLOR}` }}
-            />
-            Not in a group yet
-          </div>
-          <div className="flex items-center gap-2">
-            <span
-              className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold"
-              style={{
-                background: `conic-gradient(#2563eb 0 50%, ${UNASSIGNED_COLOR} 50% 100%)`,
-              }}
-            >
-              <span className="flex h-2.5 w-2.5 items-center justify-center rounded-full bg-white text-[7px]">
-                2
-              </span>
-            </span>
-            Several deliveries at one address
-          </div>
-        </div>
-
-        <div className="absolute bottom-6 left-3 z-[1000]">
-          <RadiusGuidesControl
-            settings={settings}
-            onChange={onSettingsChange}
-          />
-        </div>
-
-        <div className="absolute right-3 top-3 z-[1000] flex flex-col items-end gap-1">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() =>
-                activeTool ? chooseTool(null) : setToolMenuOpen((v) => !v)
-              }
-              aria-expanded={activeTool ? undefined : toolMenuOpen}
-              aria-pressed={activeTool !== null}
-              className={toolbarButtonClass(activeTool !== null)}
-            >
-              {activeTool ? "Done selecting" : "Select"}
-            </button>
-            {toolMenuOpen && !activeTool && (
-              <div
-                role="menu"
-                aria-label="Ways to select"
-                className="absolute right-0 top-full mt-1 w-40 overflow-hidden rounded bg-white text-xs shadow-lg"
-              >
-                {(Object.keys(TOOL_LABEL) as SelectionTool[]).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => chooseTool(option)}
-                    className="block w-full px-3 py-2 text-left hover:bg-zinc-100"
-                  >
-                    {TOOL_LABEL[option]}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          {selectedIds.size > 0 && !activeTool && (
-            <button
-              type="button"
-              onClick={onClearPicked}
-              className={toolbarButtonClass(false)}
-            >
-              Clear picked
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              chooseTool(null);
-              onSettingsChange({
-                ...settings,
-                clickMapToAddDelivery: false,
-                dragDeliveriesOnMap: !settings.dragDeliveriesOnMap,
-              });
-            }}
-            aria-pressed={settings.dragDeliveriesOnMap}
-            title="Drag pins to where deliveries really are"
-            className={toolbarButtonClass(settings.dragDeliveriesOnMap)}
-          >
-            {settings.dragDeliveriesOnMap ? "Done moving" : "Move pins"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              chooseTool(null);
-              onSettingsChange({
-                ...settings,
-                dragDeliveriesOnMap: false,
-                clickMapToAddDelivery: !settings.clickMapToAddDelivery,
-              });
-            }}
-            aria-pressed={settings.clickMapToAddDelivery}
-            title="Tap the map to add a delivery there"
-            className={toolbarButtonClass(settings.clickMapToAddDelivery)}
-          >
-            {settings.clickMapToAddDelivery ? "Done adding" : "Add on map"}
-          </button>
-        </div>
-
+      {/* Give Leaflet an explicit height at every breakpoint. */}
+      <div className="relative h-[48dvh] min-h-[340px] max-h-[640px] min-[680px]:aspect-[640/460] min-[680px]:h-auto">
         <MapContainer
           // Opens at the pantry; MapFitToDeliveries then fits the stops.
           center={[pantry.latitude, pantry.longitude]}
           zoom={14}
           boxZoom={false}
-          className={`absolute inset-0 rounded-lg ${addEnabled ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
+          className={`absolute inset-0 ${addEnabled ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
           scrollWheelZoom
         >
           {/* Standard color tiles: preserve readable roads, parks and water. */}
@@ -648,6 +638,47 @@ export function Map({
           {stacks.map(renderPin)}
         </MapContainer>
       </div>
+      <p className="border-t border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
+        Tap a pin to see a delivery. Use Select or draw around pins to move them
+        together.
+      </p>
+      <div
+        aria-label="Map key"
+        className="flex flex-wrap gap-x-4 gap-y-2 border-b border-zinc-200 bg-white px-3 py-2 text-[11px] text-zinc-600"
+      >
+        <div className="flex items-center gap-2">
+          <span
+            className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
+            style={{ background: "#2563eb" }}
+          >
+            1
+          </span>
+          Group color · stop order
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            className="h-4 w-4 rounded-full bg-white"
+            style={{ boxShadow: `inset 0 0 0 3px ${UNASSIGNED_COLOR}` }}
+          />
+          Unassigned
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold"
+            style={{
+              background: `conic-gradient(#2563eb 0 50%, ${UNASSIGNED_COLOR} 50% 100%)`,
+            }}
+          >
+            <span className="flex h-2.5 w-2.5 items-center justify-center rounded-full bg-white text-[7px]">
+              2
+            </span>
+          </span>
+          Shared address
+        </div>
+      </div>
+
+      {selectionBar}
+      <RadiusGuidesControl settings={settings} onChange={onSettingsChange} />
     </div>
   );
 }

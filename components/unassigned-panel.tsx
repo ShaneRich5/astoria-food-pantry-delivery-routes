@@ -72,7 +72,7 @@ export function UnassignedPanel({
           Everyone is in a group. Drag a delivery here to take it out.
         </div>
       ) : (
-        <ul className="divide-y divide-zinc-100">
+        <ul className="max-h-64 overflow-y-auto divide-y divide-zinc-100">
           {deliveries.map((delivery, index) => (
             <li
               key={delivery.id}

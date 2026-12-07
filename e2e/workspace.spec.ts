@@ -162,3 +162,66 @@ test.describe("on a phone", () => {
     ).toBeLessThanOrEqual(390);
   });
 });
+
+test("reference workspace keeps controls outside the map at compact desktop size", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 733, height: 958 });
+  await page.goto("/");
+  const map = page.locator(".leaflet-container");
+  await expect(map).toBeVisible();
+  const mapBox = (await map.boundingBox())!;
+  const groups = (await page
+    .getByRole("complementary", { name: "Groups and deliveries" })
+    .boundingBox())!;
+  expect(groups.x).toBeGreaterThan(mapBox.x + mapBox.width);
+  const totals = (await page
+    .locator('dl[aria-label="Delivery totals"]')
+    .boundingBox())!;
+  expect(totals.y + totals.height).toBeLessThan(mapBox.y);
+  for (const name of [
+    "Select",
+    "Lasso",
+    "Polygon",
+    "Box",
+    "Move pins",
+    "Add on map",
+    "Pan",
+  ]) {
+    const button = (await page
+      .getByRole("button", { name, exact: true })
+      .boundingBox())!;
+    expect(button.y + button.height).toBeLessThanOrEqual(mapBox.y);
+  }
+  const picked = page.getByRole("region", { name: "Picked deliveries" });
+  expect((await picked.boundingBox())!.y).toBeGreaterThanOrEqual(
+    mapBox.y + mapBox.height,
+  );
+  await expect(
+    picked.getByRole("button", { name: "New group" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Lasso", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Lasso", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Pan", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Lasso", exact: true }),
+  ).toHaveAttribute("aria-pressed", "false");
+});
+
+test("visible radius slider changes its guide without assigning deliveries", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const assigned = await page.getByTestId("assigned-count").innerText();
+  const slider = page.getByRole("slider", { name: "Bicycle radius slider" });
+  await slider.fill("3");
+  await expect(page.getByTestId("assigned-count")).toHaveText(assigned);
+  await expect(
+    page.getByRole("region", { name: "Travel radius overlays" }),
+  ).toContainText("3 mi");
+  await page.reload();
+  await expect(slider).toHaveValue("3");
+  await expect(page.getByTestId("assigned-count")).toHaveText(assigned);
+});

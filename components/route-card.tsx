@@ -123,6 +123,7 @@ export function RouteCard({
       ref={cardRef}
       {...listProps}
       data-route-id={route.id}
+      data-expanded={selected}
       className={`rounded-lg border bg-white transition-shadow ${
         assigning
           ? "border-zinc-900 shadow-md ring-2 ring-zinc-900"
@@ -180,6 +181,36 @@ export function RouteCard({
         </button>
       </div>
 
+      {!selected && (
+        <div
+          className="flex gap-1 border-t border-zinc-100 px-3 py-2"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={onToggleAssign}
+            disabled={route.locked}
+            className="flex-1 rounded border border-zinc-200 px-2 py-1.5 text-xs hover:bg-zinc-50 disabled:opacity-40"
+          >
+            Edit pins
+          </button>
+          <button
+            type="button"
+            onClick={onSelect}
+            className="rounded border border-zinc-200 px-2 py-1.5 text-xs hover:bg-zinc-50"
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={onToggleLock}
+            aria-pressed={route.locked ?? false}
+            className="rounded border border-zinc-200 px-2 py-1.5 text-xs hover:bg-zinc-50"
+          >
+            {route.locked ? "Locked" : "Lock"}
+          </button>
+        </div>
+      )}
       {selected && (
         <>
           <div className="flex flex-wrap items-center gap-1 border-t border-zinc-100 px-3 py-2">

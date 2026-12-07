@@ -48,7 +48,7 @@ const names = (deliveries: { recipientName: string }[]) =>
   deliveries.map((d) => d.recipientName);
 
 async function openCard(card: Locator) {
-  if ((await card.getByRole("button", { name: "Edit pins" }).count()) === 0) {
+  if ((await card.getAttribute("data-expanded")) !== "true") {
     await card.locator("div").first().click();
   }
 }
@@ -88,7 +88,7 @@ test("import, pick, group, tap-edit, undo, share and print, start to finish", as
   await chooseTool(page, "Tap pins");
   for (const d of NORTH) await pin(page, d.id).dispatchEvent("click");
   await expect(picked(page)).toContainText("4 deliveries picked · 4 bags");
-  await picked(page).getByRole("button", { name: "Create group" }).click();
+  await picked(page).getByRole("button", { name: "New group" }).click();
   const dialog = page.getByRole("dialog", { name: "Create group" });
   await expect(dialog.getByLabel("Name")).toHaveValue("Walker 1");
   await dialog.getByRole("button", { name: "Create group" }).click();
@@ -204,7 +204,7 @@ test.describe("deliveries at the same address (#21)", () => {
     await chooseTool(page, "Tap pins");
     await sameAddressPin(page).dispatchEvent("click");
     await expect(picked(page)).toContainText("2 deliveries picked · 2 bags");
-    await picked(page).getByRole("button", { name: "Create group" }).click();
+    await picked(page).getByRole("button", { name: "New group" }).click();
     await page
       .getByRole("dialog", { name: "Create group" })
       .getByRole("button", { name: "Create group" })
@@ -394,7 +394,7 @@ test.describe("on a phone, by touch", () => {
     await pin(page, NORTH[0].id).tap();
     await expect(picked(page)).toContainText("1 delivery picked");
     await picked(page).getByRole("button", { name: "Clear" }).tap();
-    await expect(picked(page)).toHaveCount(0);
+    await expect(picked(page)).toContainText("0 deliveries picked");
     await page.getByRole("button", { name: "Done selecting" }).tap();
 
     // A loop drawn with a finger picks what's inside it.
@@ -406,7 +406,7 @@ test.describe("on a phone, by touch", () => {
     await expect(picked(page)).toContainText("4 deliveries picked");
     const dialog = page.getByRole("dialog", { name: "Create group" });
     await tapUntil(
-      picked(page).getByRole("button", { name: "Create group" }),
+      picked(page).getByRole("button", { name: "New group" }),
       dialog,
     );
     await dialog.getByRole("button", { name: "Create group" }).tap();
@@ -454,11 +454,10 @@ test.describe("on a phone, by touch", () => {
     await chooseTool(page, "Tap pins");
     for (const d of NORTH) await pin(page, d.id).dispatchEvent("click");
     const bar = (await picked(page).boundingBox())!;
-    const mapTop = (await page.locator(".leaflet-container").boundingBox())!.y;
-    expect(
-      bar.y + bar.height,
-      "picked bar is above the map",
-    ).toBeLessThanOrEqual(mapTop + 1);
+    const mapBox = (await page.locator(".leaflet-container").boundingBox())!;
+    expect(bar.y, "picked bar is below the map").toBeGreaterThanOrEqual(
+      mapBox.y + mapBox.height,
+    );
     for (const name of ["Done selecting", "Move pins", "Add on map"]) {
       const button = (await page
         .getByRole("button", { name, exact: true })
