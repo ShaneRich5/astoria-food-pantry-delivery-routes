@@ -135,6 +135,29 @@ test("guide screenshots", async ({ context, page }, info) => {
   await page.goto(BASE_URL);
   await expect(page.getByTestId("total-count")).toHaveText("11");
 
+  // 0. Help menu: the walkthrough, the guide and its link.
+  await page.getByRole("button", { name: "Help" }).click();
+  const helpMenu = page.getByRole("menu", { name: "Help and getting started" });
+  await expect(helpMenu).toBeVisible();
+  await settle(page);
+  const button = await page.getByRole("button", { name: "Help" }).boundingBox();
+  const menu = await helpMenu.boundingBox();
+  if (!button || !menu) throw new Error("Help menu not on screen");
+  const pad = 12;
+  const left = Math.min(button.x, menu.x) - pad;
+  const right = Math.max(button.x + button.width, menu.x + menu.width) + pad;
+  await page.screenshot({
+    path: path.join(OUT, "help-menu.png"),
+    animations: "disabled",
+    clip: {
+      x: left,
+      y: button.y - pad,
+      width: right - left,
+      height: menu.y + menu.height - button.y + 2 * pad,
+    },
+  });
+  await page.keyboard.press("Escape");
+
   // 1. Import: More tools → Import deliveries.
   const moreTools = page.locator("summary", { hasText: "More tools" });
   await moreTools.click();

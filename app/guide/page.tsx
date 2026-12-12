@@ -3,6 +3,7 @@ import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import createGroup from "@/public/guide/create-group.png";
 import editPins from "@/public/guide/edit-pins.png";
+import helpMenu from "@/public/guide/help-menu.png";
 import importDeliveries from "@/public/guide/import-deliveries.png";
 import printRoutes from "@/public/guide/print-routes.png";
 import reviewGroup from "@/public/guide/review-group.png";
@@ -199,6 +200,14 @@ export default function GuidePage() {
           >
             <h2 className="mb-3 text-sm font-semibold">On this page</h2>
             <ul className="space-y-2 text-sm">
+              <li>
+                <a
+                  href="#walkthrough"
+                  className="text-teal-800 hover:underline"
+                >
+                  Take the walkthrough
+                </a>
+              </li>
               {sections.map((section) => (
                 <li key={section.id}>
                   <a
@@ -222,6 +231,39 @@ export default function GuidePage() {
             </ul>
           </nav>
           <div className="min-w-0 space-y-6">
+            <section
+              id="walkthrough"
+              className="scroll-mt-6 space-y-3 rounded-xl border border-zinc-200 bg-white p-5 sm:p-6"
+            >
+              <p className="text-xs font-semibold tracking-wide text-teal-700 uppercase">
+                Before you start
+              </p>
+              <h2 className="text-xl font-semibold">Take the walkthrough</h2>
+              <p className="leading-relaxed text-zinc-700">
+                In the planner, open Help and choose Take the walkthrough for a
+                short tour of the main tools. It only points things out: your
+                deliveries and groups stay exactly as they are. Move through it
+                with Next and Back or the arrow keys, and leave at any time with
+                Skip walkthrough or Escape.
+              </p>
+              <p className="leading-relaxed text-zinc-700">
+                Once you finish it, the menu offers Replay walkthrough instead.
+                Help also opens this guide and copies its link to send to
+                another volunteer.
+              </p>
+              <figure className="space-y-2 pt-2 print:break-inside-avoid">
+                <Image
+                  src={helpMenu}
+                  alt="The planner's Help menu open under the Help button, with Take the walkthrough, Read the user guide and Copy guide link."
+                  style={{ maxWidth: helpMenu.width / 2 }}
+                  sizes="(min-width: 768px) 720px, 100vw"
+                  className="h-auto w-full rounded-lg border border-zinc-200"
+                />
+                <figcaption className="text-sm text-zinc-600">
+                  Help, at the top of the planner.
+                </figcaption>
+              </figure>
+            </section>
             {sections.map((section, index) => (
               <section
                 key={section.id}
