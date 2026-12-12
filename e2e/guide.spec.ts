@@ -13,6 +13,9 @@ test("the public guide has direct section links and a planner link", async ({
     .click();
   await expect(page).toHaveURL(/#creating-groups$/);
   await expect(
+    page.getByRole("link", { name: "Create delivery groups" }),
+  ).toHaveAttribute("aria-current", "location");
+  await expect(
     page.getByRole("heading", { name: "Create delivery groups" }),
   ).toBeVisible();
   await expect(
@@ -27,6 +30,9 @@ test("guide fits a narrow mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/guide#share-routes");
   await expect(
+    page.getByRole("link", { name: "Open planner", exact: true }),
+  ).toHaveAttribute("href", "/");
+  await expect(
     page.getByRole("heading", { name: "Share or print routes" }),
   ).toBeVisible();
   expect(
@@ -36,9 +42,76 @@ test("guide fits a narrow mobile viewport", async ({ page }) => {
   ).toBe(true);
 });
 
+test("the mobile contents menu works with the keyboard and keeps the chosen heading in view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/guide#share-routes");
+  const menu = page.getByRole("navigation", { name: "Guide sections" });
+  const toggle = menu.getByRole("button", { name: "In this guide" });
+  await toggle.click();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await menu.getByRole("link", { name: "Pick pins on the map" }).click();
+  await expect(page).toHaveURL(/#understand-the-map$/);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const heading = page.getByRole("heading", { name: "Pick pins on the map" });
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  expect((await heading.boundingBox())!.y).toBeGreaterThan(
+    (await menu.boundingBox())!.height,
+  );
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+});
+
+test("the selection examples explain each gesture and picking a shared pin", async ({
+  page,
+}) => {
+  await page.goto("/guide#understand-the-map");
+  const tools = page.getByRole("group", { name: "Compare selection tools" });
+  await expect(tools.getByRole("button", { name: "Lasso" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByText("4 deliveries picked · 4 bags")).toBeVisible();
+  for (const [tool, instruction] of [
+    ["Select", "1 delivery picked · 1 bag"],
+    ["Polygon", "at least three corners"],
+    ["Box", "drag diagonally"],
+    ["Lasso", "Trace a loop"],
+  ]) {
+    const button = tools.getByRole("button", { name: tool });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.locator('[aria-live="polite"]').filter({ hasText: instruction }),
+    ).toBeVisible();
+  }
+  await page.getByRole("link", { name: "move one separately" }).click();
+  await expect(page).toHaveURL(/#adjust-groups$/);
+  await expect(
+    page.getByRole("heading", { name: "Split deliveries at the same address" }),
+  ).toBeVisible();
+});
+
 test("guide content stays visible when printing", async ({ page }) => {
   await page.goto("/guide");
+  await page.getByRole("button", { name: "Polygon" }).click();
   await page.emulateMedia({ media: "print" });
+  for (const phrase of [
+    "Tap a pin to pick it",
+    "Trace a loop",
+    "at least three corners",
+    "drag diagonally",
+  ]) {
+    await expect(
+      page.getByRole("listitem").filter({ hasText: phrase }),
+    ).toBeVisible();
+  }
   await expect(
     page.getByRole("navigation", { name: "Guide sections" }),
   ).toBeHidden();

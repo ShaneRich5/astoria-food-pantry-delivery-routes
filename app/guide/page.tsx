@@ -1,303 +1,575 @@
 import type { Metadata } from "next";
+import { Fraunces } from "next/font/google";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import createGroup from "@/public/guide/create-group.png";
 import editPins from "@/public/guide/edit-pins.png";
 import importDeliveries from "@/public/guide/import-deliveries.png";
+import neighborhood from "@/public/guide/neighborhood-delivery.webp";
 import printRoutes from "@/public/guide/print-routes.png";
 import reviewGroup from "@/public/guide/review-group.png";
 import selectDeliveries from "@/public/guide/select-deliveries.png";
 import shareRoute from "@/public/guide/share-route.png";
+import { Icon, PantryBag } from "./guide-icons";
+import { GuideNav, PrintGuide } from "./guide-nav";
+import { SelectionExample } from "./selection-example";
 import "./guide.css";
 
 export const metadata: Metadata = {
   title: "Delivery planner guide — Astoria Food Pantry",
-  description: "Learn how to plan and share neighborhood food delivery routes.",
+  description:
+    "Learn how to add deliveries, pick pins on the map and share routes with Astoria Food Pantry volunteers.",
 };
 
-type Figure = { image: StaticImageData; alt: string; caption: string };
+const display = Fraunces({ subsets: ["latin"], weight: "700" });
 
-type Section = {
-  id: string;
-  title: string;
-  paragraphs: string[];
-  figures: Figure[];
-};
-
-// Screenshots come from e2e/screenshots/guide.screenshots.ts, with
-// fictional deliveries only. Re-run it when a screen shown here changes.
-const sections: Section[] = [
+const steps = [
   {
     id: "import-deliveries",
-    title: "Import your deliveries",
-    paragraphs: [
-      "Open More tools, then Import deliveries and Download template. Fill in one row per delivery. Name and Address are required; include both Latitude and Longitude if you know them, or leave both blank to request an address lookup.",
-      "Use Import or Add from CSV to add deliveries to the current plan. Replace with CSV clears existing deliveries and groups after confirmation. Check the import status for skipped or unplaced rows and correct them before continuing.",
-      "For an individual delivery, use Add delivery or the map's Add on map tool. Check the address, pin position, bag count and instructions.",
-    ],
-    figures: [
-      {
-        image: importDeliveries,
-        alt: "The Import deliveries panel in More tools, with Download template, Add from CSV and Replace with CSV buttons.",
-        caption:
-          "More tools → Import deliveries. Add from CSV keeps what's already in the plan; Replace with CSV starts over.",
-      },
-    ],
+    title: "Add your deliveries",
+    icon: "upload",
+    tone: "teal",
   },
   {
     id: "understand-the-map",
-    title: "Understand the map",
-    paragraphs: [
-      "The pantry is the starting point. Delivery pins show where stops are located, and group colors distinguish assigned deliveries. Tap a pin to inspect it.",
-      "The distance rings are planning guides, not boundaries or guarantees of a safe or accessible route. Use Select to pick pins individually, or Lasso, Polygon or Box to draw around several deliveries at once. Picked pins get a yellow ring, and the bar under the map counts the deliveries and bags you picked.",
-    ],
-    figures: [
-      {
-        image: selectDeliveries,
-        alt: "The planner map with four delivery pins ringed in yellow inside the walking ring, and a bar below reading 4 deliveries picked, 4 bags.",
-        caption:
-          "Four nearby deliveries picked with Select. The circle is the walking-distance ring around the pantry.",
-      },
-    ],
+    title: "Pick pins on the map",
+    icon: "map",
+    tone: "blue",
   },
   {
     id: "creating-groups",
     title: "Create delivery groups",
-    paragraphs: [
-      "Pick nearby deliveries, then choose Create group. Set a name, color and travel mode. You can also create an empty group and add pins afterward.",
-      "If you prefer a starting point, open More tools and use Suggest groups. It only considers deliveries not already in a group; it leaves existing groups intact. Stops outside the bicycle ring stay unassigned.",
-      "Choose Walking, Bicycle or Car based on the actual volunteer, bag count, equipment and conditions. For a walking group taking a cart, select Taking a cart so the route returns to the pantry.",
-    ],
-    figures: [
-      {
-        image: createGroup,
-        alt: "The Create group dialog with a Name field, travel choices Walking, Bicycle and Car, a Taking a cart checkbox and color swatches.",
-        caption:
-          "Create group: name the group, choose how the volunteer travels and pick a color.",
-      },
-    ],
+    icon: "group",
+    tone: "purple",
   },
   {
     id: "adjust-groups",
     title: "Adjust assignments",
-    paragraphs: [
-      "Use Edit pins on a group to add or remove deliveries by tapping their pins, then choose Done. You can also select several stops and move them together, use a pin's Move to control, or drag stops between groups in the list.",
-      "Lock a group to protect its membership from accidental changes. Unlock it before changing membership. Use Undo or Redo in the header if you need to correct a change.",
-    ],
-    figures: [
-      {
-        image: editPins,
-        alt: "The map in Edit pins mode, with a banner reading Editing Walker 1, 5 stops, 5 bags, and Undo and Done buttons. The group's stops are numbered along a blue line from the pantry.",
-        caption:
-          "Edit pins: tap a pin to add it to the group, tap one of its own pins to take it out. The banner's Undo reverses a mis-tap.",
-      },
-    ],
+    icon: "edit",
+    tone: "orange",
   },
   {
     id: "review-routes",
-    title: "Review routes before sending",
-    paragraphs: [
-      "Open each group to review the travel mode, bag count and stop order. Use the arrows or drag stops to rearrange them, or choose Suggest stop order for a starting point. This changes the order, not group membership.",
-      "Check that every intended delivery is assigned. Street directions may be unavailable: then the group shows a warning with Try again, the map joins stops with straight lines (dashed on printed sheets), and the distance is marked straight line. Those are estimates, not directions, so check a practical route before sending it.",
-    ],
-    figures: [
-      {
-        image: reviewGroup,
-        alt: "An open group card for Walker 1: Walking, 5 stops, 5 bags, with Edit pins, Suggest stop order and Lock, a note about street directions not loading, and the five stops in order with arrows to move them.",
-        caption:
-          "An open group. The arrows and drag handles change the stop order; the warning means the distance is a straight-line estimate.",
-      },
-    ],
+    title: "Review each route",
+    icon: "review",
+    tone: "pink",
   },
   {
     id: "share-routes",
     title: "Share or print routes",
-    paragraphs: [
-      "Choose Share in the header and select the volunteer's route. Review the preview, choose whether additional phone numbers or organizer notes are needed, then copy the text or save the route file. On supported phones, you can share directly.",
-      "Shared routes are snapshots, not live links to your plan. Send a fresh copy if the route changes. Only send the volunteer the information needed for their assignment.",
-      "Choose Print for route maps and ordered stop lists. Wait for the maps to load before printing or saving a PDF from the browser. If a map cannot load, the stop list is still available.",
-    ],
-    figures: [
-      {
-        image: shareRoute,
-        alt: "The Share a route page with Walker 1 chosen, Also include checkboxes for Phone numbers and Organizer notes, Copy as text and Save route file buttons, and a preview of what the volunteer will see.",
-        caption:
-          "Share a route: pick the route, choose what else to include and check the preview before you send it.",
-      },
-      {
-        image: printRoutes,
-        alt: "The Print route sheets page showing Walker 1's sheet: a numbered map and a table of stops with address, recipient, instructions and a Done checkbox.",
-        caption:
-          "Print route sheets: one page per route, with a numbered map and a stop list to tick off.",
-      },
-    ],
+    icon: "send",
+    tone: "green",
   },
+] as const;
+
+const sections = [
+  ...steps,
+  { id: "privacy", title: "Recipient privacy", tone: "neutral" },
+  { id: "faq", title: "Common questions", tone: "neutral" },
 ];
 
-const questions = [
-  {
-    question: "Do I need coordinates in my CSV?",
-    answer:
-      "No. Supply both coordinates or leave both blank for address lookup. If lookup is unavailable or unsuccessful, correct the address or provide coordinates and import the missing rows again.",
-  },
-  {
-    question: "Do I have to use suggested groups?",
-    answer:
-      "No. Manual grouping is always an option. Suggestions are editable starting points, not carrying-capacity checks.",
-  },
-  {
-    question: "Can I practice before planning a real delivery?",
-    answer:
-      "Yes. The planner offers sample deliveries and test data. Use a separate browser profile for practice if you already have a real plan. Replacing deliveries with sample data in your working planner can clear existing groups.",
-  },
-  {
-    question: "Does a volunteer need to open the planner?",
-    answer:
-      "No. You can send an individual route as text or a route file, or provide a printed route sheet. The public guide itself contains no live delivery data.",
-  },
-];
+function Step({ number, children }: { number: number; children: ReactNode }) {
+  const { id, title, icon, tone } = steps[number - 1];
+  return (
+    <section id={id} data-tone={tone}>
+      <div className="guide-heading">
+        <span>
+          <Icon name={icon} size={27} />
+        </span>
+        <div>
+          <p className="guide-label">
+            Step {number} of {steps.length}
+          </p>
+          <h2>{title}</h2>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// Re-capture these examples with e2e/screenshots/guide.screenshots.ts.
+// Use only the fictional review plan, never the organizer's saved data.
+function Screenshot({
+  image,
+  alt,
+  children,
+}: {
+  image: StaticImageData;
+  alt: string;
+  children: ReactNode;
+}) {
+  return (
+    <figure>
+      <a href={image.src} title="Open full size">
+        <Image
+          src={image}
+          alt={alt}
+          loading="eager"
+          sizes="(min-width: 760px) 360px, 90vw"
+          style={{ maxWidth: image.width / 2 }}
+        />
+        <span>
+          <Icon name="zoom" size={17} />
+        </span>
+      </a>
+      <figcaption>{children}</figcaption>
+    </figure>
+  );
+}
+
+function Tip({ children }: { children: ReactNode }) {
+  return (
+    <aside className="guide-tip">
+      <Icon name="bulb" size={21} />
+      <p>{children}</p>
+    </aside>
+  );
+}
+
+function AddDeliveries() {
+  return (
+    <Step number={1}>
+      <p>
+        Already added your stops?{" "}
+        <a href="#understand-the-map">Skip to step 2</a>.
+      </p>
+      <div className="guide-split">
+        <div>
+          <h3>Start with a spreadsheet</h3>
+          <ol>
+            <li>
+              Open <strong>More tools</strong>. Under{" "}
+              <strong>Import deliveries</strong>, choose{" "}
+              <strong>Download template</strong>.
+            </li>
+            <li>
+              Replace the example with your own list. Use one row per delivery,
+              each with a <strong>Name</strong> and <strong>Address</strong>.
+              Save it as a CSV (comma-separated values) file.
+            </li>
+            <li>
+              Choose <strong>Import</strong> or <strong>Add from CSV</strong> to
+              keep existing stops and add the new ones. Check the import message
+              and <a href="#faq">fix any missing rows</a>.
+            </li>
+          </ol>
+          <h3>Adding just one stop?</h3>
+          <p>
+            Choose <strong>Add delivery</strong> to type an address, or{" "}
+            <strong>Add on map</strong> to place a pin. Check the location, bag
+            count and delivery instructions.
+          </p>
+        </div>
+        <Screenshot
+          image={importDeliveries}
+          alt="The Import deliveries panel with Download template, Add from CSV and Replace with CSV buttons."
+        >
+          Find the CSV template under More tools.
+        </Screenshot>
+      </div>
+      <Tip>
+        <strong>Starting with sample deliveries?</strong> Use{" "}
+        <strong>Replace with CSV</strong> to start fresh with your list. Confirm
+        only if you’re ready to clear all current deliveries and groups.
+      </Tip>
+    </Step>
+  );
+}
+
+function PickPins() {
+  return (
+    <Step number={2}>
+      <p>
+        The house marks the pantry, where every route starts. With{" "}
+        <strong>Pan</strong> on, tap any pin to see the delivery. Look for a few
+        stops close enough for one volunteer to cover.
+      </p>
+      <h3>Choose a selection tool</h3>
+      <p className="guide-screen">
+        Switch between the examples below to see how each tool works.
+      </p>
+      <SelectionExample />
+      <div className="guide-split">
+        <div>
+          <h3>Read the pins</h3>
+          <ul className="guide-key">
+            <li>
+              <span aria-hidden="true" className="pin-empty" />
+              <p>
+                A <strong>hollow pin</strong> still needs a group.
+              </p>
+            </li>
+            <li>
+              <span aria-hidden="true" className="pin-picked" />
+              <p>
+                A <strong>yellow ring</strong> means you’ve picked this pin.
+                Picking it leaves its group unchanged.
+              </p>
+            </li>
+            <li>
+              <span aria-hidden="true" className="pin-stop">
+                2
+              </span>
+              <p>
+                A <strong>solid pin</strong> shows the group’s color. A 2 here
+                means the second stop on the route.
+              </p>
+            </li>
+            <li>
+              <span aria-hidden="true" className="pin-shared">
+                2
+              </span>
+              <p>
+                A <strong>number on white</strong> counts deliveries at one
+                spot. Picking this pin selects them together. You can{" "}
+                <a href="#adjust-groups">move one separately</a>.
+              </p>
+            </li>
+          </ul>
+        </div>
+        <Screenshot
+          image={selectDeliveries}
+          alt="Four yellow rings around picked pins near the pantry. The bar below the map shows four deliveries and four bags."
+        >
+          Check the totals below the map. Here, four deliveries add up to four
+          bags.
+        </Screenshot>
+      </div>
+      <Tip>
+        <strong>Picked an extra pin?</strong> If you drew a shape, choose{" "}
+        <strong>Done selecting</strong>. Use <strong>Select</strong> and tap the
+        pin to remove it from your selection. <strong>Clear</strong> resets the
+        whole selection. Use <strong>Pan</strong> to move the map again.
+      </Tip>
+    </Step>
+  );
+}
+
+function CreateGroups() {
+  return (
+    <Step number={3}>
+      <div className="guide-split">
+        <div>
+          <p>
+            Each group is one volunteer’s set of stops. You can put them in
+            order later.
+          </p>
+          <ol>
+            <li>
+              With your pins picked, choose <strong>New group</strong> below the
+              map or <strong>Create group</strong> under Delivery groups.
+            </li>
+            <li>
+              Name the group, pick a color and choose <strong>Walking</strong>,{" "}
+              <strong>Bicycle</strong> or <strong>Car</strong>.
+            </li>
+            <li>
+              For a walker borrowing a cart, check{" "}
+              <strong>Taking a cart</strong> to include the trip back to the
+              pantry.
+            </li>
+            <li>
+              Choose <strong>Create group</strong>. The pins now show the
+              group’s color and stop numbers.
+            </li>
+          </ol>
+        </div>
+        <Screenshot
+          image={createGroup}
+          alt="Create group window with four deliveries, the name Walker 1, Walking selected, a cart checkbox and color choices."
+        >
+          These four stops will become Walker 1’s route.
+        </Screenshot>
+      </div>
+      <h3>Want the planner to suggest groups?</h3>
+      <p>
+        Open <strong>More tools</strong> and choose{" "}
+        <strong>Suggest groups</strong>. The planner leaves existing groups
+        alone. For unassigned stops, it suggests walking inside the walking ring
+        and cycling out to the bicycle ring. Assign farther stops by hand.
+      </p>
+      <Tip>
+        The rings show straight-line distances from the pantry. Check crossings,
+        hills and bag counts with the volunteer.
+      </Tip>
+    </Step>
+  );
+}
+
+function AdjustGroups() {
+  return (
+    <Step number={4}>
+      <div className="guide-split">
+        <div>
+          <h3>Add or remove a stop</h3>
+          <p>
+            Choose <strong>Edit pins</strong> on a group. Tap a pin to bring it
+            in, even from another unlocked group. Tap one of the group’s own
+            pins to take it out. Then choose <strong>Done</strong>.
+          </p>
+          <h3>Move several deliveries together</h3>
+          <p>
+            Pick the pins, choose a group below the map and select{" "}
+            <strong>Move</strong>. You can also drag stops between groups in the
+            list.
+          </p>
+        </div>
+        <Screenshot
+          image={editPins}
+          alt="The Editing Walker 1 banner shows five stops, five bags, Undo and Done. Five numbered blue pins mark the route."
+        >
+          Walker 1 now has a fifth stop. Undo reverses the last tap.
+        </Screenshot>
+      </div>
+      <h3>Split deliveries at the same address</h3>
+      <p>
+        Choose <strong>Pan</strong> and tap a pin. A single delivery has a{" "}
+        <strong>Move to</strong> menu. If two neighbors share a pin, each has a
+        separate menu. Change just one neighbor’s group and the other stays put.
+      </p>
+      <Tip>
+        Choose <strong>Lock</strong> to protect a group’s stops or{" "}
+        <strong>Locked</strong> to allow changes. Find <strong>Undo</strong> and{" "}
+        <strong>Redo</strong> at the top of the planner.
+      </Tip>
+    </Step>
+  );
+}
+
+function ReviewRoutes() {
+  return (
+    <Step number={5}>
+      <div className="guide-split">
+        <div>
+          <p>Open each group and check three things before anyone heads out.</p>
+          <ul className="guide-checks">
+            <li>
+              <Icon name="check" />
+              <p>
+                <strong>Is everyone covered?</strong> Check{" "}
+                <strong>Not in a group</strong> for missed deliveries.
+              </p>
+            </li>
+            <li>
+              <Icon name="check" />
+              <p>
+                <strong>Can they carry it all?</strong> Check the travel mode
+                and bag count. One stop can mean several bags.
+              </p>
+            </li>
+            <li>
+              <Icon name="check" />
+              <p>
+                <strong>Does the order make sense?</strong> Drag stops or use
+                the arrows. <strong>Suggest stop order</strong> changes the
+                sequence without moving anyone to another group.
+              </p>
+            </li>
+          </ul>
+          <h3>If street directions don’t load</h3>
+          <p>
+            Choose <strong>Try again</strong>. If the warning stays, the
+            distance is a straight-line estimate. These lines appear dashed on
+            route sheets and can cross buildings or water. Check a street map
+            for a safe, accessible route.
+          </p>
+        </div>
+        <Screenshot
+          image={reviewGroup}
+          alt="Walker 1’s stop list with arrows to change the order and a street directions warning next to Try again."
+        >
+          Use the arrows beside a stop to move it earlier or later.
+        </Screenshot>
+      </div>
+    </Step>
+  );
+}
+
+function ShareRoutes() {
+  return (
+    <Step number={6}>
+      <p>
+        Give each volunteer their own route to follow on a phone or on paper.
+      </p>
+      <div className="guide-options">
+        <div>
+          <h3>Send a copy</h3>
+          <p>
+            Choose <strong>Share</strong>, pick the route and check the preview.
+            Include <strong>Phone numbers</strong> or{" "}
+            <strong>Organizer notes</strong> only if needed.
+          </p>
+          <p>
+            Use <strong>Copy as text</strong> or{" "}
+            <strong>Save route file</strong> and send it privately. Some phones
+            let you share directly.
+          </p>
+          <Screenshot
+            image={shareRoute}
+            alt="The Share a route page for Walker 1 with optional details, copy and save buttons, and a preview."
+          >
+            Check what the volunteer will see.
+          </Screenshot>
+        </div>
+        <div>
+          <h3>Print a route sheet</h3>
+          <p>
+            Choose <strong>Print</strong> in the planner. Select one or all
+            routes. Wait for the maps to load.
+          </p>
+          <p>
+            Choose <strong>Print</strong> again to print or save a PDF. If a map
+            fails to load, you can still print the stop list.
+          </p>
+          <Screenshot
+            image={printRoutes}
+            alt="Walker 1’s printed route sheet with a numbered map and a list of stops with Done checkboxes."
+          >
+            Volunteers can check off stops as they go.
+          </Screenshot>
+        </div>
+      </div>
+      <Tip>
+        <strong>Changed a route?</strong> Send a fresh copy. Earlier copies
+        won’t update.
+      </Tip>
+    </Step>
+  );
+}
+
+function Reference() {
+  return (
+    <>
+      <section id="privacy">
+        <h2>
+          <Icon name="shield" size={25} />
+          Protect recipient privacy
+        </h2>
+        <p>
+          Names, addresses, phone numbers and instructions are private. Share
+          only what each volunteer needs for their route. Keep route files and
+          printed sheets within the delivery team.
+        </p>
+        <p>
+          Map, address lookup and routing services may receive location
+          information. For training or public screenshots, use fictional
+          deliveries like the examples in this guide.
+        </p>
+      </section>
+      <section id="faq">
+        <h2>Common questions</h2>
+        <h3>Do I need coordinates in my CSV?</h3>
+        <p>
+          No. Leave both <strong>Latitude</strong> and{" "}
+          <strong>Longitude</strong> blank for address lookup, or fill in both
+          if you know them.
+        </p>
+        <h3>What if some deliveries didn’t appear?</h3>
+        <p>
+          Check the import message for skipped rows or addresses the planner
+          couldn’t place. Fix the names and addresses or add coordinates. Use{" "}
+          <strong>Add from CSV</strong> with just the missing rows so you don’t
+          duplicate the others.
+        </p>
+        <h3>Can I start a group before picking pins?</h3>
+        <p>
+          Yes. With no pins picked, choose <strong>Create group</strong>. Set up
+          the group, then tap pins to add stops and choose <strong>Done</strong>
+          . Suggestions are optional.
+        </p>
+        <h3>How can I practice safely?</h3>
+        <p>
+          Open the planner in a separate browser profile so your working plan
+          stays untouched. Use the sample deliveries there or open{" "}
+          <strong>More tools</strong>, then <strong>Test data</strong>. Never
+          replace a real plan with practice data.
+        </p>
+        <h3>Do volunteers need the planner?</h3>
+        <p>
+          No. A text message, route file or printed sheet is enough. If a stop
+          changes, send an updated copy.
+        </p>
+      </section>
+    </>
+  );
+}
 
 export default function GuidePage() {
   return (
-    <div className="guide-page min-h-screen text-zinc-900">
-      <header className="border-b border-zinc-200 bg-white print:hidden">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <p className="text-sm font-semibold text-teal-900">
-            Astoria Food Pantry · Delivery planner
-          </p>
-          <Link
-            href="/"
-            className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white hover:bg-teal-900"
-          >
-            Open delivery planner
+    <div className="guide-page">
+      <header>
+        <div className="guide-width">
+          <div className="guide-brand">
+            <PantryBag />
+            Astoria Food Pantry<span>Delivery planner</span>
+          </div>
+          <PrintGuide />
+          <Link href="/" className="guide-link">
+            <span>
+              Open <span>delivery </span>planner
+            </span>
+            <Icon name="arrow" size={18} />
           </Link>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6">
-        <section className="space-y-4 rounded-xl border border-teal-200 bg-teal-50 p-5 sm:p-8 print:border-0 print:bg-white print:p-0">
-          <p className="text-xs font-semibold tracking-wide text-teal-800 uppercase">
-            Getting started
-          </p>
-          <h1 className="max-w-2xl text-3xl font-semibold tracking-tight text-teal-950 sm:text-4xl">
-            Plan neighborhood food deliveries
-          </h1>
-          <p className="max-w-2xl leading-relaxed text-zinc-700">
-            A guide for delivery coordinators and volunteers. Bring delivery
-            locations together on a map, organize manageable groups and prepare
-            clear route instructions for people walking, cycling or driving.
-          </p>
-          <p className="text-sm text-zinc-600">
-            Screenshots use fictional sample deliveries. To print this guide or
-            save it as a PDF, use your browser&apos;s Print command.
-          </p>
-        </section>
-
-        <div className="grid gap-8 md:grid-cols-[13rem_minmax(0,1fr)] print:block">
-          <nav
-            aria-label="Guide sections"
-            className="self-start rounded-lg border border-zinc-200 bg-white p-4 md:sticky md:top-4 print:hidden"
-          >
-            <h2 className="mb-3 text-sm font-semibold">On this page</h2>
-            <ul className="space-y-2 text-sm">
-              {sections.map((section) => (
-                <li key={section.id}>
-                  <a
-                    href={`#${section.id}`}
-                    className="text-teal-800 hover:underline"
-                  >
-                    {section.title}
-                  </a>
-                </li>
-              ))}
-              <li>
-                <a href="#privacy" className="text-teal-800 hover:underline">
-                  Recipient privacy
-                </a>
-              </li>
-              <li>
-                <a href="#faq" className="text-teal-800 hover:underline">
-                  Common questions
-                </a>
-              </li>
-            </ul>
-          </nav>
-          <div className="min-w-0 space-y-6">
-            {sections.map((section, index) => (
-              <section
-                key={section.id}
-                id={section.id}
-                className="scroll-mt-6 space-y-3 rounded-xl border border-zinc-200 bg-white p-5 sm:p-6"
-              >
-                <p className="text-xs font-semibold tracking-wide text-teal-700 uppercase">
-                  Step {index + 1}
-                </p>
-                <h2 className="text-xl font-semibold">{section.title}</h2>
-                {section.paragraphs.map((paragraph) => (
-                  <p key={paragraph} className="leading-relaxed text-zinc-700">
-                    {paragraph}
-                  </p>
-                ))}
-                {section.figures.map(({ image, alt, caption }) => (
-                  <figure
-                    key={image.src}
-                    className="space-y-2 pt-2 print:break-inside-avoid"
-                  >
-                    {/* Small on a phone: a tap opens the full-size image. */}
-                    <a
-                      href={image.src}
-                      className="block"
-                      title="Open full size"
-                    >
-                      <Image
-                        src={image}
-                        alt={alt}
-                        // Captured at 2x: show them at their on-screen size.
-                        style={{ maxWidth: image.width / 2 }}
-                        sizes="(min-width: 768px) 720px, 100vw"
-                        className="h-auto w-full rounded-lg border border-zinc-200"
-                      />
-                    </a>
-                    <figcaption className="text-sm text-zinc-600">
-                      {caption}
-                    </figcaption>
-                  </figure>
-                ))}
-              </section>
-            ))}
-            <section
-              id="privacy"
-              className="scroll-mt-6 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-5 sm:p-6 print:break-inside-avoid"
-            >
-              <h2 className="text-xl font-semibold">
-                Protect recipient privacy
-              </h2>
-              <p className="leading-relaxed text-zinc-700">
-                Names, addresses, phone numbers and delivery instructions are
-                private. Keep real plans and route files within the authorized
-                delivery team. Use fictional data for public demonstrations and
-                avoid posting screenshots of actual deliveries. Map, address
-                lookup and routing services may receive location information.
+      <main>
+        <div className="guide-welcome">
+          <div className="guide-width">
+            <div>
+              <p className="guide-label">
+                <Icon name="book" size={19} />
+                Volunteer guide
               </p>
-            </section>
-            <section id="faq" className="scroll-mt-6 space-y-4">
-              <h2 className="text-xl font-semibold">Common questions</h2>
-              {questions.map(({ question, answer }) => (
-                <div
-                  key={question}
-                  className="space-y-2 rounded-lg border border-zinc-200 bg-white p-4 print:break-inside-avoid"
-                >
-                  <h3 className="font-semibold">{question}</h3>
-                  <p className="leading-relaxed text-zinc-700">{answer}</p>
-                </div>
-              ))}
-            </section>
-            <Link
-              href="/"
-              className="inline-block rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white hover:bg-teal-900 print:hidden"
-            >
-              Back to delivery planner
-            </Link>
+              <h1 className={display.className}>
+                Plan neighborhood
+                <br /> food{" "}
+                <span>
+                  deliveries
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 255 15"
+                    preserveAspectRatio="none"
+                  >
+                    <path
+                      fill="currentColor"
+                      d="M2 10Q114 -7 248 7Q259 10 252 14Q118 5 4 15Q-3 15 2 10"
+                    />
+                  </svg>
+                </span>
+              </h1>
+              <p>
+                Thanks for helping our neighbors get groceries. Let’s turn your
+                list of addresses into routes volunteers can walk, bike or
+                drive.
+              </p>
+            </div>
+            <Image
+              src={neighborhood}
+              alt=""
+              preload
+              sizes="(min-width: 1240px) 600px, (min-width: 760px) 47vw, 90vw"
+            />
           </div>
+        </div>
+        <div className="guide-width guide-layout">
+          <GuideNav sections={sections} />
+          <article>
+            <AddDeliveries />
+            <PickPins />
+            <CreateGroups />
+            <AdjustGroups />
+            <ReviewRoutes />
+            <ShareRoutes />
+            <Reference />
+            <footer>
+              <p>All examples use fictional deliveries.</p>
+              <Link href="/" className="guide-link">
+                Back to delivery planner <Icon name="arrow" size={18} />
+              </Link>
+            </footer>
+          </article>
         </div>
       </main>
     </div>
