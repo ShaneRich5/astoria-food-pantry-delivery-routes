@@ -17,6 +17,7 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
+    "driver.js": "^1.14.0",
     "leaflet": "^1.9.4",
     "next": "^16.4.6",
     "papaparse": "^5.7.1",
