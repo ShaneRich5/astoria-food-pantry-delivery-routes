@@ -1213,6 +1213,7 @@ export function Home() {
         </div>
         <nav
           aria-label="Plan actions"
+          data-tour="plan-actions"
           className="flex flex-wrap items-center gap-2"
         >
           <Link href="/guide" className={headerButton}>
@@ -1318,7 +1319,10 @@ export function Home() {
       </div>
       <div className="flex min-h-0 flex-1 flex-col items-stretch gap-3 px-3 pb-4 min-[680px]:flex-row lg:px-5">
         {/* Map tools, selection and radius guides form one workspace panel. */}
-        <main className="min-w-0 overflow-hidden rounded-lg border border-zinc-200 min-[680px]:flex-1 self-start w-full">
+        <main
+          data-tour="delivery-map"
+          className="min-w-0 overflow-hidden rounded-lg border border-zinc-200 min-[680px]:flex-1 self-start w-full"
+        >
           <Map
             fitKey={deliverySource}
             toolResetKey={toolResetKey}
@@ -1364,6 +1368,7 @@ export function Home() {
 
         <aside
           aria-label="Groups and deliveries"
+          data-tour="delivery-groups"
           className="flex w-full shrink-0 flex-col gap-3 rounded-lg border border-zinc-200 bg-white p-3 min-[680px]:w-56 min-[680px]:max-h-[calc(100dvh-180px)] min-[680px]:overflow-y-auto xl:w-80"
         >
           <h2 className="border-b border-zinc-200 pb-3 text-sm font-semibold">
@@ -1382,6 +1387,7 @@ export function Home() {
             <button
               type="button"
               onClick={() => handleCreateGroup()}
+              data-tour="create-group"
               className="rounded-lg border border-teal-200 bg-teal-100 px-3 py-2.5 text-sm font-semibold text-teal-950 hover:bg-teal-200"
             >
               {selectedIds.size > 0
@@ -1391,6 +1397,7 @@ export function Home() {
             <button
               type="button"
               onClick={() => quickImportInput.current?.click()}
+              data-tour="import-deliveries"
               title="Add deliveries from a CSV file"
               className="rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
             >
@@ -1478,7 +1485,10 @@ export function Home() {
 
           {/* Everything a volunteer doesn't need every time lives down
                 here, folded away. */}
-          <details className="group rounded-lg border border-zinc-200 bg-zinc-50">
+          <details
+            data-tour="more-tools"
+            className="group rounded-lg border border-zinc-200 bg-zinc-50"
+          >
             <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-zinc-700">
               More tools
               <span className="ml-1 font-normal text-zinc-500">
