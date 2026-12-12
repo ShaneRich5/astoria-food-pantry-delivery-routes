@@ -1,19 +1,47 @@
 import type { Metadata } from "next";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
+import createGroup from "@/public/guide/create-group.png";
+import editPins from "@/public/guide/edit-pins.png";
+import importDeliveries from "@/public/guide/import-deliveries.png";
+import printRoutes from "@/public/guide/print-routes.png";
+import reviewGroup from "@/public/guide/review-group.png";
+import selectDeliveries from "@/public/guide/select-deliveries.png";
+import shareRoute from "@/public/guide/share-route.png";
+import "./guide.css";
 
 export const metadata: Metadata = {
   title: "Delivery planner guide — Astoria Food Pantry",
   description: "Learn how to plan and share neighborhood food delivery routes.",
 };
 
-const sections = [
+type Figure = { image: StaticImageData; alt: string; caption: string };
+
+type Section = {
+  id: string;
+  title: string;
+  paragraphs: string[];
+  figures: Figure[];
+};
+
+// Screenshots come from e2e/screenshots/guide.screenshots.ts, with
+// fictional deliveries only. Re-run it when a screen shown here changes.
+const sections: Section[] = [
   {
     id: "import-deliveries",
     title: "Import your deliveries",
     paragraphs: [
       "Open More tools, then Import deliveries and Download template. Fill in one row per delivery. Name and Address are required; include both Latitude and Longitude if you know them, or leave both blank to request an address lookup.",
       "Use Import or Add from CSV to add deliveries to the current plan. Replace with CSV clears existing deliveries and groups after confirmation. Check the import status for skipped or unplaced rows and correct them before continuing.",
-      "For an individual delivery, use Add delivery or the map's Add tool. Check the address, pin position, bag count and instructions.",
+      "For an individual delivery, use Add delivery or the map's Add on map tool. Check the address, pin position, bag count and instructions.",
+    ],
+    figures: [
+      {
+        image: importDeliveries,
+        alt: "The Import deliveries panel in More tools, with Download template, Add from CSV and Replace with CSV buttons.",
+        caption:
+          "More tools → Import deliveries. Add from CSV keeps what's already in the plan; Replace with CSV starts over.",
+      },
     ],
   },
   {
@@ -21,7 +49,15 @@ const sections = [
     title: "Understand the map",
     paragraphs: [
       "The pantry is the starting point. Delivery pins show where stops are located, and group colors distinguish assigned deliveries. Tap a pin to inspect it.",
-      "The distance rings are planning guides, not boundaries or guarantees of a safe or accessible route. Use Select to pick pins individually or draw around several deliveries with the selection tools.",
+      "The distance rings are planning guides, not boundaries or guarantees of a safe or accessible route. Use Select to pick pins individually, or Lasso, Polygon or Box to draw around several deliveries at once. Picked pins get a yellow ring, and the bar under the map counts the deliveries and bags you picked.",
+    ],
+    figures: [
+      {
+        image: selectDeliveries,
+        alt: "The planner map with four delivery pins ringed in yellow inside the walking ring, and a bar below reading 4 deliveries picked, 4 bags.",
+        caption:
+          "Four nearby deliveries picked with Select. The circle is the walking-distance ring around the pantry.",
+      },
     ],
   },
   {
@@ -30,7 +66,15 @@ const sections = [
     paragraphs: [
       "Pick nearby deliveries, then choose Create group. Set a name, color and travel mode. You can also create an empty group and add pins afterward.",
       "If you prefer a starting point, open More tools and use Suggest groups. It only considers deliveries not already in a group; it leaves existing groups intact. Stops outside the bicycle ring stay unassigned.",
-      "Choose walking, cycling or driving based on the actual volunteer, bag count, equipment and conditions. For a walking group taking a cart, select Taking a cart so the route returns to the pantry.",
+      "Choose Walking, Bicycle or Car based on the actual volunteer, bag count, equipment and conditions. For a walking group taking a cart, select Taking a cart so the route returns to the pantry.",
+    ],
+    figures: [
+      {
+        image: createGroup,
+        alt: "The Create group dialog with a Name field, travel choices Walking, Bicycle and Car, a Taking a cart checkbox and color swatches.",
+        caption:
+          "Create group: name the group, choose how the volunteer travels and pick a color.",
+      },
     ],
   },
   {
@@ -40,13 +84,29 @@ const sections = [
       "Use Edit pins on a group to add or remove deliveries by tapping their pins, then choose Done. You can also select several stops and move them together, use a pin's Move to control, or drag stops between groups in the list.",
       "Lock a group to protect its membership from accidental changes. Unlock it before changing membership. Use Undo or Redo in the header if you need to correct a change.",
     ],
+    figures: [
+      {
+        image: editPins,
+        alt: "The map in Edit pins mode, with a banner reading Editing Walker 1, 5 stops, 5 bags, and Undo and Done buttons. The group's stops are numbered along a blue line from the pantry.",
+        caption:
+          "Edit pins: tap a pin to add it to the group, tap one of its own pins to take it out. The banner's Undo reverses a mis-tap.",
+      },
+    ],
   },
   {
     id: "review-routes",
     title: "Review routes before sending",
     paragraphs: [
       "Open each group to review the travel mode, bag count and stop order. Use the arrows or drag stops to rearrange them, or choose Suggest stop order for a starting point. This changes the order, not group membership.",
-      "Check that every intended delivery is assigned. Street-following directions may be unavailable; a dashed straight line or straight-line distance is an estimate, not navigation instructions. Try again when appropriate and verify a practical route.",
+      "Check that every intended delivery is assigned. Street directions may be unavailable: then the group shows a warning with Try again, the map joins stops with straight lines (dashed on printed sheets), and the distance is marked straight line. Those are estimates, not directions, so check a practical route before sending it.",
+    ],
+    figures: [
+      {
+        image: reviewGroup,
+        alt: "An open group card for Walker 1: Walking, 5 stops, 5 bags, with Edit pins, Suggest stop order and Lock, a note about street directions not loading, and the five stops in order with arrows to move them.",
+        caption:
+          "An open group. The arrows and drag handles change the stop order; the warning means the distance is a straight-line estimate.",
+      },
     ],
   },
   {
@@ -56,6 +116,20 @@ const sections = [
       "Choose Share in the header and select the volunteer's route. Review the preview, choose whether additional phone numbers or organizer notes are needed, then copy the text or save the route file. On supported phones, you can share directly.",
       "Shared routes are snapshots, not live links to your plan. Send a fresh copy if the route changes. Only send the volunteer the information needed for their assignment.",
       "Choose Print for route maps and ordered stop lists. Wait for the maps to load before printing or saving a PDF from the browser. If a map cannot load, the stop list is still available.",
+    ],
+    figures: [
+      {
+        image: shareRoute,
+        alt: "The Share a route page with Walker 1 chosen, Also include checkboxes for Phone numbers and Organizer notes, Copy as text and Save route file buttons, and a preview of what the volunteer will see.",
+        caption:
+          "Share a route: pick the route, choose what else to include and check the preview before you send it.",
+      },
+      {
+        image: printRoutes,
+        alt: "The Print route sheets page showing Walker 1's sheet: a numbered map and a table of stops with address, recipient, instructions and a Done checkbox.",
+        caption:
+          "Print route sheets: one page per route, with a numbered map and a stop list to tick off.",
+      },
     ],
   },
 ];
@@ -85,7 +159,7 @@ const questions = [
 
 export default function GuidePage() {
   return (
-    <div className="min-h-screen text-zinc-900">
+    <div className="guide-page min-h-screen text-zinc-900">
       <header className="border-b border-zinc-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <p className="text-sm font-semibold text-teal-900">
@@ -113,8 +187,8 @@ export default function GuidePage() {
             clear route instructions for people walking, cycling or driving.
           </p>
           <p className="text-sm text-zinc-600">
-            To print this guide or save it as a PDF, use your browser&apos;s
-            Print command.
+            Screenshots use fictional sample deliveries. To print this guide or
+            save it as a PDF, use your browser&apos;s Print command.
           </p>
         </section>
 
@@ -152,7 +226,7 @@ export default function GuidePage() {
               <section
                 key={section.id}
                 id={section.id}
-                className="scroll-mt-6 space-y-3 rounded-xl border border-zinc-200 bg-white p-5 sm:p-6 print:break-inside-avoid"
+                className="scroll-mt-6 space-y-3 rounded-xl border border-zinc-200 bg-white p-5 sm:p-6"
               >
                 <p className="text-xs font-semibold tracking-wide text-teal-700 uppercase">
                   Step {index + 1}
@@ -162,6 +236,31 @@ export default function GuidePage() {
                   <p key={paragraph} className="leading-relaxed text-zinc-700">
                     {paragraph}
                   </p>
+                ))}
+                {section.figures.map(({ image, alt, caption }) => (
+                  <figure
+                    key={image.src}
+                    className="space-y-2 pt-2 print:break-inside-avoid"
+                  >
+                    {/* Small on a phone: a tap opens the full-size image. */}
+                    <a
+                      href={image.src}
+                      className="block"
+                      title="Open full size"
+                    >
+                      <Image
+                        src={image}
+                        alt={alt}
+                        // Captured at 2x: show them at their on-screen size.
+                        style={{ maxWidth: image.width / 2 }}
+                        sizes="(min-width: 768px) 720px, 100vw"
+                        className="h-auto w-full rounded-lg border border-zinc-200"
+                      />
+                    </a>
+                    <figcaption className="text-sm text-zinc-600">
+                      {caption}
+                    </figcaption>
+                  </figure>
                 ))}
               </section>
             ))}
