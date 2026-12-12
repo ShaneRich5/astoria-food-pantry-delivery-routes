@@ -50,7 +50,7 @@ test("guide content stays visible when printing", async ({ page }) => {
 test("every guide screenshot loads and is described", async ({ page }) => {
   await page.goto("/guide");
   const images = page.locator("main figure img");
-  await expect(images).toHaveCount(7);
+  await expect(images).toHaveCount(8);
   for (const image of await images.all()) {
     await image.scrollIntoViewIfNeeded();
     expect((await image.getAttribute("alt"))?.length).toBeGreaterThan(20);
@@ -58,7 +58,7 @@ test("every guide screenshot loads and is described", async ({ page }) => {
       .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0);
   }
-  await expect(page.locator("main figure figcaption")).toHaveCount(7);
+  await expect(page.locator("main figure figcaption")).toHaveCount(8);
 });
 
 /** The page size the browser prints at, from the PDF it makes. */
@@ -76,4 +76,18 @@ test("the guide prints in portrait without changing map sheets", async ({
   // The map sheets keep the landscape default.
   await page.goto("/print");
   expect(await printedPageSize(page)).toBe("0 0 792 612");
+});
+
+test("the guide explains the planner walkthrough", async ({ page }) => {
+  await page.goto("/guide");
+  await page
+    .getByRole("navigation", { name: "Guide sections" })
+    .getByRole("link", { name: "Take the walkthrough" })
+    .click();
+  await expect(page).toHaveURL(/#walkthrough$/);
+  const section = page.locator("#walkthrough");
+  await expect(section).toContainText(
+    "open Help and choose Take the walkthrough",
+  );
+  await expect(section).toContainText("Replay walkthrough");
 });
