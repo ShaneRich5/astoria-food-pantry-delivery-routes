@@ -26,6 +26,7 @@ import { milesToMeters } from "@/lib/distance";
 import { plural, routeBags } from "@/lib/planTotals";
 import { shownGuides } from "@/lib/radiusGuides";
 import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
+import { isTourActive } from "@/lib/onboarding/tour-progress";
 import {
   idsInPolygon,
   stackPins,
@@ -177,6 +178,8 @@ export function Map({
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
+      // Escape belongs to the walkthrough while it's open.
+      if (isTourActive()) return;
       setShapeCorners((corners) => {
         if (corners.length === 0) setTool(null);
         return [];

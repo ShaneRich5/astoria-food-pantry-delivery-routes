@@ -11,6 +11,7 @@ import {
 import { CsvImportPanel } from "@/components/csv-import-panel";
 import { DeliveryEditor } from "@/components/delivery-editor";
 import { DeliveryTable, findRouteName } from "@/components/delivery-table";
+import { HelpMenu } from "@/components/help-menu";
 import type { DragPayload } from "@/components/route-card";
 import { RoutePanel } from "@/components/route-panel";
 import { SaveToSheetDialog } from "@/components/save-to-sheet-dialog";
@@ -67,6 +68,7 @@ import {
   withLockedRoutes,
 } from "@/lib/routeEdits";
 import { getDefaultPlannerState, getStorageAdapter } from "@/lib/storage";
+import { isTourActive } from "@/lib/onboarding/tour-progress";
 import { placeEveryDelivery } from "@/lib/storage/migrate";
 import { bagsFor, plural } from "@/lib/planTotals";
 import { PANTRY } from "@/lib/types";
@@ -1142,6 +1144,8 @@ export function Home() {
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (!(e.ctrlKey || e.metaKey)) return;
+      // Nothing changes behind the walkthrough.
+      if (isTourActive()) return;
       const target = e.target as HTMLElement | null;
       if (
         target?.closest("input, textarea, select, [contenteditable='true']")
@@ -1165,6 +1169,8 @@ export function Home() {
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
+      // Escape belongs to the walkthrough while it's open.
+      if (isTourActive()) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest("input, textarea, select")) return;
       // A dialog or the edit panel closes first, on its own.
@@ -1216,9 +1222,7 @@ export function Home() {
           data-tour="plan-actions"
           className="flex flex-wrap items-center gap-2"
         >
-          <Link href="/guide" className={headerButton}>
-            User guide
-          </Link>
+          <HelpMenu className={headerButton} />
           <div className="flex">
             <button
               type="button"
