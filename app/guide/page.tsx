@@ -169,7 +169,9 @@ export default function GuidePage() {
               id="privacy"
               className="scroll-mt-6 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-5 sm:p-6 print:break-inside-avoid"
             >
-              <h2 className="text-xl font-semibold">Protect recipient privacy</h2>
+              <h2 className="text-xl font-semibold">
+                Protect recipient privacy
+              </h2>
               <p className="leading-relaxed text-zinc-700">
                 Names, addresses, phone numbers and delivery instructions are
                 private. Keep real plans and route files within the authorized
