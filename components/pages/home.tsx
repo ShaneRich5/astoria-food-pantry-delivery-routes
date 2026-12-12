@@ -1215,6 +1215,9 @@ export function Home() {
           aria-label="Plan actions"
           className="flex flex-wrap items-center gap-2"
         >
+          <Link href="/guide" className={headerButton}>
+            User guide
+          </Link>
           <div className="flex">
             <button
               type="button"

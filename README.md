@@ -43,8 +43,18 @@ Component files under `components/` are kebab-case (`route-card.tsx`). See [AGEN
 Deliveries come from a CSV file: **Import deliveries › Download template** gives
 a CSV with every column the importer reads and one example row, which can be
 filled in and imported back with **Add from CSV** or **Replace with CSV**.
-Name, Address, Latitude and Longitude are required; invalid rows are skipped and
-reported. Until something is imported, the app shows sample deliveries.
+Name and Address are required; provide both Latitude and Longitude or leave both
+blank to look up the address. Invalid or unplaced rows are skipped and reported.
+Until something is imported, the app shows sample deliveries.
+
+The public user guide is available at `/guide` and linked from the planner.
+Its screenshots (in `public/guide/`) use fictional data only. When a screen
+the guide shows changes, start the planner with `npm run dev` and regenerate
+them:
+
+```bash
+npx playwright test -c e2e/screenshots/playwright.config.ts guide --project desktop
+```
 
 Loading from and saving to a Google Sheet is built but hidden while the pantry
 decides how delivery data is managed. Set `NEXT_PUBLIC_ENABLE_GOOGLE_SHEETS=true`

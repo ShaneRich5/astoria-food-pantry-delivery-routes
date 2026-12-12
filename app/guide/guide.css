@@ -1,0 +1,11 @@
+/* The guide prints on US Letter portrait. A named page keeps this from
+   changing the landscape map sheets at /print, which use the default
+   @page in globals.css. */
+@page guide {
+  size: letter portrait;
+  margin: 0.6in;
+}
+
+.guide-page {
+  page: guide;
+}
