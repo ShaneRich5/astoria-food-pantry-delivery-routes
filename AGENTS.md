@@ -17,6 +17,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - ESLint enforces this (`eslint-plugin-check-file` in `eslint.config.mjs`), so a PascalCase file under `components/` fails `npm run lint`, the pre-commit hook, and CI.
 - On Windows, do case-only renames with `git mv` (e.g. `git mv components/Foo.tsx components/foo.tsx`). A plain rename leaves the old casing in git, and the Linux build on Vercel won't find the file.
 
+## Onboarding and user documentation
+
+- Use Driver.js for in-app guided walkthroughs and keep the standalone user guide at `/guide`.
+- Treat onboarding and the guide as part of the UI contract. When changing a screen, label, control, map interaction, or delivery workflow, review the corresponding tour steps, target selectors, guide instructions, screenshots, and deep links in the same PR. Update affected material or explicitly record why no update is needed.
+- Use stable `data-tour` attributes rather than presentation classes or translated labels. Keep tours optional, replayable, responsive, and keyboard accessible; handle missing targets without trapping users.
+- Review the Driver.js dependency during regular dependency maintenance. Apply appropriate security and compatibility updates, regenerate the lockfile with npm, and verify the walkthroughs after upgrades.
+- Use only synthetic delivery data in public guides, screenshots, and practice tours. Hands-on walkthroughs must not overwrite, publish, or otherwise modify real delivery records.
+- Add or update Playwright coverage for affected walkthroughs (including skip/replay, missing targets, and mobile layout) and guide links. Run the relevant tests and normal project checks before requesting review.
+
 ## Before you finish
 
 Run `npm run check` (ESLint, Prettier check, type-check). CI additionally runs `npm run build` on every PR and every push to `main`.
