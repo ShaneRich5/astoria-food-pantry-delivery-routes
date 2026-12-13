@@ -2,6 +2,7 @@
 
 import { display } from "@/app/fonts";
 import { useEffect, useRef } from "react";
+import { isTourActive } from "@/lib/onboarding/tour-progress";
 import type { ContactMethod, Delivery } from "@/lib/types";
 
 interface DeliveryEditorProps {
@@ -58,7 +59,7 @@ export function DeliveryEditor({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !isTourActive()) onClose();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);

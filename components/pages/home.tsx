@@ -12,6 +12,7 @@ import {
   type NewGroup,
 } from "@/components/create-group-dialog";
 import { CsvImportPanel } from "@/components/csv-import-panel";
+import { HelpMenu } from "@/components/help-menu";
 import { DeliveryEditor } from "@/components/delivery-editor";
 import { DeliveryTable, findRouteName } from "@/components/delivery-table";
 import type { DragPayload } from "@/components/route-card";
@@ -69,6 +70,7 @@ import {
   UNASSIGNED_ROUTE_ID,
   withLockedRoutes,
 } from "@/lib/routeEdits";
+import { isTourActive } from "@/lib/onboarding/tour-progress";
 import { getDefaultPlannerState, getStorageAdapter } from "@/lib/storage";
 import { placeEveryDelivery } from "@/lib/storage/migrate";
 import { bagsFor, plural } from "@/lib/planTotals";
@@ -1146,7 +1148,11 @@ export function Home() {
   });
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (!(e.ctrlKey || e.metaKey) || document.querySelector("dialog[open]"))
+      if (
+        isTourActive() ||
+        !(e.ctrlKey || e.metaKey) ||
+        document.querySelector("dialog[open]")
+      )
         return;
       const target = e.target as HTMLElement | null;
       if (
@@ -1170,7 +1176,7 @@ export function Home() {
   // Escape drops whatever is picked (the map also puts its tool down).
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || isTourActive()) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest("input, textarea, select")) return;
       // A dialog or the edit panel closes first, on its own.
@@ -1214,18 +1220,15 @@ export function Home() {
   }
 
   return (
-    <div className="planner-shell">
+    <div className="planner-shell" data-tour="workspace">
       <PlannerHeader>
         <nav
           aria-label="Plan actions"
           data-tour="plan-actions"
           className="plan-actions"
         >
-          <Link href="/guide" className="plan-button quiet">
-            <Icon name="book" size={18} />
-            User guide
-          </Link>
-          <div className="flex items-center gap-1">
+          <HelpMenu />
+          <div className="plan-history flex items-center gap-1">
             <button
               type="button"
               onClick={handleUndo}
@@ -1355,10 +1358,7 @@ export function Home() {
         <PlanSummary routes={routes} unassigned={unassigned} />
       </div>
       <div className="planner-width plan-layout">
-        <main
-          data-tour="delivery-map"
-          className="plan-panel min-w-0 flex-1 self-start overflow-hidden"
-        >
+        <main className="plan-panel min-w-0 flex-1 self-start overflow-hidden">
           <Map
             fitKey={deliverySource}
             toolResetKey={toolResetKey}
@@ -1403,11 +1403,14 @@ export function Home() {
 
         <aside
           aria-label="Groups and deliveries"
-          data-tour="delivery-groups"
+          data-tour="groups-panel"
           className="plan-panel plan-groups"
         >
           <div className="group-content">
-            <div className="flex items-center gap-2.5">
+            <div
+              data-tour="delivery-groups"
+              className="flex items-center gap-2.5"
+            >
               <span className="grid size-9 place-items-center rounded-xl bg-[#f3eaff] text-[#7435ab]">
                 <Icon name="route" />
               </span>

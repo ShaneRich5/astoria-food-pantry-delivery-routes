@@ -23,6 +23,7 @@ import { Icon } from "./pantry-icons";
 import { PantryMarker } from "@/components/pantry-marker";
 import { RadiusGuidesControl } from "@/components/radius-guides-control";
 import { StackMarker } from "@/components/stack-marker";
+import { isTourActive } from "@/lib/onboarding/tour-progress";
 import { UNASSIGNED_COLOR } from "@/lib/colors";
 import { milesToMeters } from "@/lib/distance";
 import { plural, routeBags } from "@/lib/planTotals";
@@ -169,7 +170,12 @@ export function Map({
   // Escape puts the tool down and drops a half-drawn shape.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (
+        e.key !== "Escape" ||
+        isTourActive() ||
+        document.querySelector("dialog[open]")
+      )
+        return;
       setShapeCorners((corners) => {
         if (corners.length === 0) setTool(null);
         return [];
@@ -291,7 +297,12 @@ export function Map({
 
   return (
     <div className="map-workspace">
-      <div role="group" aria-label="Map tools" className="map-toolbar">
+      <div
+        data-tour="delivery-map"
+        role="group"
+        aria-label="Map tools"
+        className="map-toolbar"
+      >
         <div className="map-select-tools">
           <button
             type="button"

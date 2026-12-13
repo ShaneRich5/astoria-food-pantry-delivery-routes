@@ -1,0 +1,221 @@
+/* The header keeps Help available even when space is tight. */
+.planner-header .planner-width {
+  position: relative;
+}
+.planner-shell .plan-button.tour-shortcut {
+  background: #e3f5ed;
+  color: #00594b;
+  border-color: #c1e7d9;
+  &:hover {
+    background: #d4efe4;
+  }
+}
+.help-flyout {
+  position: absolute;
+  z-index: 1150;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(252px, calc(100vw - 32px));
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 10px 32px #133c352b;
+  svg {
+    color: var(--green);
+  }
+}
+@media (min-width: 680px) and (max-width: 1120px) {
+  .plan-actions .tour-shortcut {
+    display: none;
+  }
+}
+@media (max-width: 679px) {
+  .planner-shell .plan-button.tour-shortcut {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-height: 34px;
+    padding: 0.38rem 0.68rem;
+    font-size: 0.79rem;
+  }
+  .plan-actions {
+    margin-top: 0.24rem;
+  }
+}
+@media (max-width: 380px) {
+  .planner-shell .plan-button.tour-shortcut {
+    padding-inline: 0.44rem;
+    font-size: 0.73rem;
+  }
+  .plan-actions [data-tour="help-menu"] .plan-button {
+    padding-inline: 0;
+    gap: 0.2rem;
+  }
+}
+
+/* A sticky sidebar can be taller than a phone in landscape. Let the
+   walkthrough scroll all the way to More tools in that case. */
+@media (max-height: 620px) {
+  .driver-active .plan-groups,
+  .driver-active .plan-more:not([open]) {
+    position: static;
+    max-height: none;
+  }
+  .driver-active [data-tour] {
+    scroll-margin-top: 9px;
+  }
+  .driver-popover.planner-tour {
+    --tour-width: 520px;
+  }
+}
+
+/* Driver mounts to the document, outside the workspace. */
+.driver-popover.planner-tour {
+  --tone: #006d5c;
+  --tint: #e2f5ed;
+  &[data-tone="blue"] {
+    --tone: #1e57ac;
+    --tint: #e6efff;
+  }
+  &[data-tone="purple"] {
+    --tone: #7435ab;
+    --tint: #f3eaff;
+  }
+  &[data-tone="orange"] {
+    --tone: #ab4208;
+    --tint: #fff0df;
+  }
+  &[data-tone="pink"] {
+    --tone: #ae2567;
+    --tint: #fce7f2;
+  }
+  &[data-tone="green"] {
+    --tone: #207144;
+    --tint: #e3f6eb;
+  }
+  font-family: var(--font-sans), Arial, sans-serif;
+  color: #113d35;
+  border-radius: 18px;
+  padding: 24px 22px 20px;
+  min-width: 0;
+  width: min(var(--tour-width, 365px), 100vw - 32px);
+  max-width: none;
+  box-shadow: 0 12px 50px #112d2a38;
+  .driver-popover-title {
+    color: #113d35;
+    font-size: 1.45rem;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    padding-right: 48px;
+  }
+  .driver-popover-description {
+    font-size: 0.94rem;
+    line-height: 1.52;
+    color: #344c46;
+    margin-top: 12px;
+    strong {
+      color: var(--tone);
+      font-weight: 650;
+    }
+  }
+  .driver-popover-close-btn {
+    top: 12px;
+    right: 12px;
+    width: 46px;
+    height: 40px;
+    font-size: 0.86rem;
+    color: #486459;
+    font-weight: 600;
+    border-radius: 9px;
+    &:hover {
+      background: #f2f6f3;
+    }
+  }
+  .driver-popover-footer {
+    position: relative;
+    padding-top: 19px;
+    margin-top: 18px;
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: 100%;
+      height: 5px;
+      border-radius: 6px;
+      background: linear-gradient(
+        to right,
+        var(--tone) var(--progress),
+        var(--tint) var(--progress)
+      );
+    }
+  }
+  .driver-popover-progress-text {
+    color: var(--tone);
+    font-size: 0.84rem;
+    font-weight: 650;
+  }
+  .driver-popover-footer button {
+    min-height: 42px;
+    font:
+      600 0.9rem/1.2 var(--font-sans),
+      Arial,
+      sans-serif;
+    color: #113d35;
+    background: white;
+    padding: 0.6rem 1rem;
+    border-radius: 10px;
+    border: 1px solid #bccfc6;
+    &:hover {
+      background: #eff7f4;
+    }
+    &.driver-popover-next-btn {
+      background: #006d5c;
+      color: white;
+      border-color: transparent;
+      margin-left: 8px;
+    }
+    &.driver-popover-next-btn:hover {
+      background: #004e43;
+    }
+  }
+  button:focus-visible {
+    outline: 3px solid #176fc1;
+    outline-offset: 2px;
+  }
+}
+@media (max-width: 380px), (max-height: 530px) {
+  .driver-popover.planner-tour {
+    padding: 18px 16px 16px;
+    .driver-popover-title {
+      font-size: 1.22rem;
+    }
+    .driver-popover-description {
+      font-size: 0.88rem;
+      line-height: 1.4;
+    }
+    .driver-popover-footer button {
+      padding-inline: 0.75rem;
+    }
+    .driver-popover-close-btn {
+      top: 6px;
+      right: 8px;
+    }
+    .driver-popover-footer {
+      margin-top: 12px;
+      padding-top: 14px;
+    }
+  }
+}
+
+@media (max-height: 350px) {
+  .driver-popover.planner-tour {
+    padding-block: 12px;
+    .driver-popover-description {
+      margin-top: 6px;
+    }
+    .driver-popover-footer {
+      margin-top: 9px;
+      padding-top: 10px;
+    }
+  }
+}

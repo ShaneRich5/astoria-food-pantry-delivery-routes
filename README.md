@@ -47,10 +47,15 @@ Name and Address are required; provide both Latitude and Longitude or leave both
 blank to look up the address. Invalid or unplaced rows are skipped and reported.
 Until something is imported, the app shows sample deliveries.
 
-The public user guide is available at `/guide` and linked from the planner.
-Its screenshots (in `public/guide/`) use fictional data only. When a screen
-the guide shows changes, start the planner with `npm run dev` and regenerate
-them:
+Open **Help** in the planner to take or replay the guided tour, read the
+public guide at `/guide` or copy its link. The tour highlights the controls
+without changing the plan. The guide’s **Take a tour** link opens `/#tour`
+once. Reloading the planner leaves the tour closed.
+
+The screenshots in `public/guide/` use fictional deliveries and simplified
+street maps. When a screen in the guide changes, check the tour steps in
+`lib/onboarding/overview-steps.ts`, start the planner with `npm run dev` and
+regenerate the screenshots with the following command.
 
 ```bash
 npx playwright test -c e2e/screenshots/playwright.config.ts guide --project desktop

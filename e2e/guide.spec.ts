@@ -26,6 +26,28 @@ test("the public guide has direct section links and a planner link", async ({
   ).toHaveAttribute("href", "/");
 });
 
+test("the guide launches the tour once and returns to the planner on exit", async ({
+  page,
+}) => {
+  await page.goto("/guide#walkthrough");
+  await page.getByRole("link", { name: "Take a tour", exact: true }).click();
+  const title = page.getByText("Welcome to the delivery planner", {
+    exact: true,
+  });
+  await expect(title).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await page.keyboard.press("Escape");
+  await expect(title).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Help", exact: true }),
+  ).toBeFocused();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Take a tour", exact: true }),
+  ).toBeVisible();
+  await expect(title).toBeHidden();
+});
+
 test("guide fits a narrow mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/guide#share-routes");
@@ -123,7 +145,7 @@ test("guide content stays visible when printing", async ({ page }) => {
 test("every guide screenshot loads and is described", async ({ page }) => {
   await page.goto("/guide");
   const images = page.locator("main figure img");
-  await expect(images).toHaveCount(7);
+  await expect(images).toHaveCount(8);
   for (const image of await images.all()) {
     await image.scrollIntoViewIfNeeded();
     expect((await image.getAttribute("alt"))?.length).toBeGreaterThan(20);
@@ -131,7 +153,7 @@ test("every guide screenshot loads and is described", async ({ page }) => {
       .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0);
   }
-  await expect(page.locator("main figure figcaption")).toHaveCount(7);
+  await expect(page.locator("main figure figcaption")).toHaveCount(8);
 });
 
 /** The page size the browser prints at, from the PDF it makes. */

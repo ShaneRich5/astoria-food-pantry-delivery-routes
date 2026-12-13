@@ -92,12 +92,14 @@ export function GuideNav({ sections }: { sections: Entry[] }) {
               onClick={() => setOpen(false)}
             >
               <span aria-hidden="true">
-                {id === "privacy" ? (
+                {id === "walkthrough" ? (
+                  <Icon name="compass" />
+                ) : id === "privacy" ? (
                   <Icon name="shield" />
                 ) : id === "faq" ? (
                   <Icon name="question" />
                 ) : (
-                  index + 1
+                  index
                 )}
               </span>
               {title}
