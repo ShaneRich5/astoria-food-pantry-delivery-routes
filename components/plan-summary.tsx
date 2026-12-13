@@ -36,7 +36,11 @@ export function PlanSummary({ routes, unassigned }: PlanSummaryProps) {
   ] as const;
   return (
     <>
-      <dl aria-label="Delivery totals" className="plan-totals">
+      <dl
+        data-tour="delivery-totals"
+        aria-label="Delivery totals"
+        className="plan-totals"
+      >
         {totals.map(([testId, label, value, icon, color]) => (
           <div key={testId}>
             <dt>

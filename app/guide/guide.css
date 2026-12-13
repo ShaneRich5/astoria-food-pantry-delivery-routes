@@ -370,6 +370,31 @@
   align-items: start;
 }
 
+.guide-tour {
+  align-items: center;
+  scroll-margin-top: 4.75rem;
+  margin-bottom: 2.5rem;
+  padding-bottom: 2.5rem;
+  border-bottom: 1px solid var(--line);
+
+  h2 + p {
+    margin-top: 0.85rem;
+  }
+  .guide-link {
+    display: inline-flex;
+    gap: 0.55rem;
+    margin-top: 1.25rem;
+    svg {
+      margin-left: 0;
+    }
+  }
+}
+@media screen and (min-width: 760px) {
+  .guide-tour.guide-split {
+    grid-template-columns: minmax(0, 1fr) 46%;
+  }
+}
+
 .guide-page {
   p + .guide-split,
   .guide-options,
@@ -865,6 +890,9 @@
         border: 0;
         padding: 0;
         margin-top: 18pt;
+      }
+      #adjust-groups {
+        margin-top: 12pt;
       }
       #understand-the-map,
       #creating-groups,

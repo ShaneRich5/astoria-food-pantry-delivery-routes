@@ -37,7 +37,7 @@
 }
 .plan-actions {
   flex-wrap: wrap;
-  > div {
+  > .plan-history {
     margin-right: 0.35rem;
     border-left: 1px solid var(--line);
     padding-left: 0.65rem;
@@ -464,7 +464,7 @@
   .plan-overview {
     margin-block: 1rem;
   }
-  .plan-actions > div {
+  .plan-actions > .plan-history {
     padding: 0;
     margin: 0;
     border: 0;

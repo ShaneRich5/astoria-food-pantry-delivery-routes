@@ -31,21 +31,35 @@ import {
 const BASE_URL = process.env.AFTER_URL ?? "http://localhost:3000";
 const OUT = path.join(__dirname, "../../public/guide");
 
-// Street tiles come from the internet and are donation-funded: automated
-// runs use a plain light tile instead. The map attribution stays visible.
-const BLANK_TILE = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4+fMnAAXcAuxiXcUMAAAAAElFTkSuQmCC",
-  "base64",
-);
+// Keep automated captures off the community tile servers. These simplified
+// streets line up at tile edges and keep the pins easy to see at guide size.
+function exampleTile(url: string) {
+  const [, x, y] = new URL(url).pathname.match(/\/(\d+)\/(\d+)\.png$/)!;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="${(Number(x) % 4) * 256} ${(Number(y) % 4) * 256} 256 256">
+    <defs>
+      <pattern id="blocks" width="128" height="64" patternUnits="userSpaceOnUse">
+        <rect width="128" height="64" fill="#eeeae5"/>
+        <path d="M4 0V64M0 4H128" stroke="white" stroke-width="7"/>
+      </pattern>
+      <pattern id="streets" width="512" height="512" patternTransform="matrix(.8 -.4 .4 .8 0 0)" patternUnits="userSpaceOnUse">
+        <rect width="512" height="512" fill="url(#blocks)"/>
+        <path d="M264 136h120v120H264z" fill="#c8e4c0"/>
+        <path d="M132 0V512M0 388H512" stroke="#ffefbe" stroke-width="8"/>
+      </pattern>
+    </defs>
+    <rect width="1024" height="1024" fill="url(#streets)"/>
+  </svg>`;
+}
 
 // Captured at 2x so text stays sharp; the guide shows them at half size.
 test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
 
-async function prepare(context: BrowserContext, page: Page) {
-  // Same date on every run, for the printed and shared "as of" lines.
-  await page.clock.setFixedTime(new Date("2026-12-01T10:00:00"));
+async function prepare(context: BrowserContext) {
   await context.route(/tile\.openstreetmap\.org/, (route) =>
-    route.fulfill({ contentType: "image/png", body: BLANK_TILE }),
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: exampleTile(route.request().url()),
+    }),
   );
   // No local data file and no API keys, whatever this machine has.
   await context.route("**/api/local-deliveries", (route) =>
@@ -109,15 +123,12 @@ async function shootSpan(page: Page, name: string, from: Locator, to: Locator) {
   const a = await from.boundingBox();
   const b = await to.boundingBox();
   if (!a || !b) throw new Error(`Nothing to capture for ${name}`);
-  // Boxes are measured from the viewport; a full-page clip from the page.
-  const scroll = await page.evaluate(() => ({ x: scrollX, y: scrollY }));
   await page.screenshot({
     path: path.join(OUT, `${name}.png`),
     animations: "disabled",
-    fullPage: true,
     clip: {
-      x: a.x + scroll.x,
-      y: a.y + scroll.y,
+      x: a.x,
+      y: a.y,
       width: a.width,
       height: b.y + b.height - a.y,
     },
@@ -126,7 +137,7 @@ async function shootSpan(page: Page, name: string, from: Locator, to: Locator) {
 
 test("guide screenshots", async ({ context, page }, info) => {
   test.skip(info.project.name !== "desktop", "One size is enough for /guide");
-  await prepare(context, page);
+  await prepare(context);
   const pin = (id: string) =>
     page.locator(".leaflet-marker-icon", {
       has: page.locator(`[data-delivery-id="${id}"]`),
@@ -134,6 +145,15 @@ test("guide screenshots", async ({ context, page }, info) => {
 
   await page.goto(BASE_URL);
   await expect(page.getByTestId("total-count")).toHaveText("11");
+
+  await expect(pin(NORTH[0].id)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.getByRole("button", { name: "Help", exact: true }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Take a tour" }),
+  ).toBeVisible();
+  await shoot(page, "planner-overview");
+  await page.keyboard.press("Escape");
 
   // 1. Import: More tools → Import deliveries.
   const moreTools = page.locator("summary", { hasText: "More tools" });
@@ -147,11 +167,16 @@ test("guide screenshots", async ({ context, page }, info) => {
     buffer: Buffer.from(IMPORT_CSV),
   });
   await expect(page.getByTestId("total-count")).toHaveText("14");
-  await importPanel.scrollIntoViewIfNeeded();
-  await shoot(page, "import-deliveries", importPanel);
+  await page.locator("details.plan-more").evaluate((tools: HTMLElement) => {
+    tools.parentElement!.scrollTop = tools.offsetTop;
+  });
+  await expect(importPanel).toBeInViewport({ ratio: 1 });
+  await shootSpan(page, "import-deliveries", moreTools, importPanel);
   await moreTools.click();
 
-  // 2. Select four nearby deliveries on the map.
+  // 2. Zoom in so all four picked pins are distinguishable.
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await settle(page);
   await page.getByRole("button", { name: "Select", exact: true }).click();
   for (const delivery of NORTH) await pin(delivery.id).dispatchEvent("click");
   const picked = page.getByRole("region", { name: "Picked deliveries" });
@@ -182,11 +207,13 @@ test("guide screenshots", async ({ context, page }, info) => {
   await editing.getByRole("button", { name: "Done", exact: true }).click();
 
   // 4. Adjust: Edit pins on the walking group, tap one more pin.
+  await page.setViewportSize({ width: 1280, height: 1080 });
   const walker = page.locator("[data-route-id]").first();
   await walker.locator("div").first().click();
   await walker.getByRole("button", { name: "Edit pins" }).click();
   await pin(EAST[0].id).dispatchEvent("click");
   await expect(walker).toContainText("5 stops");
+  await expect(pin(EAST[0].id)).toBeInViewport();
   await shootSpan(
     page,
     "edit-pins",
@@ -203,6 +230,9 @@ test("guide screenshots", async ({ context, page }, info) => {
   await shoot(page, "review-group", walker);
 
   // 6. Share one route.
+  // Same date on every run, for the printed and shared "as of" lines.
+  await page.clock.setFixedTime(new Date("2026-12-01T10:00:00"));
+
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${BASE_URL}/share`);
   await page

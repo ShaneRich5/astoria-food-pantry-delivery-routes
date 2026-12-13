@@ -7,6 +7,7 @@ import createGroup from "@/public/guide/create-group.png";
 import editPins from "@/public/guide/edit-pins.png";
 import importDeliveries from "@/public/guide/import-deliveries.png";
 import neighborhood from "@/public/guide/neighborhood-delivery.webp";
+import plannerOverview from "@/public/guide/planner-overview.png";
 import printRoutes from "@/public/guide/print-routes.png";
 import reviewGroup from "@/public/guide/review-group.png";
 import selectDeliveries from "@/public/guide/select-deliveries.png";
@@ -62,6 +63,7 @@ const steps = [
 ] as const;
 
 const sections = [
+  { id: "walkthrough", title: "Guided tour", tone: "teal" },
   ...steps,
   { id: "privacy", title: "Recipient privacy", tone: "neutral" },
   { id: "faq", title: "Common questions", tone: "neutral" },
@@ -126,6 +128,34 @@ function Tip({ children }: { children: ReactNode }) {
   );
 }
 
+function TourIntro() {
+  return (
+    <div id="walkthrough" className="guide-tour guide-screen guide-split">
+      <div>
+        <h2>New to the planner?</h2>
+        <p>
+          Follow the highlights to see how to pick stops, group them into routes
+          and share them with volunteers. Your deliveries and groups stay as
+          they are.
+        </p>
+        <p>
+          Choose <strong>Skip</strong> or press <strong>Esc</strong> to leave at
+          any time.
+        </p>
+        <Link href="/#tour" className="guide-link">
+          <Icon name="compass" size={19} /> Take a tour
+        </Link>
+      </div>
+      <Screenshot
+        image={plannerOverview}
+        alt="The planner’s Help menu above the map offers Take a tour, Read the user guide and Copy guide link."
+      >
+        Open Help to replay the tour or share this guide.
+      </Screenshot>
+    </div>
+  );
+}
+
 function AddDeliveries() {
   return (
     <Step number={1}>
@@ -162,7 +192,7 @@ function AddDeliveries() {
         </div>
         <Screenshot
           image={importDeliveries}
-          alt="The Import deliveries panel with Download template, Add from CSV and Replace with CSV buttons."
+          alt="More tools is open to Import deliveries, with Download template, Add from CSV and Replace with CSV buttons."
         >
           Find the CSV template under More tools.
         </Screenshot>
@@ -304,9 +334,9 @@ function AdjustGroups() {
         <div>
           <h3>Add or remove a stop</h3>
           <p>
-            Choose <strong>Edit pins</strong> on a group. Tap a pin to bring it
-            in, even from another unlocked group. Tap one of the group’s own
-            pins to take it out. Then choose <strong>Done</strong>.
+            Choose <strong>Edit pins</strong>. Tap a pin to add it, even from
+            another unlocked group. Tap a pin in this group to remove it. Choose{" "}
+            <strong>Done</strong>.
           </p>
           <h3>Move several deliveries together</h3>
           <p>
@@ -324,14 +354,14 @@ function AdjustGroups() {
       </div>
       <h3>Split deliveries at the same address</h3>
       <p>
-        Choose <strong>Pan</strong> and tap a pin. A single delivery has a{" "}
-        <strong>Move to</strong> menu. If two neighbors share a pin, each has a
-        separate menu. Change just one neighbor’s group and the other stays put.
+        Choose <strong>Pan</strong> and tap the shared pin. Use the{" "}
+        <strong>Move to</strong> menu next to one neighbor’s name. The other
+        deliveries stay in their groups.
       </p>
       <Tip>
-        Choose <strong>Lock</strong> to protect a group’s stops or{" "}
-        <strong>Locked</strong> to allow changes. Find <strong>Undo</strong> and{" "}
-        <strong>Redo</strong> at the top of the planner.
+        Choose <strong>Lock</strong> to protect stops or <strong>Locked</strong>{" "}
+        to edit again. Use <strong>Undo</strong> or <strong>Redo</strong> at the
+        top.
       </Tip>
     </Step>
   );
@@ -555,6 +585,7 @@ export default function GuidePage() {
         <div className="guide-width guide-layout">
           <GuideNav sections={sections} />
           <article>
+            <TourIntro />
             <AddDeliveries />
             <PickPins />
             <CreateGroups />
@@ -563,7 +594,9 @@ export default function GuidePage() {
             <ShareRoutes />
             <Reference />
             <footer>
-              <p>All examples use fictional deliveries.</p>
+              <p>
+                Examples use fictional deliveries and simplified street maps.
+              </p>
               <Link href="/" className="guide-link">
                 Back to delivery planner <Icon name="arrow" size={18} />
               </Link>
