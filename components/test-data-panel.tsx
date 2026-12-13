@@ -5,6 +5,9 @@ import { useState } from "react";
 interface TestDataPanelProps {
   onGenerate: (count: number, mode: "add" | "replace") => void;
   onLoadSample: (mode: "add" | "replace") => void;
+  /** Deletes every delivery and group. Shown only with Show bulk delete
+   * on. */
+  onClearAll?: () => void;
 }
 
 const DEFAULT_COUNT = 20;
@@ -13,6 +16,7 @@ const MAX_COUNT = 200;
 export function TestDataPanel({
   onGenerate,
   onLoadSample,
+  onClearAll,
 }: TestDataPanelProps) {
   const [count, setCount] = useState(DEFAULT_COUNT);
 
@@ -103,6 +107,21 @@ export function TestDataPanel({
             </button>
           </div>
         </div>
+
+        {onClearAll && (
+          <div className="border-t border-zinc-100 pt-3">
+            <p className="text-xs text-zinc-500">
+              Start from an empty plan, for example between demos.
+            </p>
+            <button
+              type="button"
+              onClick={onClearAll}
+              className="mt-2 w-full rounded border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+            >
+              Clear everything
+            </button>
+          </div>
+        )}
       </div>
     </details>
   );

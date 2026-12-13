@@ -117,6 +117,12 @@ export interface Settings {
   clickMapToAddDelivery: boolean;
   showSelectedRouteOnly: boolean;
   groupingMethod: GroupingMethod;
+  /**
+   * Shows the tools that delete many groups or deliveries at once. Off by
+   * default so everyday edits never offer them; turned on for a demo reset
+   * or a yearly clean-up.
+   */
+  showBulkDelete: boolean;
 }
 
 export interface Pantry {
@@ -155,6 +161,7 @@ export const DEFAULT_SETTINGS: Settings = {
   clickMapToAddDelivery: false,
   showSelectedRouteOnly: false,
   groupingMethod: "proximity",
+  showBulkDelete: false,
 };
 
 export interface DeliveryWithMeta extends Delivery {

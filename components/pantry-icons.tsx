@@ -5,6 +5,7 @@ const paths = {
   back: "M20 12H4m6-6-6 6 6 6",
   plus: "M12 5v14M5 12h14",
   close: "m6 6 12 12M18 6 6 18",
+  trash: "M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3",
   pin: "M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
   addPin: "M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 0 1 14 0ZM12 7v6m-3-3h6",
   route:

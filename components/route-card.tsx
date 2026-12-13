@@ -45,6 +45,8 @@ interface RouteCardProps {
   onToggleLock: () => void;
   /** Deletes the group; its deliveries go back to not being in one. */
   onDelete: () => void;
+  /** Set while groups are being checked for bulk delete. */
+  checkbox?: { checked: boolean; onChange: () => void };
   /** Set when the group's street directions didn't load. */
   directionsTrouble?: { reason: string; detail?: string };
   onRetryDirections: () => void;
@@ -69,6 +71,7 @@ export function RouteCard({
   onAutoOrder,
   onToggleLock,
   onDelete,
+  checkbox,
   directionsTrouble,
   onRetryDirections,
 }: RouteCardProps) {
@@ -150,6 +153,18 @@ export function RouteCard({
         style={{ borderLeftWidth: 6, borderLeftColor: route.color }}
         title={selected ? "Click to close" : "Click to open this group"}
       >
+        {checkbox && (
+          <input
+            type="checkbox"
+            checked={checkbox.checked}
+            disabled={route.locked}
+            onChange={checkbox.onChange}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Check ${route.name} to delete`}
+            title={route.locked ? "Unlock this group to delete it" : undefined}
+            className="size-[18px] shrink-0 cursor-pointer disabled:cursor-not-allowed"
+          />
+        )}
         <span
           className="h-4 w-4 shrink-0 rounded-full"
           style={{
