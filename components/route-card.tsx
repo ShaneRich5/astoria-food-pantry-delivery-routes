@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/pantry-icons";
 import { dropLineClass, useListDrop } from "@/components/use-list-drop";
 import { VisibilityIcon } from "@/components/visibility-icon";
 import { bagsFor, plural, routeBags } from "@/lib/planTotals";
@@ -75,10 +76,21 @@ export function RouteCard({
 
   // A route picked on the map may be far down the list; bring it into view.
   useEffect(() => {
-    if (selected) {
-      cardRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const card = cardRef.current;
+    if (!selected || !card) return;
+    if (window.matchMedia("(max-width: 679px)").matches) {
+      if (!assigning) card.scrollIntoView({ block: "nearest" });
+      return;
     }
-  }, [selected]);
+    // Give the stops the full height of the sidebar, even for a card
+    // taller than the panel. Scrolling the document would move the map.
+    const panel = card.closest<HTMLElement>(".plan-groups");
+    if (panel)
+      panel.scrollTop +=
+        card.getBoundingClientRect().top -
+        panel.getBoundingClientRect().top -
+        6;
+  }, [selected, assigning]);
 
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const stats = routeStats(route, PANTRY);
@@ -124,16 +136,16 @@ export function RouteCard({
       {...listProps}
       data-route-id={route.id}
       data-expanded={selected}
-      className={`rounded-lg border bg-white transition-shadow ${
+      className={`overflow-hidden rounded-xl border bg-white transition-shadow ${
         assigning
-          ? "border-zinc-900 shadow-md ring-2 ring-zinc-900"
+          ? "border-[#006d5c] shadow-md ring-2 ring-[#006d5c]"
           : selected
             ? "border-zinc-400 shadow-md ring-2 ring-zinc-300"
             : "border-zinc-200"
       }`}
-      onClick={onSelect}
     >
       <div
+        onClick={onSelect}
         className="flex cursor-pointer items-center gap-2 px-3 py-2 hover:bg-zinc-50"
         style={{ borderLeftWidth: 6, borderLeftColor: route.color }}
         title={selected ? "Click to close" : "Click to open this group"}
@@ -178,6 +190,18 @@ export function RouteCard({
           }`}
         >
           <VisibilityIcon visible={visible} />
+        </button>
+        <button
+          type="button"
+          aria-label={`${selected ? "Collapse" : "Expand"} ${route.name}`}
+          aria-expanded={selected}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelect();
+          }}
+          className={`rounded p-1 hover:bg-zinc-100 ${selected ? "rotate-180" : ""}`}
+        >
+          <Icon name="down" size={16} />
         </button>
       </div>
 
@@ -228,7 +252,7 @@ export function RouteCard({
               }
               className={`rounded px-3 py-1.5 text-xs font-medium disabled:opacity-40 ${
                 assigning
-                  ? "bg-zinc-900 text-white"
+                  ? "bg-[#006d5c] text-white"
                   : "border border-zinc-300 text-zinc-800 hover:bg-zinc-50"
               }`}
             >
@@ -304,7 +328,7 @@ export function RouteCard({
               title={
                 route.locked ? "Unlock this group to delete it" : undefined
               }
-              className="rounded px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-transparent"
+              className="rounded px-2 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-transparent"
             >
               Delete group
             </button>
@@ -368,7 +392,7 @@ export function RouteCard({
                   clearDrop();
                 }}
                 {...rowProps(index)}
-                className={`flex cursor-grab items-start gap-2 px-3 py-2 text-sm transition-colors active:cursor-grabbing ${
+                className={`flex cursor-grab items-start gap-2 px-3 py-1.5 text-sm transition-colors active:cursor-grabbing ${
                   draggingId === stop.delivery.id ? "opacity-40" : ""
                 } ${
                   focusedDeliveryId === stop.delivery.id ? "bg-yellow-100" : ""
@@ -389,11 +413,11 @@ export function RouteCard({
                   aria-label={`Select ${stop.delivery.recipientName || "delivery"}`}
                   className="mt-1 h-4 w-4 shrink-0 cursor-pointer"
                 />
-                <span className="mt-0.5 w-4 shrink-0 text-xs font-medium text-zinc-400">
+                <span className="mt-0.5 w-4 shrink-0 text-xs font-medium text-zinc-600">
                   {stop.order}
                 </span>
                 <div className="min-w-0">
-                  <div className="font-medium">
+                  <div className="wrap-anywhere font-medium">
                     {stop.delivery.recipientName || "Unnamed recipient"}
                   </div>
                   <div className="truncate text-xs text-zinc-500">
@@ -412,7 +436,7 @@ export function RouteCard({
                     disabled={index === 0}
                     aria-label={`Move ${stop.delivery.recipientName || "stop"} earlier`}
                     title="Earlier in the order"
-                    className="rounded px-1 leading-4 text-zinc-500 hover:bg-zinc-100 disabled:opacity-25"
+                    className="size-7 rounded text-xs leading-4 text-zinc-500 hover:bg-zinc-100 disabled:opacity-25"
                   >
                     ▲
                   </button>
@@ -425,7 +449,7 @@ export function RouteCard({
                     disabled={index === route.stops.length - 1}
                     aria-label={`Move ${stop.delivery.recipientName || "stop"} later`}
                     title="Later in the order"
-                    className="rounded px-1 leading-4 text-zinc-500 hover:bg-zinc-100 disabled:opacity-25"
+                    className="size-7 rounded text-xs leading-4 text-zinc-500 hover:bg-zinc-100 disabled:opacity-25"
                   >
                     ▼
                   </button>
@@ -435,8 +459,8 @@ export function RouteCard({
                     title="Route on the pantry's current printed sheets"
                     className={`ml-auto mt-0.5 shrink-0 text-xs ${
                       stop.delivery.pantryRoute === route.name
-                        ? "text-zinc-400"
-                        : "text-amber-600"
+                        ? "text-zinc-600"
+                        : "text-amber-800"
                     }`}
                   >
                     Sheet: {stop.delivery.pantryRoute}
@@ -453,7 +477,7 @@ export function RouteCard({
               </li>
             )}
             <li
-              className={`px-3 py-2 text-xs text-zinc-400 ${
+              className={`px-3 py-2 text-xs text-zinc-600 ${
                 route.stops.length === 0 && dropIndex === 0
                   ? "bg-zinc-100 text-zinc-600"
                   : ""
@@ -461,7 +485,7 @@ export function RouteCard({
             >
               {route.stops.length === 0
                 ? "No stops yet. Use Edit pins and tap pins on the map, or drag a delivery here."
-                : "Drag a delivery here to add it at the end"}
+                : "Use the arrows to reorder stops, or drag a delivery here to add it last."}
             </li>
           </ul>
         </>

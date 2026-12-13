@@ -65,73 +65,65 @@ export function RoutePanel({
   // Once any group is hidden, the toggle offers to bring them all back.
   const someHidden = shownCount < routes.length;
 
+  if (!routes.length) return null;
   return (
     <section aria-label="Groups" className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-zinc-700">
           Groups ({routes.length})
           {someHidden && (
-            <span className="ml-1 font-normal text-zinc-400">
+            <span className="ml-1 font-normal text-zinc-600">
               · {shownCount} on map
             </span>
           )}
         </h2>
-        {routes.length > 0 && (
-          <button
-            type="button"
-            onClick={() => onSetAllVisible(someHidden)}
-            aria-pressed={!someHidden}
-            title={
-              someHidden
-                ? "Show every group on the map"
-                : "Hide every group, then pick the ones to show"
-            }
-            className="flex items-center gap-1 text-xs text-zinc-600 hover:text-zinc-900"
-          >
-            <VisibilityIcon visible={!someHidden} />
-            {someHidden ? "Show all" : "Hide all"}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => onSetAllVisible(someHidden)}
+          aria-pressed={!someHidden}
+          title={
+            someHidden
+              ? "Show every group on the map"
+              : "Hide every group, then pick the ones to show"
+          }
+          className="flex min-h-8 items-center gap-1 text-[13px] text-zinc-600 hover:text-zinc-900"
+        >
+          <VisibilityIcon visible={!someHidden} />
+          {someHidden ? "Show all" : "Hide all"}
+        </button>
       </div>
 
-      {routes.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-zinc-300 px-4 py-6 text-center text-sm text-zinc-500">
-          No groups yet. Press <strong>Create group</strong>, then tap pins on
-          the map to put them in it.
-        </p>
-      ) : (
-        routes.map((route) => (
-          <RouteCard
-            key={route.id}
-            route={route}
-            selected={selectedRouteId === route.id}
-            assigning={assignRouteId === route.id}
-            visible={!hiddenRouteIds.has(route.id)}
-            selectedIds={selectedIds}
-            focusedDeliveryId={focusedDeliveryId}
-            onToggleSelect={onToggleSelect}
-            onToggleAssign={() => onToggleAssign(route.id)}
-            onToggleVisible={() => onToggleVisible(route.id)}
-            onSelect={() =>
-              onSelectRoute(selectedRouteId === route.id ? null : route.id)
-            }
-            onRename={(name) => onRenameRoute(route.id, name)}
-            onChangeType={(type) => onChangeRouteType(route.id, type)}
-            onSetCart={(cart) => onSetRouteCart(route.id, cart)}
-            onDrop={(payload, toIndex) =>
-              onMoveDelivery(payload, route.id, toIndex)
-            }
-            onReorder={(fromIndex, toIndex) =>
-              onReorderStop(route.id, fromIndex, toIndex)
-            }
-            onAutoOrder={() => onAutoOrderRoute(route.id)}
-            onToggleLock={() => onToggleRouteLock(route.id)}
-            onDelete={() => onDeleteRoute(route.id)}
-            directionsTrouble={directionsTrouble[route.id]}
-            onRetryDirections={() => onRetryDirections(route.id)}
-          />
-        ))
-      )}
+      {routes.map((route) => (
+        <RouteCard
+          key={route.id}
+          route={route}
+          selected={selectedRouteId === route.id}
+          assigning={assignRouteId === route.id}
+          visible={!hiddenRouteIds.has(route.id)}
+          selectedIds={selectedIds}
+          focusedDeliveryId={focusedDeliveryId}
+          onToggleSelect={onToggleSelect}
+          onToggleAssign={() => onToggleAssign(route.id)}
+          onToggleVisible={() => onToggleVisible(route.id)}
+          onSelect={() =>
+            onSelectRoute(selectedRouteId === route.id ? null : route.id)
+          }
+          onRename={(name) => onRenameRoute(route.id, name)}
+          onChangeType={(type) => onChangeRouteType(route.id, type)}
+          onSetCart={(cart) => onSetRouteCart(route.id, cart)}
+          onDrop={(payload, toIndex) =>
+            onMoveDelivery(payload, route.id, toIndex)
+          }
+          onReorder={(fromIndex, toIndex) =>
+            onReorderStop(route.id, fromIndex, toIndex)
+          }
+          onAutoOrder={() => onAutoOrderRoute(route.id)}
+          onToggleLock={() => onToggleRouteLock(route.id)}
+          onDelete={() => onDeleteRoute(route.id)}
+          directionsTrouble={directionsTrouble[route.id]}
+          onRetryDirections={() => onRetryDirections(route.id)}
+        />
+      ))}
     </section>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "./pantry-icons";
 import { useState } from "react";
 import { plural } from "@/lib/planTotals";
 import { UNASSIGNED_ROUTE_ID } from "@/lib/routeEdits";
@@ -60,50 +61,61 @@ export function BulkAssignBar({
   return (
     <section
       aria-label="Picked deliveries"
-      className="pointer-events-auto flex flex-wrap items-center gap-2 border-b border-zinc-200 bg-white px-3 py-3 text-sm text-zinc-800"
+      className="picked-actions"
+      data-picked={count > 0}
     >
-      <span className="font-medium">
+      <span
+        className="inline-flex items-center gap-2 font-semibold"
+        aria-live="polite"
+      >
+        <Icon name="group" size={18} />
         {plural(count, "delivery", "deliveries")} picked · {plural(bags, "bag")}
       </span>
       <button
         type="button"
         onClick={() => onMove({ kind: "new" })}
         disabled={count === 0}
-        className="rounded-md bg-teal-800 px-3 py-2 text-xs font-medium text-white hover:bg-teal-900 disabled:opacity-40"
+        className="plan-button primary new-group"
       >
+        <Icon name="plus" size={16} />
         New group
       </button>
-      <span className="flex min-w-0 items-center gap-1">
-        <select
-          value={value}
-          onChange={(e) => setTarget(e.target.value)}
-          aria-label="Group to move them to"
-          className="min-w-0 max-w-40 rounded-md border border-zinc-200 bg-white px-2 py-2 text-xs text-zinc-900"
-        >
-          {routes.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name} ({r.stops.length})
-            </option>
-          ))}
-          <option value={UNASSIGNED_ROUTE_ID}>Not in a group</option>
-        </select>
-        <button
-          type="button"
-          disabled={count === 0}
-          onClick={() => onMove({ kind: "existing", routeId: value })}
-          className="rounded-md border border-zinc-200 px-3 py-2 text-xs font-medium hover:bg-zinc-50 disabled:opacity-40"
-        >
-          Move
-        </button>
-      </span>
-      <button
-        type="button"
-        onClick={onClear}
-        disabled={count === 0}
-        className="ml-auto rounded-md border border-zinc-200 px-3 py-2 text-xs text-zinc-600 hover:bg-zinc-50 disabled:opacity-40"
-      >
-        Clear
-      </button>
+      {count > 0 && (
+        <>
+          {" "}
+          <span className="flex min-w-0 items-center gap-1.5">
+            <select
+              value={value}
+              onChange={(e) => setTarget(e.target.value)}
+              aria-label="Group to move them to"
+              className="min-h-10 min-w-0 max-w-36 rounded-lg border border-zinc-300 bg-white px-2 text-[13px]"
+            >
+              {routes.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.stops.length})
+                </option>
+              ))}
+              <option value={UNASSIGNED_ROUTE_ID}>Not in a group</option>
+            </select>
+            <button
+              type="button"
+
+              onClick={() => onMove({ kind: "existing", routeId: value })}
+              className="plan-button"
+            >
+              Move
+            </button>
+          </span>
+          <button
+            type="button"
+            onClick={onClear}
+
+            className="plan-button quiet ml-auto"
+          >
+            Clear
+          </button>
+        </>
+      )}
     </section>
   );
 }

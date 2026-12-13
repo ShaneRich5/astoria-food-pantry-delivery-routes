@@ -20,7 +20,7 @@ test("removing a delivery can be undone and redone", async ({ page }) => {
   await expect(heading).toHaveText(`${before - 1}`);
 
   // The keyboard shortcut works outside text boxes.
-  await page.locator("header h1").click();
+  await page.getByRole("heading", { name: "Delivery workspace" }).click();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(heading).toHaveText(`${before}`);
 });

@@ -38,6 +38,7 @@ export function PantryMarker({ pantry }: { pantry: Pantry }) {
   return (
     <Marker
       position={[pantry.latitude, pantry.longitude]}
+      title={`Start at ${pantry.name}`}
       icon={PANTRY_ICON}
       zIndexOffset={1000}
     >

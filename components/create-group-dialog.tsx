@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { display } from "@/app/fonts";
+import { Icon } from "@/components/pantry-icons";
 import { getRouteColor, ROUTE_COLOR_COUNT } from "@/lib/colors";
 import { plural } from "@/lib/planTotals";
 import { nextFreeColor } from "@/lib/routeEdits";
@@ -46,14 +48,14 @@ export function CreateGroupDialog({
   const name = typedName ?? nextRouteName(routes, type);
   const nameInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
+    dialog.showModal();
     nameInput.current?.select();
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onCancel();
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onCancel]);
+    return () => dialog.close();
+  }, []);
 
   const usedColors = new Set(routes.map((r) => r.color));
 
@@ -68,51 +70,53 @@ export function CreateGroupDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[1200] flex items-end justify-center bg-black/30 p-0 sm:items-center sm:p-4"
-      onClick={onCancel}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="create-group-title"
+      onCancel={onCancel}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
+      className="m-auto max-h-[92dvh] w-[min(26rem,94vw)] rounded-2xl bg-white p-0 text-[#113d35] shadow-xl backdrop:bg-[#0f312e]/40"
     >
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="create-group-title"
-        onSubmit={submit}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm space-y-4 rounded-t-xl bg-white p-4 shadow-xl sm:rounded-xl"
-      >
+      <form onSubmit={submit} className="space-y-4 p-5">
         <div>
-          <h2 id="create-group-title" className="text-base font-semibold">
+          <h2
+            id="create-group-title"
+            className={`${display.className} flex items-center gap-2.5 text-2xl`}
+          >
+            <span className="rounded-xl bg-purple-100 p-2 text-purple-700">
+              <Icon name="route" />
+            </span>
             Create group
           </h2>
-          <p className="text-sm text-zinc-500">
+          <p className="mt-2 text-sm text-zinc-600">
             {deliveryCount > 0
-              ? `With the ${plural(deliveryCount, "delivery", "deliveries")} you picked (${plural(bagCount, "bag")}).`
-              : "Empty for now. Tap pins on the map to fill it."}
+              ? `${plural(deliveryCount, "delivery", "deliveries")} picked · ${plural(bagCount, "bag")}`
+              : "Once you create the group, tap pins to add stops."}
           </p>
         </div>
 
-        <label className="block text-sm font-medium text-zinc-700">
+        <label className="block text-sm font-semibold">
           Name
           <input
             ref={nameInput}
             type="text"
             value={name}
             onChange={(e) => setTypedName(e.target.value)}
-            className="mt-1 w-full rounded border border-zinc-300 px-3 py-2 text-sm font-normal"
+            className="mt-1 min-h-11 w-full rounded-lg border border-zinc-300 px-3 py-2 text-base font-normal"
           />
         </label>
 
         <fieldset>
-          <legend className="text-sm font-medium text-zinc-700">
-            How they travel
-          </legend>
+          <legend className="text-sm font-semibold">How they travel</legend>
           <div className="mt-1 grid grid-cols-3 gap-1">
             {ROUTE_TYPES.map((option) => (
               <label
                 key={option}
-                className={`cursor-pointer rounded border px-1 py-2 text-center text-sm ${
+                className={`flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border px-1 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-700 ${
                   type === option
-                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    ? "border-[#006d5c] bg-[#006d5c] text-white"
                     : "border-zinc-300 hover:bg-zinc-50"
                 }`}
               >
@@ -124,12 +128,13 @@ export function CreateGroupDialog({
                   onChange={() => setType(option)}
                   className="sr-only"
                 />
+                {type === option && <Icon name="check" size={14} />}
                 {ROUTE_TYPE_LABEL[option]}
               </label>
             ))}
           </div>
           {type === "walk" && (
-            <label className="mt-2 flex items-start gap-2 text-sm text-zinc-700">
+            <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-lg bg-[#f0f8f5] p-2.5 text-sm text-zinc-700">
               <input
                 type="checkbox"
                 checked={cart}
@@ -138,11 +143,11 @@ export function CreateGroupDialog({
               />
               <span>
                 Taking a cart
-                <span className="block text-xs text-zinc-500">
+                <span className="block text-[13px] leading-5 text-zinc-600">
                   {bagCount >= CART_SUGGESTED_FROM_BAGS
                     ? `${plural(bagCount, "bag")}: offer a cart if one is free. `
                     : ""}
-                  They bring it back, so the route ends at the pantry.
+                  The route ends at the pantry to return the cart.
                 </span>
               </span>
             </label>
@@ -150,8 +155,8 @@ export function CreateGroupDialog({
         </fieldset>
 
         <fieldset>
-          <legend className="text-sm font-medium text-zinc-700">Color</legend>
-          <div className="mt-1 flex flex-wrap gap-2">
+          <legend className="text-sm font-semibold">Color</legend>
+          <div className="mt-2 flex flex-wrap gap-3">
             {PALETTE.map((option, index) => (
               <label
                 key={option}
@@ -168,7 +173,7 @@ export function CreateGroupDialog({
                   className="peer sr-only"
                 />
                 <span
-                  className="block h-8 w-8 rounded-full ring-offset-2 peer-checked:ring-2 peer-checked:ring-zinc-900 peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-400"
+                  className="block h-8 w-8 rounded-full ring-offset-2 peer-checked:ring-2 peer-checked:ring-zinc-900 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-5 peer-focus-visible:outline-blue-700"
                   style={{
                     backgroundColor: option,
                     opacity:
@@ -181,21 +186,14 @@ export function CreateGroupDialog({
         </fieldset>
 
         <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50"
-          >
+          <button type="button" onClick={onCancel} className="plan-button">
             Cancel
           </button>
-          <button
-            type="submit"
-            className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
-          >
+          <button type="submit" className="plan-button primary">
             Create group
           </button>
         </div>
       </form>
-    </div>
+    </dialog>
   );
 }

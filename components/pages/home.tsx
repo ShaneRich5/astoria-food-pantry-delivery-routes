@@ -2,6 +2,9 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { display } from "@/app/fonts";
+import { PlannerHeader } from "@/components/planner-header";
+import { Icon } from "@/components/pantry-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BulkAssignBar, type BulkTarget } from "@/components/bulk-assign-bar";
 import {
@@ -94,7 +97,7 @@ function describeLoad(result: DeliveryLoadResult): string {
   if (result.source === "sample") {
     return GOOGLE_SHEETS_ENABLED
       ? "Showing sample deliveries — no Google Sheet is connected."
-      : "Showing sample deliveries — to use your own, tap Import to add a CSV.";
+      : "Showing sample deliveries. Use Import to add a CSV.";
   }
   if (result.source === "local") {
     return `Using ${result.deliveries.length} deliveries from data/deliveries.local.json (development only).`;
@@ -256,9 +259,11 @@ export function Home() {
   // below the map and scrolling the page would carry the map away.
   useEffect(() => {
     if (!focusedDelivery) return;
-    if (window.matchMedia("(min-width: 1024px)").matches) {
+    if (window.matchMedia("(min-width: 680px)").matches) {
       document
-        .querySelector(`[data-delivery-id="${CSS.escape(focusedDelivery.id)}"]`)
+        .querySelector(
+          `li[data-delivery-id="${CSS.escape(focusedDelivery.id)}"]`,
+        )
         ?.scrollIntoView({ block: "center", behavior: "smooth" });
     }
     const timer = setTimeout(() => setFocusedDelivery(null), 2500);
@@ -1141,7 +1146,8 @@ export function Home() {
   });
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (!(e.ctrlKey || e.metaKey)) return;
+      if (!(e.ctrlKey || e.metaKey) || document.querySelector("dialog[open]"))
+        return;
       const target = e.target as HTMLElement | null;
       if (
         target?.closest("input, textarea, select, [contenteditable='true']")
@@ -1168,9 +1174,7 @@ export function Home() {
       const target = e.target as HTMLElement | null;
       if (target?.closest("input, textarea, select")) return;
       // A dialog or the edit panel closes first, on its own.
-      if (
-        document.querySelector("[role='dialog'], [aria-label='Edit delivery']")
-      )
+      if (document.querySelector("dialog[open], [aria-label='Edit delivery']"))
         return;
       setSelectedIds(new Set());
       setAssignRouteId(null);
@@ -1189,8 +1193,17 @@ export function Home() {
     .filter((d) => selectedIds.has(d.id))
     .reduce((sum, d) => sum + bagsFor(d), 0);
   const hasRoutes = routes.length > 0;
-  const headerButton =
-    "rounded border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50";
+  const notice = status && (
+    <p
+      role="status"
+      className="flex items-start gap-2 rounded-lg bg-[#eef7f2] px-3 py-2.5 text-[13px] leading-5 text-[#24584a] [overflow-wrap:anywhere]"
+    >
+      <span className="mt-0.5">
+        <Icon name="info" size={16} />
+      </span>
+      {status}
+    </p>
+  );
 
   if (loading) {
     return (
@@ -1201,71 +1214,67 @@ export function Home() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4 py-3 lg:px-6">
-        <div>
-          <h1 className="text-base font-semibold tracking-tight text-teal-900 lg:text-lg">
-            Delivery workspace
-          </h1>
-          <p className="text-xs text-zinc-500 lg:text-sm">
-            Astoria Food Pantry · delivery planning
-          </p>
-        </div>
+    <div className="planner-shell">
+      <PlannerHeader>
         <nav
           aria-label="Plan actions"
-          className="flex flex-wrap items-center gap-2"
+          data-tour="plan-actions"
+          className="plan-actions"
         >
-          <Link href="/guide" className={headerButton}>
+          <Link href="/guide" className="plan-button quiet">
+            <Icon name="book" size={18} />
             User guide
           </Link>
-          <div className="flex">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={handleUndo}
               disabled={!history.canUndo}
               title="Undo (Ctrl+Z)"
-              className="rounded-l border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+              className="plan-button quiet"
             >
-              Undo
+              <Icon name="undo" size={17} />
+              <span className="max-md:sr-only">Undo</span>
             </button>
             <button
               type="button"
               onClick={handleRedo}
               disabled={!history.canRedo}
               title="Redo (Ctrl+Shift+Z)"
-              className="-ml-px rounded-r border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+              className="plan-button quiet"
             >
-              Redo
+              <Icon name="redo" size={17} />
+              <span className="max-md:sr-only">Redo</span>
             </button>
           </div>
-          {hasRoutes ? (
-            <Link href="/share" className={headerButton}>
-              Share
-            </Link>
-          ) : (
-            <button
-              type="button"
-              disabled
-              title="Make a group first"
-              className={headerButton}
-            >
-              Share
-            </button>
-          )}
-          {hasRoutes ? (
-            <Link href="/print/routes" className={headerButton}>
-              Print
-            </Link>
-          ) : (
-            <button
-              type="button"
-              disabled
-              title="Make a group first"
-              className={headerButton}
-            >
-              Print
-            </button>
-          )}
+          {(
+            [
+              ["Print", "printer", "/print/routes", "plan-button"],
+              ["Share", "send", "/share", "plan-button primary"],
+            ] as const
+          ).map(([label, icon, url, style]) => {
+            const content = (
+              <>
+                <Icon name={icon} size={17} />
+                {label}
+              </>
+            );
+            return hasRoutes ? (
+              <Link key={url} href={url} className={style}>
+                {content}
+              </Link>
+            ) : (
+              <button
+                key={url}
+                type="button"
+                disabled
+                title="Make a group first"
+                className={style}
+              >
+                {content}
+              </button>
+            );
+          })}
           {GOOGLE_SHEETS_ENABLED && (
             <>
               <button
@@ -1273,7 +1282,7 @@ export function Home() {
                 onClick={handleReloadFromSheet}
                 disabled={!sheet || sheetBusy}
                 title={sheet ? undefined : "Open a Google Sheet first"}
-                className={headerButton}
+                className="plan-button"
               >
                 {sheetBusy ? "Loading…" : "Reload from Sheets"}
               </button>
@@ -1282,14 +1291,14 @@ export function Home() {
                 onClick={() => setSaveDialogOpen(true)}
                 disabled={!sheet || routes.length === 0 || saving}
                 title={sheet ? undefined : "Open a Google Sheet first"}
-                className={headerButton}
+                className="plan-button"
               >
                 {saving ? "Saving…" : "Save to Sheets"}
               </button>
             </>
           )}
         </nav>
-      </header>
+      </PlannerHeader>
 
       {creatingFor && (
         <CreateGroupDialog
@@ -1313,12 +1322,43 @@ export function Home() {
         />
       )}
 
-      <div className="px-3 py-3 lg:px-5">
+      <div className="planner-width plan-overview">
+        <div>
+          <h1 className={display.className}>
+            Delivery{" "}
+            <span className="relative">
+              workspace
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 180 9"
+                className="absolute -bottom-0.5 left-0 w-full text-[#ffbd38]"
+              >
+                <path
+                  fill="currentColor"
+                  d="M1 6Q95 -4 178 5Q182 10 176 9Q100 3 3 9Q0 9 1 6"
+                />
+              </svg>
+            </span>
+          </h1>
+          <p className="mt-2 text-sm text-zinc-600 max-md:hidden">
+            {assignRouteId
+              ? "Tap pins to update this group, then choose Done."
+              : selectedIds.size
+                ? "Check the bag count, then create a group or move these stops."
+                : !deliveries.length
+                  ? "Add a delivery or import a list to get started."
+                  : unassigned.length
+                    ? "Pick nearby stops on the map to plan a volunteer’s route."
+                    : "Every stop has a group. Review each route before sharing."}
+          </p>
+        </div>
         <PlanSummary routes={routes} unassigned={unassigned} />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col items-stretch gap-3 px-3 pb-4 min-[680px]:flex-row lg:px-5">
-        {/* Map tools, selection and radius guides form one workspace panel. */}
-        <main className="min-w-0 overflow-hidden rounded-lg border border-zinc-200 min-[680px]:flex-1 self-start w-full">
+      <div className="planner-width plan-layout">
+        <main
+          data-tour="delivery-map"
+          className="plan-panel min-w-0 flex-1 self-start overflow-hidden"
+        >
           <Map
             fitKey={deliverySource}
             toolResetKey={toolResetKey}
@@ -1336,7 +1376,6 @@ export function Home() {
             onExitAssign={() => setAssignRouteId(null)}
             onPick={handlePick}
             onTogglePick={handleTogglePick}
-            onClearPicked={() => setSelectedIds(new Set())}
             onUndo={handleUndo}
             canUndo={history.canUndo}
             selectionBar={
@@ -1364,128 +1403,192 @@ export function Home() {
 
         <aside
           aria-label="Groups and deliveries"
-          className="flex w-full shrink-0 flex-col gap-3 rounded-lg border border-zinc-200 bg-white p-3 min-[680px]:w-56 min-[680px]:max-h-[calc(100dvh-180px)] min-[680px]:overflow-y-auto xl:w-80"
+          data-tour="delivery-groups"
+          className="plan-panel plan-groups"
         >
-          <h2 className="border-b border-zinc-200 pb-3 text-sm font-semibold">
-            Delivery groups
-          </h2>
+          <div className="group-content">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-9 place-items-center rounded-xl bg-[#f3eaff] text-[#7435ab]">
+                <Icon name="route" />
+              </span>
+              <h2
+                className={`${display.className} groups-title text-[1.38rem] leading-tight tracking-tight text-[#113d35]`}
+              >
+                Delivery groups
+              </h2>
+            </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={handleAddDelivery}
-              title="Type in an address, or tap Add on map to place a pin"
-              className="rounded-lg border border-teal-200 bg-teal-100 px-3 py-2.5 text-sm font-semibold text-teal-950 hover:bg-teal-200"
-            >
-              Add delivery
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCreateGroup()}
-              className="rounded-lg border border-teal-200 bg-teal-100 px-3 py-2.5 text-sm font-semibold text-teal-950 hover:bg-teal-200"
-            >
-              {selectedIds.size > 0
-                ? `Create group (${selectedIds.size})`
-                : "Create group"}
-            </button>
-            <button
-              type="button"
-              onClick={() => quickImportInput.current?.click()}
-              title="Add deliveries from a CSV file"
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
-            >
-              Import
-            </button>
-            <input
-              ref={quickImportInput}
-              type="file"
-              accept=".csv,text/csv"
-              aria-label="CSV file to add deliveries from"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                // Cleared so picking the same file again still fires a change.
-                e.target.value = "";
-                if (file) void handleImportCsv(file, "add");
-              }}
-            />
-          </div>
+            <div className="delivery-actions grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleAddDelivery}
+                title="Type in an address, or tap Add on map to place a pin"
+                className="plan-button"
+              >
+                <Icon name="plus" size={17} /> Add delivery
+              </button>
+              <button
+                type="button"
+                onClick={() => quickImportInput.current?.click()}
+                title="Add deliveries from a CSV file"
+                className="plan-button"
+                data-tour="import-deliveries"
+              >
+                <Icon name="upload" size={16} />
+                Import
+              </button>
+              <input
+                ref={quickImportInput}
+                type="file"
+                accept=".csv,text/csv"
+                aria-label="CSV file to add deliveries from"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  // Cleared so picking the same file again still fires a change.
+                  e.target.value = "";
+                  if (file) void handleImportCsv(file, "add");
+                }}
+              />
+            </div>
 
-          {status && (
-            <p
-              role="status"
-              className="rounded bg-zinc-100 px-3 py-2 text-xs text-zinc-700"
-            >
-              {status}
-            </p>
-          )}
+            {!editingDelivery && notice}
 
-          {GOOGLE_SHEETS_ENABLED && sheetIssues.length > 0 && (
-            <SheetIssuesPanel
-              issues={sheetIssues}
-              onDismiss={() => setSheetIssues([])}
-            />
-          )}
-
-          <RoutePanel
-            routes={routes}
-            selectedRouteId={selectedRouteId}
-            assignRouteId={assignRouteId}
-            selectedIds={selectedIds}
-            focusedDeliveryId={focusedDelivery?.id}
-            hiddenRouteIds={hiddenRouteIds}
-            onToggleSelect={handleToggleSelect}
-            onToggleAssign={handleToggleAssign}
-            onToggleVisible={handleToggleRouteVisible}
-            onSetAllVisible={handleSetAllRoutesVisible}
-            onSelectRoute={setSelectedRouteId}
-            onRenameRoute={handleRenameRoute}
-            onChangeRouteType={handleChangeRouteType}
-            onSetRouteCart={handleSetRouteCart}
-            onMoveDelivery={handleMoveDelivery}
-            onReorderStop={handleReorderStop}
-            onAutoOrderRoute={handleAutoOrderRoute}
-            onToggleRouteLock={handleToggleRouteLock}
-            onDeleteRoute={handleDeleteGroup}
-            directionsTrouble={Object.fromEntries(
-              routes.flatMap((r) => {
-                const trouble = directionsTrouble[r.id];
-                return trouble && trouble.signature === stopSignature(r)
-                  ? [[r.id, trouble]]
-                  : [];
-              }),
+            {GOOGLE_SHEETS_ENABLED && sheetIssues.length > 0 && (
+              <SheetIssuesPanel
+                issues={sheetIssues}
+                onDismiss={() => setSheetIssues([])}
+              />
             )}
-            onRetryDirections={(routeId) =>
-              setDirectionsTrouble((prev) => {
-                const next = { ...prev };
-                delete next[routeId];
-                return next;
-              })
-            }
-          />
 
-          {(unassigned.length > 0 || hasRoutes) && (
-            <UnassignedPanel
-              deliveries={unassigned}
+            <div className={hasRoutes ? "" : "first-group"}>
+              {!hasRoutes && (
+                <>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 120 48"
+                    className="mx-auto mb-2 h-12"
+                  >
+                    <path
+                      d="M16 38C17 51 75 43 68 29S46 36 65 35 97 28 103 20"
+                      stroke="#835cb6"
+                      strokeDasharray="3 5"
+                      strokeLinecap="round"
+                      strokeWidth="2"
+                      fill="none"
+                    />
+                    <path
+                      d="M16 37S4 25 4 17a12 12 0 1 1 24 0c0 8-12 20-12 20"
+                      fill="#7948ad"
+                    />
+                    <circle cx="16" cy="17" r="4.5" fill="#fff" />
+                    <path
+                      d="M103 23S95 15 95 10a8 8 0 1 1 16 0c0 5-8 13-8 13"
+                      fill="#e86829"
+                    />
+                    <circle cx="103" cy="10" r="3" fill="#fff" />
+                  </svg>
+                  <h3 className="font-bold tracking-tight text-[#392654]">
+                    {selectedIds.size
+                      ? "Ready to group these stops?"
+                      : "Plan your first route"}
+                  </h3>
+                  <p className="mt-1 mb-3 text-[13px] leading-5 text-[#55446b]">
+                    {selectedIds.size ? (
+                      "Check how many bags your volunteer will carry, then choose how they’ll travel."
+                    ) : (
+                      <>
+                        Use <strong>Select</strong> or <strong>Lasso</strong> to
+                        pick nearby stops, or start a group and add pins as you
+                        go.
+                      </>
+                    )}
+                  </p>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => handleCreateGroup()}
+                className="plan-button primary w-full"
+                data-tour="create-group"
+              >
+                <Icon name="plus" size={18} />
+                {selectedIds.size > 0
+                  ? `Create group (${selectedIds.size})`
+                  : "Create group"}
+              </button>
+            </div>
+            <RoutePanel
+              routes={routes}
+              selectedRouteId={selectedRouteId}
+              assignRouteId={assignRouteId}
               selectedIds={selectedIds}
               focusedDeliveryId={focusedDelivery?.id}
+              hiddenRouteIds={hiddenRouteIds}
               onToggleSelect={handleToggleSelect}
-              onDrop={(payload, toIndex) =>
-                handleMoveDelivery(payload, UNASSIGNED_ROUTE_ID, toIndex)
+              onToggleAssign={handleToggleAssign}
+              onToggleVisible={handleToggleRouteVisible}
+              onSetAllVisible={handleSetAllRoutesVisible}
+              onSelectRoute={setSelectedRouteId}
+              onRenameRoute={handleRenameRoute}
+              onChangeRouteType={handleChangeRouteType}
+              onSetRouteCart={handleSetRouteCart}
+              onMoveDelivery={handleMoveDelivery}
+              onReorderStop={handleReorderStop}
+              onAutoOrderRoute={handleAutoOrderRoute}
+              onToggleRouteLock={handleToggleRouteLock}
+              onDeleteRoute={handleDeleteGroup}
+              directionsTrouble={Object.fromEntries(
+                routes.flatMap((r) => {
+                  const trouble = directionsTrouble[r.id];
+                  return trouble && trouble.signature === stopSignature(r)
+                    ? [[r.id, trouble]]
+                    : [];
+                }),
+              )}
+              onRetryDirections={(routeId) =>
+                setDirectionsTrouble((prev) => {
+                  const next = { ...prev };
+                  delete next[routeId];
+                  return next;
+                })
               }
             />
-          )}
 
+            {(unassigned.length > 0 || hasRoutes) && (
+              <UnassignedPanel
+                deliveries={unassigned}
+                selectedIds={selectedIds}
+                focusedDeliveryId={focusedDelivery?.id}
+                onToggleSelect={handleToggleSelect}
+                onDrop={(payload, toIndex) =>
+                  handleMoveDelivery(payload, UNASSIGNED_ROUTE_ID, toIndex)
+                }
+              />
+            )}
+          </div>
           {/* Everything a volunteer doesn't need every time lives down
                 here, folded away. */}
-          <details className="group rounded-lg border border-zinc-200 bg-zinc-50">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-zinc-700">
-              More tools
-              <span className="ml-1 font-normal text-zinc-500">
-                — import, delivery list, settings
+          <details
+            className="plan-more"
+            onToggle={({ currentTarget }) => {
+              // The list and tools share the full panel height. Bring the
+              // opened tools to the top without scrolling the map away.
+              const panel = currentTarget.parentElement;
+              if (panel && window.matchMedia("(min-width: 680px)").matches) {
+                panel.scrollTop = currentTarget.open
+                  ? currentTarget.offsetTop
+                  : 0;
+              }
+            }}
+          >
+            <summary data-tour="more-tools">
+              <Icon name="sliders" size={18} /> More tools
+              <span className="ml-auto">
+                <Icon name="down" size={17} />
               </span>
             </summary>
-            <div className="space-y-3 px-3 pb-3">
+            <div className="space-y-3 bg-zinc-50 p-3">
               {GOOGLE_SHEETS_ENABLED && (
                 <SheetConnectPanel
                   sheet={sheet}
@@ -1530,6 +1633,7 @@ export function Home() {
         {editingDelivery && (
           <DeliveryEditor
             delivery={editingDelivery}
+            notice={notice}
             routeName={findRouteName(editingDelivery.id, routes, unassigned)}
             onUpdate={handleUpdateDelivery}
             onRemove={() => handleRemoveDelivery(editingDelivery.id)}

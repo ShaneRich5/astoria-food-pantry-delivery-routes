@@ -1,6 +1,7 @@
 "use client";
 
-import { DivIcon, type LeafletEvent } from "leaflet";
+import type { LeafletEvent } from "leaflet";
+import { DeliveryPinIcon } from "./delivery-pin-icon";
 import { useMemo } from "react";
 import { Marker, Popup, Tooltip } from "react-leaflet";
 import {
@@ -43,11 +44,11 @@ function createStackIcon(
   opacity: number,
   draggable: boolean,
   highlighted: boolean,
-): DivIcon {
+): DeliveryPinIcon {
   const inner = Math.round(size * 0.58);
-  return new DivIcon({
-    className: "",
-    html: `<div data-stack-count="${stack.members.length}" style="
+  return new DeliveryPinIcon(
+    size,
+    `<div data-stack-count="${stack.members.length}" style="
       width: ${size}px;
       height: ${size}px;
       border-radius: 50%;
@@ -71,9 +72,9 @@ function createStackIcon(
       justify-content: center;
       font: 700 ${Math.max(9, Math.round(size * 0.42))}px system-ui, sans-serif;
     ">${stack.members.length}</span></div>`,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-  });
+    `${stack.members.length} deliveries at ${stack.members[0].delivery.address || "this location"}`,
+    highlighted,
+  );
 }
 
 function placeLabel(member: PinStack["members"][number]): string {

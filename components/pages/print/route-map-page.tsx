@@ -89,7 +89,7 @@ export function RouteMapPage({ route, pantry, mapImage }: RouteMapPageProps) {
             </span>
           )}
         </div>
-        <p className="text-[10px] text-zinc-400">
+        <p className="text-[10px] text-zinc-600 print:text-zinc-400">
           Map: Powered by Geoapify · © OpenStreetMap contributors. Start at the
           house pin (the pantry). Stop numbers match the table on the back.
         </p>

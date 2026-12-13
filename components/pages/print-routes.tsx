@@ -1,5 +1,7 @@
 "use client";
 
+import { PreviewHeader } from "@/components/planner-header";
+import { Icon } from "@/components/pantry-icons";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -93,11 +95,11 @@ export function PrintRoutes() {
 
   if (allSheets.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-sm text-zinc-600">
-        <p>No routes to print yet. Make routes in the planner first.</p>
-        <Link href="/" className="text-zinc-900 underline">
-          Back to planner
-        </Link>
+      <div className="planner-shell">
+        <PreviewHeader
+          title="Print route sheets"
+          description="No routes to print yet. Pick a few deliveries and create a group in the planner first."
+        />
       </div>
     );
   }
@@ -108,21 +110,18 @@ export function PrintRoutes() {
       : "Long routes continue on the next page.";
 
   return (
-    <div className="route-sheets flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-white px-6 py-3 print:hidden">
-        <div>
-          <h1 className="text-lg font-semibold">Print route sheets</h1>
-          <p className="text-xs text-zinc-500">
-            US Letter, portrait. Black and white is fine. {pagesNote}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm">
+    <div className="planner-shell route-sheets flex flex-1 flex-col">
+      <PreviewHeader
+        title="Print route sheets"
+        description={`US Letter, portrait. Black and white works well. ${pagesNote}`}
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <label className="flex min-w-0 items-center gap-2 text-sm font-semibold max-sm:w-full">
             Routes
             <select
               value={sheets.length ? (routeId ?? "") : ""}
               onChange={(e) => selectRoute(e.target.value)}
-              className="rounded border border-zinc-300 px-2 py-2 text-sm"
+              className="min-h-10 min-w-0 max-w-64 rounded-lg border border-zinc-300 bg-white px-2 font-normal max-sm:flex-1"
             >
               <option value="">All routes ({allSheets.length})</option>
               {allSheets.map((s) => (
@@ -132,29 +131,21 @@ export function PrintRoutes() {
               ))}
             </select>
           </label>
-          <Link
-            href="/print"
-            title="The landscape map-and-contacts sheets"
-            className="text-sm text-zinc-700 underline"
-          >
+          <Link href="/print" className="plan-button">
+            <Icon name="map" size={18} />
             Map sheets
-          </Link>
-          <Link
-            href="/"
-            className="rounded border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-50"
-          >
-            Back
           </Link>
           <button
             type="button"
             onClick={() => window.print()}
             disabled={sheets.length === 0 || pendingMaps > 0}
-            className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+            className="plan-button primary"
           >
+            <Icon name="printer" size={18} />
             {pendingMaps > 0 ? "Loading maps…" : "Print"}
           </button>
         </div>
-      </header>
+      </PreviewHeader>
 
       {sheets.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-sm text-zinc-600">
@@ -168,7 +159,7 @@ export function PrintRoutes() {
           </button>
         </div>
       ) : (
-        <div className="route-sheets-preview flex flex-1 flex-col items-center gap-6 bg-zinc-100 p-6">
+        <div className="route-sheets-preview sheet-scroll flex flex-1 flex-col gap-6 pb-6">
           {sheets.map((sheet) => (
             <RouteSheetView
               key={sheet.id}

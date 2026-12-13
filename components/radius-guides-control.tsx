@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "./pantry-icons";
 import { useState } from "react";
 import {
   clampRadiusMiles,
@@ -89,30 +90,30 @@ export function RadiusGuidesControl({
   }
 
   const compact = (
-    <section aria-label="Travel radius overlays" className="bg-white px-3 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Travel radius overlays</h2>
+    <section aria-label="Travel radius overlays" className="plan-rings">
+      <div className="flex flex-wrap items-center gap-x-2">
         <button
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className="rounded border border-zinc-200 px-2 py-1 text-xs text-zinc-600"
+          className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-[#006d5c] hover:underline"
         >
-          Distance rings
+          <Icon name="rings" size={17} /> Distance rings{" "}
+          <Icon name="down" size={15} />
         </button>
+        <p className="text-xs text-zinc-600">
+          Straight-line distance from the pantry
+        </p>
       </div>
-      <p className="mt-1 text-xs text-zinc-500">
-        Guides only · straight-line distance from pantry
-      </p>
-      <div className="mt-2 space-y-2">
+      <div className="plan-sliders">
         {RADIUS_GUIDES.map((guide) => {
           const miles = settings[guide.milesKey];
           return (
             <div
               key={guide.id}
-              className="grid grid-cols-[76px_minmax(0,1fr)_48px] items-center gap-2 text-xs"
+              className="grid grid-cols-[4.2rem_minmax(0,1fr)_3.25rem] items-center gap-1 text-[13px] font-medium"
             >
-              <label className="flex items-center gap-2">
+              <label className="flex min-h-8 cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
                   aria-label={guide.label + " overlay"}
@@ -141,7 +142,7 @@ export function RadiusGuidesControl({
                 aria-label={guide.label + " radius slider"}
                 value={miles ?? FIRST_RADIUS_MILES}
                 onChange={(e) => setMiles(guide, Number(e.target.value))}
-                className="w-full accent-teal-800"
+                className="min-h-7 min-w-0 w-full cursor-pointer accent-teal-800"
               />
               <span className="text-right tabular-nums">
                 {miles === undefined ? "Off" : miles + " mi"}
@@ -173,8 +174,8 @@ export function RadiusGuidesControl({
           </button>
         </div>
         <p className="mt-1 text-zinc-500">
-          Circles around the pantry, measured in a straight line. They&apos;re
-          only a guide: they don&apos;t change any group.
+          Adjust the rings to estimate how far a stop is from the pantry. Your
+          groups stay the same.
         </p>
         <ul className="mt-2 space-y-2">
           {RADIUS_GUIDES.map((guide) => {

@@ -30,14 +30,9 @@ export function SuggestGroupsPanel({
         Suggest groups for me
       </h2>
       <p className="text-xs text-zinc-500">
-        Optional. Puts nearby deliveries that aren&apos;t in a group yet into
-        new groups, which you can then change by hand. It only runs when you
-        press the button, and it never changes a group you already have. It
-        walks deliveries inside the walking ring ({settings.walkRadiusMiles} mi)
-        and bikes the rest; deliveries outside the bicycle ring
-        {` (${settings.bikeRadiusMiles} mi)`} stay out of groups. Suggestions
-        aim for small nearby groups. These are starting points; you can add as
-        many deliveries as you need by hand.
+        Start with small groups of nearby deliveries. Walkers cover stops within{" "}
+        {settings.walkRadiusMiles} mi of the pantry and cyclists cover the rest
+        up to {settings.bikeRadiusMiles} mi. Add farther stops by hand.
         {hasGroups && " Your existing groups stay exactly as they are."}
       </p>
       <details>
@@ -82,7 +77,7 @@ export function SuggestGroupsPanel({
         type="button"
         onClick={onSuggest}
         disabled={disabled}
-        className="w-full rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+        className="plan-button primary w-full"
       >
         {busy ? "Suggesting…" : "Suggest groups"}
       </button>
