@@ -41,6 +41,8 @@ interface BulkAssignBarProps {
   routes: Route[];
   onMove: (target: BulkTarget) => void;
   onClear: () => void;
+  /** Deletes the picked deliveries. Shown only with Show bulk delete on. */
+  onDelete?: () => void;
 }
 
 /** What to do with the deliveries picked on the map or in the lists. */
@@ -50,6 +52,7 @@ export function BulkAssignBar({
   routes,
   onMove,
   onClear,
+  onDelete,
 }: BulkAssignBarProps) {
   const [target, setTarget] = useState(routes[0]?.id ?? UNASSIGNED_ROUTE_ID);
   // A group deleted since it was picked falls back to the first one.
@@ -106,6 +109,16 @@ export function BulkAssignBar({
               Move
             </button>
           </span>
+          {onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              className="plan-button danger"
+            >
+              <Icon name="trash" size={16} />
+              Delete
+            </button>
+          )}
           <button
             type="button"
             onClick={onClear}

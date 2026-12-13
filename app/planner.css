@@ -72,6 +72,14 @@
   &.primary:hover:not(:disabled) {
     background: #004e43;
   }
+  &.danger {
+    border-color: #f1b8b8;
+    color: #b42318;
+  }
+  &.danger:hover:not(:disabled) {
+    background: #fef1f1;
+    border-color: #e58c8c;
+  }
   &:disabled {
     color: #75877e;
     cursor: not-allowed;

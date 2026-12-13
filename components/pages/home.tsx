@@ -71,6 +71,11 @@ import {
   withLockedRoutes,
 } from "@/lib/routeEdits";
 import { isTourActive } from "@/lib/onboarding/tour-progress";
+import {
+  deleteDeliveries,
+  deleteGroups,
+  type GroupDeliveriesFate,
+} from "@/lib/bulkDelete";
 import { getDefaultPlannerState, getStorageAdapter } from "@/lib/storage";
 import { placeEveryDelivery } from "@/lib/storage/migrate";
 import { bagsFor, plural } from "@/lib/planTotals";
@@ -1111,6 +1116,175 @@ export function Home() {
     );
   }
 
+  /** Said after every bulk delete: Undo only reaches back to the last
+   * page load. */
+  const UNDO_UNTIL_RELOAD = "Undo brings them back until the page is reloaded.";
+
+  /** Names the locked groups a bulk delete left alone. */
+  function keptLockedNote(count: number, names: string[]): string {
+    const unique = [...new Set(names)];
+    return `${plural(count, "delivery", "deliveries")} in ${unique.join(", ")} ${count === 1 ? "stays" : "stay"}: ${unique.length === 1 ? "that group is" : "those groups are"} locked.`;
+  }
+
+  /**
+   * Deletes several deliveries after asking, leaving those in locked
+   * groups alone. `what` describes them in the question ("picked
+   * deliveries").
+   */
+  function deleteManyDeliveries(
+    deliveryIds: string[],
+    what: (count: number) => string,
+  ) {
+    const result = deleteDeliveries(
+      { deliveries, routes, unassigned },
+      deliveryIds,
+    );
+    const lockedNote =
+      result.keptLocked.length > 0
+        ? keptLockedNote(
+            result.keptLocked.length,
+            result.keptLocked.map((k) => k.route.name),
+          )
+        : "";
+    if (result.removed.length === 0) {
+      if (lockedNote) setStatus(`Nothing deleted. ${lockedNote}`);
+      return;
+    }
+    if (
+      !window.confirm(
+        `Delete ${what(result.removed.length)}? They're removed from their groups and the delivery list.` +
+          (lockedNote ? ` ${lockedNote}` : "") +
+          ` ${UNDO_UNTIL_RELOAD}`,
+      )
+    ) {
+      return;
+    }
+    history.record();
+    setDeliveries(result.deliveries);
+    setRoutes(result.routes);
+    setUnassigned(result.unassigned);
+    persist(result);
+    const removedIds = new Set(result.removed.map((d) => d.id));
+    setSelectedIds(
+      (prev) => new Set([...prev].filter((id) => !removedIds.has(id))),
+    );
+    if (editingId && removedIds.has(editingId)) setEditingId(null);
+    setStatus(
+      `Deleted ${plural(result.removed.length, "delivery", "deliveries")}.` +
+        (lockedNote ? ` ${lockedNote}` : "") +
+        ` ${UNDO_UNTIL_RELOAD}`,
+    );
+  }
+
+  function handleDeletePicked() {
+    deleteManyDeliveries([...selectedIds], (n) =>
+      plural(n, "picked delivery", "picked deliveries"),
+    );
+  }
+
+  function handleDeleteAllUnassigned() {
+    deleteManyDeliveries(
+      unassigned.map((d) => d.id),
+      (n) =>
+        n === 1
+          ? "the 1 delivery not in a group"
+          : `all ${n} deliveries not in a group`,
+    );
+  }
+
+  /**
+   * Deletes the checked groups after asking. Locked groups stay. Returns
+   * whether anything was deleted.
+   */
+  function handleDeleteGroups(
+    routeIds: string[],
+    fate: GroupDeliveriesFate,
+  ): boolean {
+    const result = deleteGroups(
+      { deliveries, routes, unassigned },
+      routeIds,
+      fate,
+    );
+    const count = result.removedRoutes.length;
+    if (count === 0) {
+      if (result.keptLocked[0]) setStatus(lockedMessage(result.keptLocked[0]));
+      return false;
+    }
+    const groups = plural(count, "group");
+    const stops = plural(result.deliveryCount, "delivery", "deliveries");
+    const lockedNote =
+      result.keptLocked.length > 0
+        ? ` ${result.keptLocked.map((r) => r.name).join(", ")} ${result.keptLocked.length === 1 ? "is" : "are"} locked and ${result.keptLocked.length === 1 ? "stays" : "stay"}.`
+        : "";
+    const question =
+      fate === "delete"
+        ? `Delete ${groups} and the ${stops} in them? The deliveries are removed from the delivery list too.`
+        : result.deliveryCount > 0
+          ? `Delete ${groups}? Their ${stops} will go back to Not in a group.`
+          : `Delete ${groups}?`;
+    if (!window.confirm(`${question}${lockedNote} ${UNDO_UNTIL_RELOAD}`)) {
+      return false;
+    }
+    history.record();
+    setDeliveries(result.deliveries);
+    setRoutes(result.routes);
+    setUnassigned(result.unassigned);
+    persist(result);
+    const removedRouteIds = new Set(result.removedRoutes.map((r) => r.id));
+    if (selectedRouteId && removedRouteIds.has(selectedRouteId)) {
+      setSelectedRouteId(null);
+    }
+    if (assignRouteId && removedRouteIds.has(assignRouteId)) {
+      setAssignRouteId(null);
+    }
+    if (fate === "delete") {
+      const ids = new Set(result.deliveries.map((d) => d.id));
+      setSelectedIds((prev) => new Set([...prev].filter((id) => ids.has(id))));
+      if (editingId && !ids.has(editingId)) setEditingId(null);
+    }
+    setStatus(
+      (fate === "delete"
+        ? `Deleted ${groups} and ${stops}.`
+        : `Deleted ${groups}.` +
+          (result.deliveryCount > 0
+            ? ` ${stops} went back to Not in a group.`
+            : "")) +
+        lockedNote +
+        ` ${UNDO_UNTIL_RELOAD}`,
+    );
+    return true;
+  }
+
+  /** Empties the plan: every delivery and every group, locked ones too. */
+  function handleClearAll() {
+    if (deliveries.length === 0 && routes.length === 0) {
+      setStatus("The plan is already empty.");
+      return;
+    }
+    const locked = routes.filter((r) => r.locked).length;
+    if (
+      !window.confirm(
+        `Clear everything? All ${plural(deliveries.length, "delivery", "deliveries")} and ${plural(routes.length, "group")}` +
+          (locked > 0 ? `, locked ones included,` : "") +
+          ` are deleted. ${UNDO_UNTIL_RELOAD}`,
+      )
+    ) {
+      return;
+    }
+    history.record();
+    setDeliveries([]);
+    setRoutes([]);
+    setUnassigned([]);
+    setSelectedRouteId(null);
+    setAssignRouteId(null);
+    setSelectedIds(new Set());
+    setEditingId(null);
+    persist({ deliveries: [], routes: [], unassigned: [] });
+    setStatus(
+      `Cleared ${plural(deliveries.length, "delivery", "deliveries")} and ${plural(routes.length, "group")}. ${UNDO_UNTIL_RELOAD}`,
+    );
+  }
+
   /** Shows an earlier (or later) plan. Edit pins stays on, and picked
    * deliveries stay picked, as long as they still exist in it. */
   function restoreSnapshot(snapshot: PlanSnapshot, message: string) {
@@ -1385,6 +1559,9 @@ export function Home() {
                 routes={routes}
                 onMove={handleBulkMove}
                 onClear={() => setSelectedIds(new Set())}
+                onDelete={
+                  settings.showBulkDelete ? handleDeletePicked : undefined
+                }
               />
             }
             onRouteClick={(routeId) =>
@@ -1541,6 +1718,8 @@ export function Home() {
               onAutoOrderRoute={handleAutoOrderRoute}
               onToggleRouteLock={handleToggleRouteLock}
               onDeleteRoute={handleDeleteGroup}
+              bulkDelete={settings.showBulkDelete}
+              onDeleteRoutes={handleDeleteGroups}
               directionsTrouble={Object.fromEntries(
                 routes.flatMap((r) => {
                   const trouble = directionsTrouble[r.id];
@@ -1566,6 +1745,11 @@ export function Home() {
                 onToggleSelect={handleToggleSelect}
                 onDrop={(payload, toIndex) =>
                   handleMoveDelivery(payload, UNASSIGNED_ROUTE_ID, toIndex)
+                }
+                onDeleteAll={
+                  settings.showBulkDelete
+                    ? handleDeleteAllUnassigned
+                    : undefined
                 }
               />
             )}
@@ -1628,6 +1812,9 @@ export function Home() {
               <TestDataPanel
                 onGenerate={handleGenerateTestData}
                 onLoadSample={handleLoadSampleCsv}
+                onClearAll={
+                  settings.showBulkDelete ? handleClearAll : undefined
+                }
               />
             </div>
           </details>

@@ -14,6 +14,9 @@ interface UnassignedPanelProps {
   focusedDeliveryId?: string | null;
   onToggleSelect: (deliveryId: string) => void;
   onDrop: (payload: DragPayload, toIndex: number) => void;
+  /** Deletes every delivery not in a group. Shown only with Show bulk
+   * delete on. */
+  onDeleteAll?: () => void;
 }
 
 export function UnassignedPanel({
@@ -22,6 +25,7 @@ export function UnassignedPanel({
   focusedDeliveryId,
   onToggleSelect,
   onDrop,
+  onDeleteAll,
 }: UnassignedPanelProps) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
@@ -62,6 +66,16 @@ export function UnassignedPanel({
           <span className="rounded-full bg-[#fff0df] px-2 py-0.5 text-[13px] text-[#a23d04]">
             {deliveries.length}
           </span>
+          {onDeleteAll && deliveries.length > 0 && (
+            <button
+              type="button"
+              onClick={onDeleteAll}
+              className="ml-auto flex min-h-8 items-center gap-1 text-[13px] font-medium text-red-700 hover:text-red-900"
+            >
+              <Icon name="trash" size={15} />
+              Delete all
+            </button>
+          )}
         </h2>
         <p className="mt-0.5 text-xs text-zinc-600">
           Check stops to pick them or drag them into a group.

@@ -51,6 +51,23 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
           />
           <span className="text-zinc-700">Click map to add delivery</span>
         </label>
+        <label className="flex cursor-pointer items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.showBulkDelete}
+            onChange={(e) =>
+              onChange({ ...settings, showBulkDelete: e.target.checked })
+            }
+            className="mt-0.5 rounded border-zinc-300"
+          />
+          <span>
+            <span className="block text-zinc-700">Show bulk delete</span>
+            <span className="block text-xs text-zinc-500">
+              Delete many groups or deliveries at once, for a demo reset or a
+              new season. Undo works until the page is reloaded.
+            </span>
+          </span>
+        </label>
       </div>
     </section>
   );

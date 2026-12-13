@@ -515,6 +515,18 @@ function Reference() {
           <strong>More tools</strong>, then <strong>Test data</strong>. Never
           replace a real plan with practice data.
         </p>
+        <h3>How do I clear out old groups or deliveries?</h3>
+        <p>
+          Open <strong>More tools</strong>, then <strong>Map settings</strong>,
+          and turn on <strong>Show bulk delete</strong>. Picked deliveries get a{" "}
+          <strong>Delete</strong> button, <strong>Select</strong> next to Groups
+          lets you check groups and delete them with or without their
+          deliveries, and <strong>Test data</strong> offers{" "}
+          <strong>Clear everything</strong>. Locked groups are left alone.{" "}
+          <strong>Undo</strong> brings things back until the page is reloaded,
+          so keep a copy of your CSV first. Turn the setting off again when
+          you’re done.
+        </p>
         <h3>Do volunteers need the planner?</h3>
         <p>
           No. A text message, route file or printed sheet is enough. If a stop
