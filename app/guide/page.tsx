@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces } from "next/font/google";
+import { display } from "@/app/fonts";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -11,7 +11,7 @@ import printRoutes from "@/public/guide/print-routes.png";
 import reviewGroup from "@/public/guide/review-group.png";
 import selectDeliveries from "@/public/guide/select-deliveries.png";
 import shareRoute from "@/public/guide/share-route.png";
-import { Icon, PantryBag } from "./guide-icons";
+import { Icon, PantryBag } from "@/components/pantry-icons";
 import { GuideNav, PrintGuide } from "./guide-nav";
 import { SelectionExample } from "./selection-example";
 import "./guide.css";
@@ -21,8 +21,6 @@ export const metadata: Metadata = {
   description:
     "Learn how to add deliveries, pick pins on the map and share routes with Astoria Food Pantry volunteers.",
 };
-
-const display = Fraunces({ subsets: ["latin"], weight: "700" });
 
 const steps = [
   {
@@ -140,8 +138,8 @@ function AddDeliveries() {
           <h3>Start with a spreadsheet</h3>
           <ol>
             <li>
-              Open <strong>More tools</strong>. Under{" "}
-              <strong>Import deliveries</strong>, choose{" "}
+              Open <strong>More tools</strong> at the bottom of Delivery groups.
+              Under <strong>Import deliveries</strong>, choose{" "}
               <strong>Download template</strong>.
             </li>
             <li>
@@ -184,7 +182,7 @@ function PickPins() {
       <p>
         The house marks the pantry, where every route starts. With{" "}
         <strong>Pan</strong> on, tap any pin to see the delivery. Look for a few
-        stops close enough for one volunteer to cover.
+        stops close enough for one volunteer to cover. Zoom in if pins overlap.
       </p>
       <h3>Choose a selection tool</h3>
       <p className="guide-screen">
@@ -291,8 +289,9 @@ function CreateGroups() {
         and cycling out to the bicycle ring. Assign farther stops by hand.
       </p>
       <Tip>
-        The rings show straight-line distances from the pantry. Check crossings,
-        hills and bag counts with the volunteer.
+        Use <strong>Distance rings</strong> below the map to see straight-line
+        distances from the pantry. Check crossings, hills and bag counts with
+        the volunteer.
       </Tip>
     </Step>
   );

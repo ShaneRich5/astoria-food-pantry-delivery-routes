@@ -1,6 +1,7 @@
 "use client";
 
-import { DivIcon, type LeafletEvent } from "leaflet";
+import type { LeafletEvent } from "leaflet";
+import { DeliveryPinIcon } from "./delivery-pin-icon";
 import { useMemo } from "react";
 import { Marker, Popup, Tooltip } from "react-leaflet";
 import {
@@ -50,14 +51,15 @@ function createCircleIcon(
   highlighted: boolean,
   label: number | undefined,
   hollow: boolean,
-): DivIcon {
+  description: string,
+): DeliveryPinIcon {
   const fontSize = Math.max(9, Math.round(size * 0.55));
   const ring = hollow
     ? `inset 0 0 0 ${Math.max(3, Math.round(size / 5))}px ${color}, `
     : "";
-  return new DivIcon({
-    className: "",
-    html: `<div data-delivery-id="${deliveryId.replace(/"/g, "")}" style="
+  return new DeliveryPinIcon(
+    size,
+    `<div data-delivery-id="${deliveryId.replace(/"/g, "")}" style="
       width: ${size}px;
       height: ${size}px;
       border-radius: 50%;
@@ -73,9 +75,9 @@ function createCircleIcon(
       color: white;
       text-shadow: 0 1px 1px rgba(0,0,0,0.45);
     ">${label ?? ""}</div>`,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-  });
+    description,
+    highlighted,
+  );
 }
 
 function DeliveryDetails({
@@ -122,6 +124,10 @@ export function DraggableDeliveryMarker({
   onEdit,
   moveTo,
 }: DraggableDeliveryMarkerProps) {
+  const description =
+    [delivery.recipientName, delivery.address, popupTitle]
+      .filter(Boolean)
+      .join(", ") || "Delivery";
   const icon = useMemo(
     () =>
       createCircleIcon(
@@ -133,8 +139,19 @@ export function DraggableDeliveryMarker({
         highlighted,
         label,
         hollow,
+        description,
       ),
-    [delivery.id, color, size, opacity, draggable, highlighted, label, hollow],
+    [
+      delivery.id,
+      color,
+      size,
+      opacity,
+      draggable,
+      highlighted,
+      label,
+      hollow,
+      description,
+    ],
   );
 
   function handleDragEnd(event: LeafletEvent) {

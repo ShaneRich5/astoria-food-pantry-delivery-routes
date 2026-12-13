@@ -197,10 +197,13 @@ test("guide screenshots", async ({ context, page }, info) => {
 
   // 5. Review the open group: travel mode, bags and stop order.
   await expect(walker).toHaveClass(/ring-/);
+  // Show the full stop list inside the scrollable groups panel.
+  await page.setViewportSize({ width: 1280, height: 1280 });
   await walker.scrollIntoViewIfNeeded();
   await shoot(page, "review-group", walker);
 
   // 6. Share one route.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${BASE_URL}/share`);
   await page
     .getByRole("combobox", { name: "Route" })

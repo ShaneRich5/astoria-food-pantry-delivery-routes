@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "./pantry-icons";
 import { useState } from "react";
 import { dropLineClass, useListDrop } from "@/components/use-list-drop";
 import type { Delivery } from "@/lib/types";
@@ -54,16 +55,16 @@ export function UnassignedPanel({
   );
 
   return (
-    <section
-      {...listProps}
-      className="rounded-lg border border-zinc-200 bg-white"
-    >
-      <div className="border-b border-zinc-200 px-3 py-2">
-        <h2 className="text-sm font-semibold text-zinc-800">
-          Not in a group ({deliveries.length})
+    <section {...listProps} className="unassigned-list">
+      <div className="border-b border-zinc-200 pb-3">
+        <h2 className="flex items-center gap-2 font-semibold tracking-tight text-zinc-900">
+          Not in a group{" "}
+          <span className="rounded-full bg-[#fff0df] px-2 py-0.5 text-[13px] text-[#a23d04]">
+            {deliveries.length}
+          </span>
         </h2>
         <p className="mt-0.5 text-xs text-zinc-600">
-          Tick deliveries to move them together, or drag one onto a group.
+          Check stops to pick them or drag them into a group.
         </p>
       </div>
 
@@ -72,7 +73,7 @@ export function UnassignedPanel({
           Everyone is in a group. Drag a delivery here to take it out.
         </div>
       ) : (
-        <ul className="max-h-64 overflow-y-auto divide-y divide-zinc-100">
+        <ul className="divide-y divide-zinc-100">
           {deliveries.map((delivery, index) => (
             <li
               key={delivery.id}
@@ -84,7 +85,7 @@ export function UnassignedPanel({
                 clearDrop();
               }}
               {...rowProps(index)}
-              className={`flex cursor-grab items-start gap-2 px-3 py-2 text-sm transition-colors active:cursor-grabbing ${
+              className={`flex cursor-grab items-center gap-3 px-1 py-2.5 hover:bg-zinc-50 has-checked:bg-teal-50 text-sm transition-colors active:cursor-grabbing ${
                 draggingId === delivery.id ? "opacity-40" : ""
               } ${
                 focusedDeliveryId === delivery.id ? "bg-yellow-100" : ""
@@ -95,13 +96,13 @@ export function UnassignedPanel({
                 checked={selectedIds.has(delivery.id)}
                 onChange={() => onToggleSelect(delivery.id)}
                 aria-label={`Select ${delivery.recipientName || "delivery"}`}
-                className="mt-1 h-4 w-4 shrink-0 cursor-pointer"
+                className="size-[18px] shrink-0 cursor-pointer"
               />
-              <div className="min-w-0">
-                <div className="font-medium">
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold text-zinc-900">
                   {delivery.recipientName || "Unnamed recipient"}
                 </div>
-                <div className="truncate text-xs text-zinc-600">
+                <div className="mt-0.5 truncate text-[13px] text-zinc-600">
                   {delivery.address || "No address"}
                 </div>
                 {delivery.pantryRoute && (
@@ -110,6 +111,9 @@ export function UnassignedPanel({
                   </div>
                 )}
               </div>
+              <span className="text-zinc-500">
+                <Icon name="grip" size={18} />
+              </span>
             </li>
           ))}
           <li className="px-3 py-2 text-xs text-zinc-600">

@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { PreviewHeader } from "@/components/planner-header";
+import { Icon } from "@/components/pantry-icons";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { SharedRouteView } from "@/components/shared-route-view";
@@ -19,9 +20,6 @@ import type { Route } from "@/lib/types";
 
 /** Query parameter holding the route to share; only ever a route id. */
 const ROUTE_PARAM = "route";
-
-const BUTTON =
-  "rounded border border-zinc-300 bg-white px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50";
 
 /**
  * Organizer's page for sending one group's route to a volunteer. Reads the
@@ -135,38 +133,30 @@ export function ShareRoute() {
 
   if (allSheets.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-sm text-zinc-600">
-        <p>No routes to share yet. Make routes in the planner first.</p>
-        <Link href="/" className="text-zinc-900 underline">
-          Back to planner
-        </Link>
+      <div className="planner-shell">
+        <PreviewHeader
+          title="Share a route"
+          description="No routes to share yet. Pick a few deliveries and create a group in the planner first."
+        />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-1 flex-col bg-zinc-100">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-white px-4 py-3">
-        <div>
-          <h1 className="text-lg font-semibold">Share a route</h1>
-          <p className="text-xs text-zinc-500">
-            Sends one route as a snapshot. Nothing is uploaded; you choose who
-            gets it.
-          </p>
-        </div>
-        <Link href="/" className={BUTTON}>
-          Back
-        </Link>
-      </header>
+    <div className="planner-shell">
+      <PreviewHeader
+        title="Share a route"
+        description="Choose one group and check the details before you send a copy. Later edits won’t update that copy."
+      />
 
-      <div className="flex flex-col items-center gap-4 p-4">
-        <section className="flex w-full max-w-md flex-col gap-3 rounded-lg border border-zinc-300 bg-white p-4">
-          <label className="flex flex-col gap-1 text-sm font-medium">
+      <div className="planner-width flex flex-col items-center justify-center gap-6 pb-8 md:flex-row md:items-start">
+        <section className="plan-panel flex w-full min-w-0 max-w-md flex-col gap-4 p-5">
+          <label className="flex flex-col gap-2 text-sm font-semibold">
             Route
             <select
               value={sheet ? sheet.id : ""}
               onChange={(e) => selectRoute(e.target.value)}
-              className="rounded border border-zinc-300 px-2 py-2 font-normal"
+              className="min-h-11 w-full rounded-lg border border-zinc-300 px-3 font-normal"
             >
               <option value="">Choose a route…</option>
               {allSheets.map((s) => (
@@ -183,8 +173,8 @@ export function ShareRoute() {
           )}
 
           <fieldset className="flex flex-col gap-1 text-sm">
-            <legend className="mb-1 font-medium">Also include</legend>
-            <label className="flex items-center gap-2">
+            <legend className="mb-1 font-semibold">Also include</legend>
+            <label className="flex min-h-9 cursor-pointer items-center gap-2 [&_input]:size-4">
               <input
                 type="checkbox"
                 checked={options.includePhones}
@@ -194,7 +184,7 @@ export function ShareRoute() {
               />
               Phone numbers
             </label>
-            <label className="flex items-center gap-2">
+            <label className="flex min-h-9 cursor-pointer items-center gap-2 [&_input]:size-4">
               <input
                 type="checkbox"
                 checked={options.includeNotes}
@@ -204,7 +194,7 @@ export function ShareRoute() {
               />
               Organizer notes
             </label>
-            <p className="text-xs text-zinc-500">
+            <p className="mt-2 rounded-xl bg-[#eaf7f1] p-3 text-[13px] leading-5 text-[#195748]">
               Addresses, names, bag counts and delivery instructions are always
               included. Only include what the volunteer needs.
             </p>
@@ -216,8 +206,9 @@ export function ShareRoute() {
                 type="button"
                 onClick={shareText}
                 disabled={!sheet}
-                className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+                className="plan-button primary"
               >
+                <Icon name="send" size={16} />
                 Share…
               </button>
             )}
@@ -225,31 +216,34 @@ export function ShareRoute() {
               type="button"
               onClick={copyText}
               disabled={!sheet}
-              className={BUTTON}
+              className={canShareText ? "plan-button" : "plan-button primary"}
             >
+              <Icon name="copy" size={16} />
               Copy as text
             </button>
             <button
               type="button"
               onClick={saveFile}
               disabled={!sheet}
-              className={BUTTON}
+              className="plan-button"
             >
+              <Icon name="save" size={16} />
               Save route file
             </button>
           </div>
-          <p role="status" className="min-h-5 text-sm text-zinc-700">
+          <p role="status" className="text-sm text-zinc-700 empty:hidden">
             {status}
           </p>
         </section>
 
         {shared && (
-          <>
-            <h2 className="text-sm font-medium text-zinc-600">
+          <section className="w-full min-w-0 max-w-md">
+            <h2 className="mb-3 flex items-center gap-2 font-semibold">
+              <Icon name="review" />
               What the volunteer will see
             </h2>
             <SharedRouteView sheet={shared} createdAt={now} />
-          </>
+          </section>
         )}
       </div>
     </div>

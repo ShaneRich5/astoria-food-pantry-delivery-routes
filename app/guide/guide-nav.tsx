@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Icon } from "./guide-icons";
+import { Icon } from "@/components/pantry-icons";
 
 export function PrintGuide() {
   return (

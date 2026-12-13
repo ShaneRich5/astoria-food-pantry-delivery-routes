@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/pantry-icons";
 import { useRef } from "react";
 import { buildDeliveriesCsvTemplate } from "@/lib/csv-deliveries";
 
@@ -52,29 +53,29 @@ export function CsvImportPanel({ onImport }: CsvImportPanelProps) {
         Import deliveries
       </h2>
       <p className="text-xs text-zinc-500">
-        Fill in the template — one row per delivery, with Name and Address
-        required — then import it. Latitude and Longitude are optional; when
-        they&apos;re blank the address is looked up.
+        Use one row per delivery. Include a name and address. Leave latitude and
+        longitude blank to look up the address automatically.
       </p>
       <button
         type="button"
         onClick={downloadTemplate}
-        className="w-full rounded border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50"
+        className="plan-button w-full"
       >
+        <Icon name="save" size={16} />
         Download template
       </button>
-      <div className="flex gap-2">
+      <div className="grid grid-cols-[1fr_1.2fr] gap-2">
         <button
           type="button"
           onClick={() => chooseFile("add")}
-          className="flex-1 rounded border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50"
+          className="plan-button primary !px-1"
         >
           Add from CSV
         </button>
         <button
           type="button"
           onClick={() => chooseFile("replace")}
-          className="flex-1 rounded border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+          className="rounded border border-red-200 px-1 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
         >
           Replace with CSV
         </button>

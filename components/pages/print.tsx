@@ -1,5 +1,7 @@
 "use client";
 
+import { PreviewHeader } from "@/components/planner-header";
+import { Icon } from "@/components/pantry-icons";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { RouteDetailTablePage } from "@/components/pages/print/route-detail-table-page";
@@ -64,11 +66,11 @@ export function Print() {
 
   if (routes.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-sm text-zinc-500">
-        <p>No routes to print. Generate routes on the home page first.</p>
-        <Link href="/" className="text-zinc-900 underline">
-          Back to planner
-        </Link>
+      <div className="planner-shell">
+        <PreviewHeader
+          title="Print map sheets"
+          description="No routes to print yet. Pick a few deliveries and create a group in the planner first."
+        />
       </div>
     );
   }
@@ -78,35 +80,29 @@ export function Print() {
   ).length;
 
   return (
-    <div className="flex flex-1 flex-col">
-      <header className="flex items-center justify-between border-b border-zinc-200 bg-white px-6 py-3 print:hidden">
-        <div>
-          <h1 className="text-lg font-semibold">Print Route Sheets</h1>
-          <p className="text-xs text-zinc-500">
-            {routes.length} route{routes.length === 1 ? "" : "s"} ·{" "}
-            {routes.length * 2} pages. Landscape. Print double-sided (flip on
-            short edge).
-          </p>
-        </div>
-        <div className="flex gap-3">
-          <Link
-            href="/"
-            className="rounded border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-50"
-          >
-            Back
+    <div className="planner-shell flex flex-1 flex-col">
+      <PreviewHeader
+        title="Print map sheets"
+        description={`${routes.length} route${routes.length === 1 ? "" : "s"} · ${routes.length * 2} pages. Print double-sided in landscape and flip on the short edge.`}
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <Link href="/print/routes" className="plan-button">
+            <Icon name="review" size={18} />
+            Route sheets
           </Link>
           <button
             type="button"
             onClick={() => window.print()}
             disabled={loadingCount > 0}
-            className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+            className="plan-button primary"
           >
+            <Icon name="printer" size={18} />
             {loadingCount > 0 ? `Loading maps (${loadingCount})…` : "Print"}
           </button>
         </div>
-      </header>
+      </PreviewHeader>
 
-      <div className="flex flex-1 flex-col items-center gap-6 bg-zinc-100 p-6 print:block print:bg-white print:p-0">
+      <div className="sheet-scroll flex flex-1 flex-col gap-6 pb-6 print:block print:bg-white print:p-0">
         {routes.map((route) => (
           <div key={route.id} className="contents">
             <div className="print-sheet">

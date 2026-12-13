@@ -225,3 +225,81 @@ test("visible radius slider changes its guide without assigning deliveries", asy
   await expect(slider).toHaveValue("3");
   await expect(page.getByTestId("assigned-count")).toHaveText(assigned);
 });
+
+test("the first route can be started and cancelled with the keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Plan your first route" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Map guide" })).toHaveAttribute(
+    "href",
+    "/guide#understand-the-map",
+  );
+  const create = page.getByRole("button", {
+    name: "Create group",
+    exact: true,
+  });
+  await expect(create).toBeInViewport();
+  await expect(
+    page.getByRole("button", { name: "New group" }),
+  ).toBeInViewport();
+  const pin = page.locator(".delivery-pin").first();
+  await expect(pin).toHaveAccessibleName(/Not in a group/);
+  await page
+    .getByRole("button", { name: "Select", exact: true })
+    .press("Enter");
+  await pin.press("Space");
+  await expect(pin).toHaveAttribute("aria-pressed", "true");
+  await pin.press("Enter");
+  await expect(pin).toHaveAttribute("aria-pressed", "false");
+  await create.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Create group" });
+  await expect(dialog.getByLabel("Name")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("radio", { name: "Walking" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(create).toBeFocused();
+  await expect(page.getByTestId("assigned-count")).toHaveText("0");
+});
+
+test("the planner and its previews fit a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript((saved) => {
+    window.localStorage.setItem("astoria-route-planner", JSON.stringify(saved));
+  }, OLD_SAVE);
+  await page.goto("/");
+  const fits = async () =>
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+  const print = page.getByRole("link", { name: "Print", exact: true });
+  const share = page.getByRole("link", { name: "Share", exact: true });
+  await expect(print).toBeVisible();
+  expect((await print.boundingBox())!.y).toBe((await share.boundingBox())!.y);
+  await page.getByRole("button", { name: "Polygon" }).click();
+  await expect(
+    page.getByRole("button", { name: "Finish", exact: true }),
+  ).toBeVisible();
+  await fits();
+  await share.click();
+  await page
+    .getByRole("combobox", { name: "Route", exact: true })
+    .selectOption({ index: 1 });
+  await expect(page.getByRole("article")).toBeVisible();
+  await fits();
+  await page.getByRole("link", { name: "Back to planner" }).click();
+  await print.click();
+  await expect(
+    page.getByRole("button", { name: "Print", exact: true }),
+  ).toBeEnabled();
+  await fits();
+  await page.getByRole("link", { name: "Map sheets" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Print map sheets" }),
+  ).toBeVisible();
+  await fits();
+});

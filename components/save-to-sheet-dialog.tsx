@@ -1,5 +1,6 @@
 "use client";
 
+import { display } from "@/app/fonts";
 import { useEffect, useRef, useState } from "react";
 import { routeTypeFromName } from "@/lib/sheets/routesFromSheet";
 import type { SaveMode } from "@/lib/sheets/saveRoutesToSheet";
@@ -60,10 +61,10 @@ export function SaveToSheetDialog({
     <dialog
       ref={dialogRef}
       onClose={onCancel}
-      className="m-auto w-full max-w-md rounded-lg p-0 backdrop:bg-black/40"
+      className="m-auto w-full max-w-md rounded-2xl p-0 text-[#113d35] backdrop:bg-[#0f312e]/40"
     >
       <form onSubmit={handleSubmit} className="space-y-4 p-5">
-        <h2 className="text-base font-semibold">
+        <h2 className={`${display.className} text-2xl`}>
           Save routes to Google Sheets
         </h2>
 
@@ -139,17 +140,17 @@ export function SaveToSheetDialog({
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            className="rounded border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50"
+            className="plan-button"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={mode === "new-tab" && tabTitle.trim() === ""}
-            className={`rounded px-4 py-2 text-sm font-medium text-white disabled:opacity-50 ${
+            className={`min-h-10 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50 ${
               mode === "overwrite"
                 ? "bg-red-600 hover:bg-red-700"
-                : "bg-zinc-900 hover:bg-zinc-800"
+                : "bg-[#006d5c] hover:bg-[#004e43]"
             }`}
           >
             {mode === "overwrite" ? "Overwrite tab" : "Save to new tab"}

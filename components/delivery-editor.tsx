@@ -1,10 +1,12 @@
 "use client";
 
+import { display } from "@/app/fonts";
 import { useEffect, useRef } from "react";
 import type { ContactMethod, Delivery } from "@/lib/types";
 
 interface DeliveryEditorProps {
   delivery: Delivery;
+  notice: React.ReactNode;
   /** Route the delivery is on, or "Unassigned". */
   routeName: string;
   onUpdate: (delivery: Delivery) => void;
@@ -15,7 +17,7 @@ interface DeliveryEditorProps {
 }
 
 const INPUT_CLASS =
-  "mt-1 w-full rounded border border-zinc-300 px-2 py-1.5 text-sm";
+  "mt-1 min-h-10 w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-base font-normal lg:text-sm";
 
 function Field({
   label,
@@ -25,7 +27,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block text-xs font-medium text-zinc-600">
+    <label className="block min-w-0 text-[13px] font-semibold text-zinc-700">
       {label}
       {children}
     </label>
@@ -40,6 +42,7 @@ function Field({
  */
 export function DeliveryEditor({
   delivery,
+  notice,
   routeName,
   onUpdate,
   onRemove,
@@ -84,20 +87,16 @@ export function DeliveryEditor({
   return (
     <aside
       aria-label="Edit delivery"
-      className="fixed inset-0 z-[1100] flex flex-col bg-white lg:static lg:z-auto lg:w-96 lg:shrink-0 lg:rounded-lg lg:border lg:border-zinc-200"
+      className="delivery-editor fixed inset-0 z-[1100] flex flex-col bg-white lg:sticky lg:top-3 lg:z-auto lg:h-[max(520px,100dvh-213px)] lg:w-96 lg:shrink-0 lg:rounded-2xl lg:border lg:border-zinc-200"
     >
       <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
-            Edit delivery
-          </h2>
-          <p className="truncate text-xs text-zinc-500">{routeName}</p>
+          <h2 className={`${display.className} text-xl`}>Edit delivery</h2>
+          <p className="truncate text-[13px] text-zinc-600">
+            {routeName} · Changes save as you type.
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-800"
-        >
+        <button type="button" onClick={onClose} className="plan-button primary">
           Done
         </button>
       </div>
@@ -128,11 +127,12 @@ export function DeliveryEditor({
             onClick={onLookUpAddress}
             disabled={delivery.address.trim() === ""}
             title="Move the pin to this address"
-            className="rounded border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+            className="plan-button shrink-0"
           >
             Look up
           </button>
         </div>
+        {notice}
         <div className="grid grid-cols-[1fr_6rem] gap-2">
           <Field label="Apt / floor / unit">
             <input
@@ -245,7 +245,7 @@ export function DeliveryEditor({
         <button
           type="button"
           onClick={handleRemove}
-          className="rounded border border-red-200 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
+          className="min-h-10 rounded-lg border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
         >
           Delete delivery
         </button>
