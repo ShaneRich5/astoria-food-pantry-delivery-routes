@@ -305,7 +305,7 @@ test("leaving the planner mid-tour takes the tour with it", async ({
   // Browser Back, without a page load: the planner unmounts.
   await page.goBack();
   await expect(
-    page.getByRole("heading", { name: "Plan neighborhood food deliveries" }),
+    page.getByRole("heading", { name: "Delivery planner guide" }),
   ).toBeVisible();
   await expectTourClosed(page);
   await expect(page.locator(".driver-overlay")).toHaveCount(0);

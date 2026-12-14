@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { display } from "@/app/fonts";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import createGroup from "@/public/guide/create-group.png";
 import editPins from "@/public/guide/edit-pins.png";
 import importDeliveries from "@/public/guide/import-deliveries.png";
-import neighborhood from "@/public/guide/neighborhood-delivery.webp";
 import plannerOverview from "@/public/guide/planner-overview.png";
 import printRoutes from "@/public/guide/print-routes.png";
 import reviewGroup from "@/public/guide/review-group.png";
@@ -556,44 +554,7 @@ export default function GuidePage() {
         </div>
       </header>
       <main>
-        <div className="guide-welcome">
-          <div className="guide-width">
-            <div>
-              <p className="guide-label">
-                <Icon name="book" size={19} />
-                Volunteer guide
-              </p>
-              <h1 className={display.className}>
-                Plan neighborhood
-                <br /> food{" "}
-                <span>
-                  deliveries
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 255 15"
-                    preserveAspectRatio="none"
-                  >
-                    <path
-                      fill="currentColor"
-                      d="M2 10Q114 -7 248 7Q259 10 252 14Q118 5 4 15Q-3 15 2 10"
-                    />
-                  </svg>
-                </span>
-              </h1>
-              <p>
-                Thanks for helping our neighbors get groceries. Let’s turn your
-                list of addresses into routes volunteers can walk, bike or
-                drive.
-              </p>
-            </div>
-            <Image
-              src={neighborhood}
-              alt=""
-              preload
-              sizes="(min-width: 1240px) 600px, (min-width: 760px) 47vw, 90vw"
-            />
-          </div>
-        </div>
+        <h1 className="sr-only">Delivery planner guide</h1>
         <div className="guide-width guide-layout">
           <GuideNav sections={sections} />
           <article>
