@@ -1,12 +1,11 @@
 name: Attribution
 
-# Fails when commits or the PR description carry AI attribution. Kept apart
-# from CI so that editing a PR description re-runs only this quick check.
+# Fails when commits that land on main carry AI attribution.
 on:
+  # Checks commits that land on main. Pull requests no longer trigger it, to
+  # save Actions minutes.
   push:
     branches: [main]
-  pull_request:
-    types: [opened, edited, reopened, synchronize]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
