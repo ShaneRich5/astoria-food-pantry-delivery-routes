@@ -39,7 +39,7 @@ export const test = base.extend<{ isolateFromLocalSetup: void }>({
           json: { error: "ORS_API_KEY is not configured" },
         }),
       );
-      await context.route("**/api/geocode?*", (route) =>
+      await context.route("**/api/geocode", (route) =>
         route.fulfill({
           status: 503,
           json: { error: "Address lookup isn't set up (GEOAPIFY_API_KEY)." },

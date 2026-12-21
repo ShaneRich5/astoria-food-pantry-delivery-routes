@@ -90,8 +90,8 @@ async function importCsv(page: Page, name: string, csv: string) {
 test("rows without coordinates are looked up, and unplaced ones are listed", async ({
   page,
 }) => {
-  await page.route("**/api/geocode?*", (route) => {
-    const address = new URL(route.request().url()).searchParams.get("address");
+  await page.route("**/api/geocode", (route) => {
+    const { address } = route.request().postDataJSON() as { address?: string };
     return route.fulfill({
       json: address?.startsWith("2 Nowhere")
         ? { status: "not_found" }
