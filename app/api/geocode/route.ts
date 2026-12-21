@@ -2,11 +2,16 @@ import {
   geocodeAddress,
   isGeocodingConfigured,
 } from "@/lib/geocoding/geoapify";
+import { createRateLimiter, guardRequest } from "@/lib/api/guard";
 
 /** Longer than any real street address; keeps the upstream query small. */
 const MAX_ADDRESS_LENGTH = 300;
 
 const NO_STORE = { "Cache-Control": "no-store" };
+
+/** A CSV import looks up each address without coordinates one by one, so
+ * this leaves room for a long list in a minute. */
+const limiter = createRateLimiter({ limit: 240, windowMs: 60_000 });
 
 /**
  * Looks up one address near the pantry, for moving a pin to match an edited
@@ -16,6 +21,9 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * written to request logs or kept in browser history.
  */
 export async function POST(request: Request) {
+  const refused = guardRequest(request, limiter);
+  if (refused) return refused;
+
   const body: unknown = await request.json().catch(() => null);
   const raw =
     typeof body === "object" && body !== null
