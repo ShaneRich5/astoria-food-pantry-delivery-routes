@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   check:
-    name: Lint, format, typecheck & build
+    name: Lint, format, typecheck, unit tests & build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -43,4 +43,5 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
+      - run: npm run test:unit
       - run: npm run build
