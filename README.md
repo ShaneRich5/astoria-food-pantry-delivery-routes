@@ -28,6 +28,7 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 | `npm run check`                       | ESLint, Prettier check and type-check. Run before pushing |
 | `npm run lint:fix` / `npm run format` | Auto-fix lint issues / format every file                  |
 | `npm run build`                       | Production build (CI runs this too)                       |
+| `npm run test:unit`                   | Unit tests for API routes; no browser or server needed    |
 
 `npm install` sets up two git hooks via husky:
 
