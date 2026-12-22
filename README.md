@@ -1,24 +1,10 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Astoria delivery planner
 
-## Getting Started
+Plan pantry delivery groups from a CSV, review routes, and share or print volunteer instructions. Open `/guide` for the volunteer guide.
 
-First, run the development server:
+## Getting started
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Use the Node version in `.nvmrc`, run `npm ci`, then `npm run dev` and open http://localhost:3000. Copy `.env.example` to `.env.local` to configure optional services; never commit real keys or delivery records.
 
 ## Development
 
@@ -35,7 +21,7 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 - **pre-commit**: lint-staged runs ESLint and Prettier on staged files, then type-checks if any TypeScript changed.
 - **commit-msg**: commitlint enforces [Conventional Commits](https://www.conventionalcommits.org/) (`feat: …`, `fix: …`, `chore: …`).
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, format check, type-check and build on every pull request and every push to `main`.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, format check, type-check, unit tests and build on pushes to `main` or manual dispatch. Pull requests do not trigger it. Browser tests run separately with `npm run test:e2e`; no percentage coverage report is configured.
 
 Component files under `components/` are kebab-case (`route-card.tsx`). See [AGENTS.md](AGENTS.md) for project conventions.
 
@@ -67,20 +53,60 @@ decides how delivery data is managed. Set `NEXT_PUBLIC_ENABLE_GOOGLE_SHEETS=true
 to show it again; see [docs/google-sheets.md](docs/google-sheets.md) for the
 sheet format and the one-time Google Cloud setup.
 
-## Learn More
+## Data handling and shared devices
 
-To learn more about Next.js, take a look at the following resources:
+There is no app login or server database for plans. The browser stores the plan,
+including names, addresses, phone numbers and assignments, in localStorage under
+`astoria-route-planner`, without automatic expiry. Other users of the same browser
+profile can reopen it. Use a trusted device and a separate browser profile.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Keep the original CSV securely: it can restore delivery records, but does not back
+up later assignments or edits. Printed sheets, shared text and downloaded HTML are
+snapshots, not a restorable plan backup. Retain and dispose of these copies under
+the pantry's agreed procedure.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+For a complete device reset, close all planner tabs and clear this site's stored
+data using the browser's site settings before another person uses the profile.
+This removes the local plan and preferences; reopening an empty planner shows
+sample data. It does not delete downloaded files, printouts, messages, Google
+Sheets, provider caches or copies on another device. The in-app **Clear everything**
+control is available under Test data after enabling **Show bulk delete** in map
+settings; it is undoable until reload and is not a browser-data erasure tool.
+Confirm backup needs before clearing data.
 
-## Deploy on Vercel
+Address lookup sends addresses through the server to Geoapify. Its server fetch
+currently caches results for 30 days; a no-store browser response does not remove
+that server cache. Street directions send ordered coordinates and travel mode to
+OpenRouteService. Legacy static map sheets send map coordinates to Geoapify.
+Sharing sends the selected snapshot through the coordinator's chosen channel;
+phone inclusion is off by default. Optional Sheets uses the viewer's Google
+credentials. Development-only local delivery loading is unavailable in production.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deployment and operations
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Deploy with the configured Node version and `npm run build`. Set server-only
+`ORS_API_KEY` for directions and `GEOAPIFY_API_KEY` for address lookup and legacy
+static maps. Configure local, Preview and Production environments separately and
+redeploy after changes. Missing keys leave the related feature unavailable;
+reviewers should know which services are enabled. Keep Sheets hidden unless its
+setup and browser-key restrictions in [the Sheets guide](docs/google-sheets.md)
+have been verified.
+
+Before release, run `npm run check`, `npm run test:unit`, `npm run build` and the
+relevant browser tests. On the deployed preview, use fictional records to verify
+address lookup, address-only CSV import, directions, sharing and both print views.
+Check phone layout, phone links and downloaded HTML on a physical device as well.
+Do not put recipient records or keys in screenshots, logs or issue reports.
+
+The API origin checks and in-memory per-IP limits are safeguards, not user
+authentication or a deployment-wide quota cap. Counts are separate per server
+instance. Review provider usage alerts and available deployment-level controls
+with the owner; choose limits around coordinator imports and shared networks.
+Review lookup-cache retention and shared-device procedures with coordinators
+before relying on them for sensitive records. Inspect deployment runtime logs for
+failures without copying recipient data. If adding error monitoring, exclude
+request bodies, saved plans and recipient details. Try a full Content Security
+Policy on a preview before enforcing it, checking maps, printing and Sheets.
 
 ## Interactive basemap and privacy
 
