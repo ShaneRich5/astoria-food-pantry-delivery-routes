@@ -39,6 +39,9 @@ function plainReason(status: number, detail: string | undefined): string {
   if (status === 400) {
     return "the directions service couldn't use this group's stops";
   }
+  if (status === 429) {
+    return "too many directions requests just now; wait a minute and try again";
+  }
   return "the directions service didn't answer";
 }
 

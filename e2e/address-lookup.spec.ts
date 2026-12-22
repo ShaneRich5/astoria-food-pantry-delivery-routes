@@ -3,7 +3,7 @@ import { openMoreTools } from "./helpers";
 
 test("Look up moves a delivery's pin to its address", async ({ page }) => {
   // Stand in for Geoapify, so the test needs no key and no network.
-  await page.route("**/api/geocode?*", (route) =>
+  await page.route("**/api/geocode", (route) =>
     route.fulfill({
       json: {
         status: "found",
@@ -28,7 +28,7 @@ test("Look up moves a delivery's pin to its address", async ({ page }) => {
 });
 
 test("an address that isn't found leaves the pin alone", async ({ page }) => {
-  await page.route("**/api/geocode?*", (route) =>
+  await page.route("**/api/geocode", (route) =>
     route.fulfill({ json: { status: "not_found" } }),
   );
   await page.goto("/");

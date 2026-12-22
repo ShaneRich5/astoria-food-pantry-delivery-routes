@@ -3,9 +3,13 @@ import {
   type StaticMapMarker,
   type StaticMapRequest,
 } from "@/lib/staticMap/geoapify";
+import { createRateLimiter, guardRequest } from "@/lib/api/guard";
 
 const GEOAPIFY_URL = "https://maps.geoapify.com/v1/staticmap";
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** One image per group on the map sheets page. */
+const limiter = createRateLimiter({ limit: 60, windowMs: 60_000 });
 
 function isMarker(value: unknown): value is StaticMapMarker {
   if (typeof value !== "object" || value === null) return false;
@@ -60,6 +64,9 @@ function parseRequest(body: unknown): StaticMapRequest | null {
 }
 
 export async function POST(request: Request) {
+  const refused = guardRequest(request, limiter);
+  if (refused) return refused;
+
   const apiKey = process.env.GEOAPIFY_API_KEY;
   if (!apiKey) {
     return Response.json(
