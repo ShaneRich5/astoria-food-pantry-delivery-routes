@@ -2,7 +2,8 @@ version: 2
 multi-ecosystem-groups:
   dependencies:
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
     commit-message:
       prefix: chore
       include: scope
