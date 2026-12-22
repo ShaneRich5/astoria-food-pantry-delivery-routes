@@ -1,19 +1,18 @@
 version: 2
-updates:
-  - package-ecosystem: npm
-    directory: /
+multi-ecosystem-groups:
+  dependencies:
     schedule:
       interval: monthly
-    open-pull-requests-limit: 5
     commit-message:
       prefix: chore
       include: scope
-    groups:
-      # next and eslint-config-next are pinned to the same version; bump together.
-      next:
-        patterns: ["next", "eslint-config-next", "@next/*"]
-      minor-and-patch:
-        update-types: [minor, patch]
+updates:
+  - package-ecosystem: npm
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
+    open-pull-requests-limit: 5
+    # All version updates, including Next.js packages, travel together.
     ignore:
       # TypeScript 7 breaks both typescript-eslint ("does not support TS 7.0")
       # and `next build`. Remove this once both support it.
@@ -27,8 +26,5 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: monthly
-    commit-message:
-      prefix: ci
-      include: scope
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
