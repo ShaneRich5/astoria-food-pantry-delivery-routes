@@ -5,7 +5,7 @@ test("the public guide has direct section links and a planner link", async ({
 }) => {
   await page.goto("/guide");
   await expect(
-    page.getByRole("heading", { name: "Plan neighborhood food deliveries" }),
+    page.getByRole("heading", { name: "Delivery planner guide" }),
   ).toBeVisible();
   await page
     .getByRole("navigation", { name: "Guide sections" })

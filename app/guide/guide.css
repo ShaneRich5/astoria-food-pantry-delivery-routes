@@ -172,46 +172,6 @@
     background: #004e43;
   }
 }
-.guide-welcome {
-  background: #fffaec;
-  border-bottom: 1px solid #efe9d8;
-  .guide-width {
-    display: grid;
-    align-items: center;
-    grid-template-columns: 1fr 1.06fr;
-    gap: 2%;
-    padding-block: clamp(2rem, 3vw, 2.75rem);
-  }
-  img {
-    mix-blend-mode: multiply;
-    height: auto;
-    width: 100%;
-  }
-  h1 {
-    margin-top: 1.05rem;
-    font-size: clamp(2rem, 4.45vw, 3.55rem);
-    line-height: 1.06;
-    letter-spacing: -0.045em;
-    span {
-      position: relative;
-    }
-    svg {
-      position: absolute;
-      width: 102%;
-      height: 0.23em;
-      left: 0;
-      bottom: -0.08em;
-      color: #ffbd38;
-    }
-  }
-  h1 + p {
-    margin-top: 1.6rem;
-    max-width: 29em;
-    text-wrap: pretty;
-    font-size: clamp(1rem, 1.38vw, 1.13rem);
-    line-height: 1.58;
-  }
-}
 .guide-label {
   color: var(--tone);
   font-size: 0.76rem;
@@ -705,25 +665,6 @@
   .guide-link svg {
     margin-left: 0.4rem;
   }
-  .guide-welcome {
-    .guide-width {
-      display: flex;
-      flex-direction: column;
-      gap: 1.35rem;
-      padding-block: 2rem 1.5rem;
-    }
-    img {
-      width: min(100%, 410px);
-    }
-    h1 {
-      font-size: clamp(1.85rem, 9.35vw, 3rem);
-      margin-top: 0.8rem;
-    }
-    h1 + p {
-      margin-top: 1.2rem;
-      max-width: none;
-    }
-  }
   .guide-label {
     font-size: 0.7rem;
   }
@@ -840,25 +781,6 @@
     .guide-layout {
       display: block;
       padding: 0;
-    }
-    .guide-welcome {
-      background: white;
-      border-color: var(--line);
-      padding-bottom: 16pt;
-      margin-bottom: 18pt;
-      .guide-width {
-        grid-template-columns: 3fr 2fr;
-        padding: 0;
-      }
-      h1 {
-        font-size: 27pt;
-        margin-top: 8pt;
-      }
-      h1 + p {
-        font-size: 11pt;
-        line-height: 1.45;
-        margin-top: 10pt;
-      }
     }
     .guide-label {
       font-size: 9pt;
